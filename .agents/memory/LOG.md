@@ -40,3 +40,5 @@
 2026-12-02 | 2.3 | data/letters/anchors.json, .agents/memory/PROGRESS.md, .agents/memory/LOG.md | Added 10 anchors batch B (5 Archivist IV, 5 The Keeper; 20 total); needs human curation
 
 2026-12-02 | 2.4 | data/letters/anchors.json, .agents/memory/PROGRESS.md, .agents/memory/LOG.md | Added 10 anchors batch C (5 Brother Tomas, 5 A Wanderer; 30 total); needs human curation
+
+2026-12-02 | 2.5 | data/letters/anchors.json, .agents/memory/PROGRESS.md, .agents/memory/LOG.md | Added 10 anchors batch D (4 Pell, 3 Odo, 3 Margin Writer; 40 total); needs human curation
