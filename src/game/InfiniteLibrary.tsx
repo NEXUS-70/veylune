@@ -1050,12 +1050,12 @@ function PhysicalFloorBook({
       const nextLx = posRef.current.x + velRef.current.x * dt;
       const nextLz = posRef.current.y + velRef.current.y * dt;
 
-      if (!isWorldBlocked(worldX + nextLx, worldZ + posRef.current.y)) {
+      if (!isWorldBlocked(worldX + nextLx, worldZ + posRef.current.y, 0.1)) {
         posRef.current.x = nextLx;
       } else {
         velRef.current.x *= -0.35;
       }
-      if (!isWorldBlocked(worldX + posRef.current.x, worldZ + nextLz)) {
+      if (!isWorldBlocked(worldX + posRef.current.x, worldZ + nextLz, 0.1)) {
         posRef.current.y = nextLz;
       } else {
         velRef.current.y *= -0.35;
@@ -1095,6 +1095,7 @@ function ArchWall({
   wallId,
   hasCobwebs,
   paintingIdx,
+  hasLowBeam = false,
 }: {
   position: [number, number, number];
   rotationY: number;
@@ -1102,6 +1103,7 @@ function ArchWall({
   wallId: string;
   hasCobwebs: boolean;
   paintingIdx: number;
+  hasLowBeam?: boolean;
 }) {
   const sconceOff = useVeyluneStore((s) => Boolean(s.extinguishedLights?.[wallId]));
   const interact = useMemo(
@@ -1182,6 +1184,17 @@ function ArchWall({
       <mesh position={[0, WALL_HEIGHT - 3.12, 0]} material={MAT_ANTIQUE_GOLD}>
         <boxGeometry args={[5.55, 0.12, 0.62]} />
       </mesh>
+
+      {hasLowBeam && (
+        <group position={[0, 1.67, 0]}>
+          <mesh material={MAT_DARK_WOOD} castShadow receiveShadow userData={{ placeable: true }}>
+            <boxGeometry args={[5.32, 0.82, 0.64]} />
+          </mesh>
+          <mesh position={[0, -0.39, 0]} material={MAT_ANTIQUE_GOLD}>
+            <boxGeometry args={[5.34, 0.04, 0.66]} />
+          </mesh>
+        </group>
+      )}
 
       {hasCobwebs && textures.cobweb && (
         <>
@@ -1265,6 +1278,8 @@ const ChunkModule = memo(function ChunkModule({
     archetype,
     hasNorthArch = false,
     hasWestArch = false,
+    hasLowNorthBeam = false,
+    hasLowWestBeam = false,
     hasChandelier = false,
     hasBalcony = false,
     hasCobwebs = false,
@@ -1356,6 +1371,7 @@ const ChunkModule = memo(function ChunkModule({
           wallId={`${key}_sconce_n`}
           hasCobwebs={hasCobwebs}
           paintingIdx={northPaintingIdx}
+          hasLowBeam={hasLowNorthBeam}
         />
       )}
       {hasWestArch && (
@@ -1366,6 +1382,7 @@ const ChunkModule = memo(function ChunkModule({
           wallId={`${key}_sconce_w`}
           hasCobwebs={hasCobwebs}
           paintingIdx={westPaintingIdx}
+          hasLowBeam={hasLowWestBeam}
         />
       )}
 

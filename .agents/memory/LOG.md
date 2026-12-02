@@ -11,3 +11,5 @@
 2026-12-02 | 1.2 | src/audio/roomTone.ts, src/audio/audioEngine.ts, src/store/useVeyluneStore.ts, src/game/VeyluneCanvas.tsx, src/components/DebugOverlay.tsx | 4 procedural pink-noise room tones (nave/gallery/stacks/study) from 5 RoomArchetypes, 2.0s crossfade, 10s seamless stereo buffer, <=2 ambience voices
 
 2026-12-02 | 1.3 | src/lib/world.ts, src/game/InfiniteLibrary.tsx, src/audio/footsteps.ts, src/audio/candleDrone.ts, src/audio/audioEngine.ts, src/game/PlayerController.tsx, src/store/useVeyluneStore.ts, src/components/DebugOverlay.tsx | 4 floor surfaces (stone/wood/rug/glass) via getSurfaceAt + wood/glass floor geometry, footsteps walk/sprint/crouch (0.24/0.34/0.055), quiet candle drone (0.036, 0.18s fade-out)
+
+2026-12-02 | 1.4 | src/lib/world.ts, src/lib/movement.ts, src/store/useVeyluneStore.ts, src/game/PlayerController.tsx, src/game/HandCandle.tsx, src/game/InfiniteLibrary.tsx | Crouch eye height 1.0 (from 1.68), half speed 2.3 (blocks sprint), crouch height 1.12 vs low arch beam 1.26 (stand 1.80 blocked), shielded candle light 7.6->4.18 & reach 17->10.5

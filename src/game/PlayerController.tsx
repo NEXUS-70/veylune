@@ -3,12 +3,22 @@ import { useFrame, useThree } from '@react-three/fiber';
 import { PointerLockControls } from '@react-three/drei';
 import * as THREE from 'three';
 import {
+  WALL_HEIGHT,
   findSafeSpawnNear,
   getBookPassage,
+  getCeilingClearanceAt,
   getChunkCoords,
   getSurfaceAt,
   isWorldBlocked,
 } from '../lib/world';
+import {
+  EYE_HEIGHT,
+  GRAVITY,
+  JUMP_VELOCITY,
+  getMaxFootY,
+  resolveMovementMode,
+  type MovementMode,
+} from '../lib/movement';
 import {
   FORBIDDEN_BOOK_DATA,
   FORBIDDEN_BOOK_KEY,
@@ -20,12 +30,6 @@ import {
   type HoveredInteractable,
 } from '../store/useVeyluneStore';
 import { playFootstep, updateAudioListener, type FootstepGait } from '../audio/audioEngine';
-
-const EYE_HEIGHT = 1.68;
-const WALK_SPEED = 4.6;
-const SPRINT_SPEED = 7.4;
-const GRAVITY = 19.0;
-const JUMP_VELOCITY = 6.2;
 
 function findInteractable(obj: THREE.Object3D | null): HoveredInteractable | null {
   let current = obj;
@@ -55,6 +59,14 @@ export function PlayerController() {
   const walkCycleRef = useRef(0);
   const lastStepIndexRef = useRef(0);
   const wasAirborneRef = useRef(false);
+  const movementModeRef = useRef<MovementMode>(
+    resolveMovementMode({
+      wantCrouch: false,
+      wantSprint: false,
+      ceilingY: WALL_HEIGHT,
+      footY: 0,
+    })
+  );
 
   const raycaster = useRef(new THREE.Raycaster());
   const center = useRef(new THREE.Vector2(0, 0));
@@ -105,6 +117,7 @@ export function PlayerController() {
     }
     const { cx, cz } = getChunkCoords(sx, EYE_HEIGHT, sz);
     const state = useVeyluneStore.getState();
+    state.setCrouching(false);
     state.setCurrentChunk(cx, cz);
     state.setPlayerCoords(Math.round(sx), Math.round(sz));
     clearTeleport();
@@ -284,9 +297,28 @@ export function PlayerController() {
             state.seatedChair.returnPos[1]
           );
           camera.position.set(rx, EYE_HEIGHT, rz);
+          state.setCrouching(false);
           state.standUp();
         } else if (footY.current <= 0.01) {
-          velocityY.current = JUMP_VELOCITY;
+          const keys = keysRef.current;
+          const ceilingY = getCeilingClearanceAt(
+            camera.position.x,
+            camera.position.z,
+            footY.current + 0.5
+          );
+          const mode = resolveMovementMode(
+            {
+              wantCrouch:
+                keys.has('KeyC') || keys.has('ControlLeft') || keys.has('ControlRight'),
+              wantSprint: keys.has('ShiftLeft') || keys.has('ShiftRight'),
+              ceilingY,
+              footY: footY.current,
+            },
+            movementModeRef.current
+          );
+          if (mode.canJump) {
+            velocityY.current = JUMP_VELOCITY;
+          }
         }
         return;
       }
@@ -402,6 +434,7 @@ export function PlayerController() {
           state.seatedChair.returnPos[1]
         );
         camera.position.set(rx, EYE_HEIGHT, rz);
+        state.setCrouching(false);
         state.standUp();
       } else {
         camera.position.set(
@@ -411,6 +444,27 @@ export function PlayerController() {
         );
       }
     } else {
+      const wantCrouch =
+        keys.has('KeyC') || keys.has('ControlLeft') || keys.has('ControlRight');
+      const wantSprint = keys.has('ShiftLeft') || keys.has('ShiftRight');
+      const ceilingBefore = getCeilingClearanceAt(
+        camera.position.x,
+        camera.position.z,
+        footY.current + 0.5
+      );
+      const mode = resolveMovementMode(
+        {
+          wantCrouch,
+          wantSprint,
+          ceilingY: ceilingBefore,
+          footY: footY.current,
+        },
+        movementModeRef.current
+      );
+      if (state.isCrouching !== mode.crouching) {
+        state.setCrouching(mode.crouching);
+      }
+
       camera.getWorldDirection(forward.current);
       forward.current.y = 0;
       forward.current.normalize();
@@ -422,8 +476,7 @@ export function PlayerController() {
       if (keys.has('KeyD')) wishDir.current.add(right.current);
       if (keys.has('KeyA')) wishDir.current.sub(right.current);
 
-      const sprinting = keys.has('ShiftLeft') || keys.has('ShiftRight');
-      const maxSpeed = sprinting ? SPRINT_SPEED : WALK_SPEED;
+      const maxSpeed = mode.maxSpeed;
 
       if (wishDir.current.lengthSq() > 0) {
         wishDir.current.normalize();
@@ -441,14 +494,14 @@ export function PlayerController() {
       }
 
       const nextX = camera.position.x + velocityXZ.current.x * dt;
-      if (!isWorldBlocked(nextX, camera.position.z)) {
+      if (!isWorldBlocked(nextX, camera.position.z, mode.playerHeight, footY.current)) {
         camera.position.x = nextX;
       } else {
         velocityXZ.current.x = 0;
       }
 
       const nextZ = camera.position.z + velocityXZ.current.y * dt;
-      if (!isWorldBlocked(camera.position.x, nextZ)) {
+      if (!isWorldBlocked(camera.position.x, nextZ, mode.playerHeight, footY.current)) {
         camera.position.z = nextZ;
       } else {
         velocityXZ.current.y = 0;
@@ -459,12 +512,21 @@ export function PlayerController() {
       if (footY.current < 0) {
         footY.current = 0;
         velocityY.current = 0;
+      } else {
+        const ceilingAfter = getCeilingClearanceAt(
+          camera.position.x,
+          camera.position.z,
+          footY.current + 0.5
+        );
+        const maxFootY = getMaxFootY(mode.playerHeight, ceilingAfter);
+        if (footY.current > maxFootY) {
+          footY.current = maxFootY;
+          if (velocityY.current > 0) velocityY.current = 0;
+        }
       }
 
       const grounded = footY.current <= 0.01;
-      const crouching =
-        keys.has('KeyC') || keys.has('ControlLeft') || keys.has('ControlRight');
-      const gait: FootstepGait = crouching ? 'crouch' : sprinting ? 'sprint' : 'walk';
+      const gait: FootstepGait = mode.gait;
 
       if (wasAirborneRef.current && grounded) {
         playFootstep(getSurfaceAt(camera.position.x, camera.position.z), gait);
@@ -483,11 +545,12 @@ export function PlayerController() {
         lastStepIndexRef.current = Math.floor(walkCycleRef.current / Math.PI);
       }
       const bob =
-        grounded && speedMag > 0.2 ? Math.sin(walkCycleRef.current) * 0.032 : 0;
+        grounded && speedMag > 0.2 ? Math.sin(walkCycleRef.current) * mode.bobAmplitude : 0;
+      const heightAlpha = 1 - Math.exp(-14.0 * dt);
       camera.position.y = THREE.MathUtils.lerp(
         camera.position.y,
-        EYE_HEIGHT + footY.current + bob,
-        0.28
+        mode.eyeHeight + footY.current + bob,
+        heightAlpha
       );
 
       const rx = Math.round(camera.position.x);

@@ -1,6 +1,9 @@
 export const WORLD_SEED = 'VEYLUNE_NOCTURNE_V6';
 export const CHUNK_SIZE = 18;
 export const WALL_HEIGHT = 9.2;
+export const PLAYER_STAND_HEIGHT = 1.8;
+export const PLAYER_CROUCH_HEIGHT = 1.12;
+export const LOW_ARCH_CLEARANCE = 1.26;
 
 export type RoomArchetype =
   | 'grand_nave'
@@ -49,6 +52,8 @@ export interface ColliderBox {
   maxX: number;
   minZ: number;
   maxZ: number;
+  minY?: number;
+  maxY?: number;
 }
 
 export interface ChairPlacement {
@@ -120,6 +125,8 @@ export interface ChunkLayout {
   archetype: RoomArchetype;
   hasNorthArch: boolean;
   hasWestArch: boolean;
+  hasLowNorthBeam: boolean;
+  hasLowWestBeam: boolean;
   hasChandelier: boolean;
   hasBalcony: boolean;
   hasCobwebs: boolean;
@@ -208,6 +215,9 @@ export function getChunkLayout(cx: number, cz: number): ChunkLayout {
 
   const hasNorthArch = (cx === 0 && cz === 0) || r3 > 0.3;
   const hasWestArch = (cx === 0 && cz === 0) || r4 > 0.3;
+  const hasLowNorthBeam = hasNorthArch && !(cx === 0 && cz === 0) && hash2D(cx, cz, 81) > 0.72;
+  const hasLowWestBeam =
+    hasWestArch && ((cx === 0 && cz === 0) || hash2D(cx, cz, 82) > 0.72);
   const hasChandelier =
     archetype === 'grand_nave' ||
     archetype === 'rotunda_parlor' ||
@@ -262,6 +272,8 @@ export function getChunkLayout(cx: number, cz: number): ChunkLayout {
       maxX: worldX + lx + hw + pad,
       minZ: worldZ + lz - hd - pad,
       maxZ: worldZ + lz + hd + pad,
+      minY: 0,
+      maxY: 5.0,
     });
   };
 
@@ -291,6 +303,8 @@ export function getChunkLayout(cx: number, cz: number): ChunkLayout {
       maxX: worldX + lx + hw + pad,
       minZ: worldZ + lz - hd - pad,
       maxZ: worldZ + lz + hd + pad,
+      minY: 0,
+      maxY: 0.94,
     });
   };
 
@@ -323,6 +337,16 @@ export function getChunkLayout(cx: number, cz: number): ChunkLayout {
       { minX: worldX - half, maxX: worldX - 2.6 + pad, minZ: wz - 0.3 - pad, maxZ: wz + 0.3 + pad },
       { minX: worldX + 2.6 - pad, maxX: worldX + half, minZ: wz - 0.3 - pad, maxZ: wz + 0.3 + pad }
     );
+    if (hasLowNorthBeam) {
+      colliders.push({
+        minX: worldX - 2.6,
+        maxX: worldX + 2.6,
+        minZ: wz - 0.32 - pad,
+        maxZ: wz + 0.32 + pad,
+        minY: LOW_ARCH_CLEARANCE,
+        maxY: 2.08,
+      });
+    }
   }
   if (hasWestArch) {
     const wx = worldX - half;
@@ -330,6 +354,16 @@ export function getChunkLayout(cx: number, cz: number): ChunkLayout {
       { minX: wx - 0.3 - pad, maxX: wx + 0.3 + pad, minZ: worldZ - half, maxZ: worldZ - 2.6 + pad },
       { minX: wx - 0.3 - pad, maxX: wx + 0.3 + pad, minZ: worldZ + 2.6 - pad, maxZ: worldZ + half }
     );
+    if (hasLowWestBeam) {
+      colliders.push({
+        minX: wx - 0.32 - pad,
+        maxX: wx + 0.32 + pad,
+        minZ: worldZ - 2.6,
+        maxZ: worldZ + 2.6,
+        minY: LOW_ARCH_CLEARANCE,
+        maxY: 2.08,
+      });
+    }
   }
 
   // Richer, fuller room layouts so no room feels bare
@@ -552,6 +586,8 @@ export function getChunkLayout(cx: number, cz: number): ChunkLayout {
     archetype,
     hasNorthArch,
     hasWestArch,
+    hasLowNorthBeam,
+    hasLowWestBeam,
     hasChandelier,
     hasBalcony,
     hasCobwebs,
@@ -576,19 +612,68 @@ export function getChunkLayout(cx: number, cz: number): ChunkLayout {
   return layout;
 }
 
-export function isWorldBlocked(x: number, z: number): boolean {
+export function isWorldBlocked(
+  x: number,
+  z: number,
+  playerHeight = PLAYER_STAND_HEIGHT,
+  playerBaseY = 0
+): boolean {
+  const playerTopY = playerBaseY + playerHeight;
   const { cx, cz } = getChunkCoords(x, 0, z);
   for (let dx = -1; dx <= 1; dx++) {
     for (let dz = -1; dz <= 1; dz++) {
       const layout = getChunkLayout(cx + dx, cz + dz);
       for (const b of layout.colliders) {
-        if (x > b.minX && x < b.maxX && z > b.minZ && z < b.maxZ) {
+        const bMinY = b.minY ?? 0;
+        const bMaxY = b.maxY ?? WALL_HEIGHT;
+        if (
+          x > b.minX &&
+          x < b.maxX &&
+          z > b.minZ &&
+          z < b.maxZ &&
+          playerTopY > bMinY &&
+          playerBaseY < bMaxY
+        ) {
           return true;
         }
       }
     }
   }
   return false;
+}
+
+/**
+ * Returns the lowest collider underside above `minClearBaseY` at `(x, z)`,
+ * or `WALL_HEIGHT` when there is no overhead obstruction.
+ */
+export function getCeilingClearanceAt(x: number, z: number, minClearBaseY = 0.5): number {
+  let lowestCeiling = WALL_HEIGHT;
+  const { cx, cz } = getChunkCoords(x, 0, z);
+  for (let dx = -1; dx <= 1; dx++) {
+    for (let dz = -1; dz <= 1; dz++) {
+      const layout = getChunkLayout(cx + dx, cz + dz);
+      for (const b of layout.colliders) {
+        const bMinY = b.minY ?? 0;
+        const bMaxY = b.maxY ?? WALL_HEIGHT;
+        if (
+          bMinY > minClearBaseY &&
+          bMaxY > bMinY &&
+          x > b.minX &&
+          x < b.maxX &&
+          z > b.minZ &&
+          z < b.maxZ &&
+          bMinY < lowestCeiling
+        ) {
+          lowestCeiling = bMinY;
+        }
+      }
+    }
+  }
+  return lowestCeiling;
+}
+
+export function canStandAt(x: number, z: number, playerBaseY = 0): boolean {
+  return getCeilingClearanceAt(x, z, playerBaseY + 0.5) - playerBaseY >= PLAYER_STAND_HEIGHT;
 }
 
 /**

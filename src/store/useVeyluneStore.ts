@@ -163,6 +163,7 @@ interface VeyluneState {
   teleportRequest: TeleportRequest | null;
 
   candleLit: boolean;
+  isCrouching: boolean;
   hellActive: boolean;
   seatedChair: SeatedState | null;
   hoveredInteractable: HoveredInteractable | null;
@@ -198,6 +199,7 @@ interface VeyluneState {
   clearTeleport: () => void;
 
   toggleCandle: () => void;
+  setCrouching: (crouching: boolean) => void;
   setHellActive: (active: boolean) => void;
   sitOnChair: (chair: SeatedState) => void;
   standUp: () => void;
@@ -233,6 +235,7 @@ export const useVeyluneStore = create<VeyluneState>((set, get) => ({
   teleportRequest: null,
 
   candleLit: true,
+  isCrouching: false,
   hellActive: false,
   seatedChair: null,
   hoveredInteractable: null,
@@ -330,6 +333,7 @@ export const useVeyluneStore = create<VeyluneState>((set, get) => ({
     set({
       teleportRequest,
       seatedChair: null,
+      isCrouching: false,
       navigatorOpen: false,
       readingLetter: null,
       openBook: null,
@@ -343,8 +347,10 @@ export const useVeyluneStore = create<VeyluneState>((set, get) => ({
       setCandleDroneLit(candleLit);
       return { candleLit };
     }),
+  setCrouching: (isCrouching) =>
+    set((s) => (s.isCrouching === isCrouching ? s : { isCrouching })),
   setHellActive: (hellActive) => set({ hellActive }),
-  sitOnChair: (seatedChair) => set({ seatedChair }),
+  sitOnChair: (seatedChair) => set({ seatedChair, isCrouching: false }),
   standUp: () => set({ seatedChair: null }),
   setHoveredInteractable: (hoveredInteractable) =>
     set((state) =>
