@@ -27,6 +27,8 @@ import {
   type HauntingDismissReason,
   type ScareIntensity,
 } from '../lib/dreadDirector';
+import type { HintStrength } from '../lib/ledger';
+import type { LetterThread } from '../lib/letterSchema';
 import { FORBIDDEN_BOOK_KEY } from '../lib/lore';
 import { getChunkLayout } from '../lib/world';
 import {
@@ -49,6 +51,7 @@ interface PersistedAccessibilitySettings {
   photosensitivityMode: boolean;
   reduceHeadBob: boolean;
   whisperSubtitles: boolean;
+  hintStrength: HintStrength;
 }
 
 const DEFAULT_ACCESS_SETTINGS: PersistedAccessibilitySettings = {
@@ -56,6 +59,7 @@ const DEFAULT_ACCESS_SETTINGS: PersistedAccessibilitySettings = {
   photosensitivityMode: false,
   reduceHeadBob: false,
   whisperSubtitles: true,
+  hintStrength: 'soft',
 };
 
 function loadAccessibilitySettings(): PersistedAccessibilitySettings {
@@ -70,6 +74,12 @@ function loadAccessibilitySettings(): PersistedAccessibilitySettings {
       parsed.scareIntensity === 'full'
         ? parsed.scareIntensity
         : DEFAULT_ACCESS_SETTINGS.scareIntensity;
+    const hintStrength: HintStrength =
+      parsed.hintStrength === 'off' ||
+      parsed.hintStrength === 'soft' ||
+      parsed.hintStrength === 'strong'
+        ? parsed.hintStrength
+        : DEFAULT_ACCESS_SETTINGS.hintStrength;
     return {
       scareIntensity: intensity,
       photosensitivityMode:
@@ -84,6 +94,7 @@ function loadAccessibilitySettings(): PersistedAccessibilitySettings {
         typeof parsed.whisperSubtitles === 'boolean'
           ? parsed.whisperSubtitles
           : DEFAULT_ACCESS_SETTINGS.whisperSubtitles,
+      hintStrength,
     };
   } catch {
     return DEFAULT_ACCESS_SETTINGS;
@@ -285,6 +296,10 @@ interface VeyluneState {
   placementDraft: PlacementDraft | null;
   navigatorOpen: boolean;
   settingsOpen: boolean;
+  ledgerOpen: boolean;
+  ledgerPageIndex: number;
+  hintStrength: HintStrength;
+  ledgerLines: Partial<Record<LetterThread, string[]>>;
   isPointerLocked: boolean;
   debugOverlayOpen: boolean;
 
@@ -339,6 +354,11 @@ interface VeyluneState {
   cancelWriting: () => void;
   setNavigatorOpen: (open: boolean) => void;
   setSettingsOpen: (open: boolean) => void;
+  setLedgerOpen: (open: boolean) => void;
+  toggleLedger: () => void;
+  setLedgerPageIndex: (index: number) => void;
+  setHintStrength: (strength: HintStrength) => void;
+  addLedgerLine: (thread: LetterThread, line: string) => void;
   setPointerLocked: (locked: boolean) => void;
   toggleDebugOverlay: () => void;
 
@@ -405,6 +425,7 @@ function updateAccessFields(
     photosensitivityMode: patch.photosensitivityMode ?? state.photosensitivityMode,
     reduceHeadBob: patch.reduceHeadBob ?? state.reduceHeadBob,
     whisperSubtitles: patch.whisperSubtitles ?? state.whisperSubtitles,
+    hintStrength: patch.hintStrength ?? state.hintStrength,
   };
   persistAccessibilitySettings(next);
   return next;
@@ -516,6 +537,10 @@ export const useVeyluneStore = create<VeyluneState>((set, get) => ({
   placementDraft: null,
   navigatorOpen: false,
   settingsOpen: false,
+  ledgerOpen: false,
+  ledgerPageIndex: 0,
+  hintStrength: initialAccess.hintStrength,
+  ledgerLines: {},
   isPointerLocked: false,
   debugOverlayOpen: false,
 
@@ -747,7 +772,8 @@ export const useVeyluneStore = create<VeyluneState>((set, get) => ({
       !s.openBook &&
       !s.placementDraft &&
       !s.navigatorOpen &&
-      !s.settingsOpen;
+      !s.settingsOpen &&
+      !s.ledgerOpen;
     const applied = applyDreadSignal(directorEngine, kind, note, dedupeKey, { allowHell });
     if (!applied) return;
     const { subtitleText } = flushDirectorCues(s.whisperSubtitles);
@@ -900,6 +926,7 @@ export const useVeyluneStore = create<VeyluneState>((set, get) => ({
       placementDraft: null,
       navigatorOpen: false,
       settingsOpen: false,
+      ledgerOpen: false,
       activeHaunting: null,
     });
     if (openBook.bookKey === FORBIDDEN_BOOK_KEY) {
@@ -925,6 +952,7 @@ export const useVeyluneStore = create<VeyluneState>((set, get) => ({
         placementDraft: null,
         navigatorOpen: false,
         settingsOpen: false,
+        ledgerOpen: false,
         activeHaunting: null,
       };
     });
@@ -945,6 +973,7 @@ export const useVeyluneStore = create<VeyluneState>((set, get) => ({
       openBook: null,
       navigatorOpen: false,
       settingsOpen: false,
+      ledgerOpen: false,
       activeHaunting: null,
     });
   },
@@ -961,6 +990,7 @@ export const useVeyluneStore = create<VeyluneState>((set, get) => ({
             openBook: null,
             placementDraft: null,
             settingsOpen: false,
+            ledgerOpen: false,
             activeHaunting: null,
           }
         : {}),
@@ -978,11 +1008,42 @@ export const useVeyluneStore = create<VeyluneState>((set, get) => ({
             openBook: null,
             placementDraft: null,
             navigatorOpen: false,
+            ledgerOpen: false,
             activeHaunting: null,
           }
         : {}),
     });
   },
+  setLedgerOpen: (ledgerOpen) => {
+    if (ledgerOpen) {
+      dismissActiveHaunting(directorEngine, 'blocked');
+    }
+    set({
+      ledgerOpen,
+      ...(ledgerOpen
+        ? {
+            readingLetter: null,
+            openBook: null,
+            placementDraft: null,
+            navigatorOpen: false,
+            settingsOpen: false,
+            activeHaunting: null,
+          }
+        : {}),
+    });
+  },
+  toggleLedger: () => get().setLedgerOpen(!get().ledgerOpen),
+  setLedgerPageIndex: (ledgerPageIndex) => set({ ledgerPageIndex }),
+  setHintStrength: (hintStrength) =>
+    set((s) => updateAccessFields(s, { hintStrength })),
+  addLedgerLine: (thread, line) =>
+    set((s) => {
+      const existing = s.ledgerLines[thread] ?? [];
+      if (existing.includes(line)) return s;
+      return {
+        ledgerLines: { ...s.ledgerLines, [thread]: [...existing, line] },
+      };
+    }),
   setPointerLocked: (isPointerLocked) => set({ isPointerLocked }),
   toggleDebugOverlay: () => set((s) => ({ debugOverlayOpen: !s.debugOverlayOpen })),
 

@@ -162,11 +162,14 @@ export function PlayerController() {
   const placementDraft = useVeyluneStore((s) => s.placementDraft);
   const navigatorOpen = useVeyluneStore((s) => s.navigatorOpen);
   const settingsOpen = useVeyluneStore((s) => s.settingsOpen);
+  const ledgerOpen = useVeyluneStore((s) => s.ledgerOpen);
   const teleportRequest = useVeyluneStore((s) => s.teleportRequest);
   const clearTeleport = useVeyluneStore((s) => s.clearTeleport);
   const setPointerLocked = useVeyluneStore((s) => s.setPointerLocked);
 
-  const modalOpen = Boolean(readingLetter || openBook || placementDraft || navigatorOpen || settingsOpen);
+  const modalOpen = Boolean(
+    readingLetter || openBook || placementDraft || navigatorOpen || settingsOpen || ledgerOpen
+  );
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -227,7 +230,8 @@ export function PlayerController() {
         state.openBook ||
         state.placementDraft ||
         state.navigatorOpen ||
-        state.settingsOpen
+        state.settingsOpen ||
+        state.ledgerOpen
       ) {
         return;
       }
@@ -352,6 +356,7 @@ export function PlayerController() {
       if (e.code === 'Escape') {
         if (state.navigatorOpen) state.setNavigatorOpen(false);
         if (state.settingsOpen) state.setSettingsOpen(false);
+        if (state.ledgerOpen) state.setLedgerOpen(false);
         if (state.openBook) state.closeBook();
         return;
       }
@@ -361,7 +366,8 @@ export function PlayerController() {
         state.openBook ||
         state.placementDraft ||
         state.navigatorOpen ||
-        state.settingsOpen
+        state.settingsOpen ||
+        state.ledgerOpen
       ) {
         return;
       }
@@ -390,6 +396,12 @@ export function PlayerController() {
       if (code === 'KeyO') {
         keysRef.current.clear();
         state.setSettingsOpen(true);
+        return;
+      }
+
+      if (code === 'KeyL') {
+        keysRef.current.clear();
+        state.setLedgerOpen(true);
         return;
       }
 
@@ -532,7 +544,8 @@ export function PlayerController() {
       state.openBook ||
       state.placementDraft ||
       state.navigatorOpen ||
-      state.settingsOpen
+      state.settingsOpen ||
+      state.ledgerOpen
     ) {
       if (state.isSprinting) state.setSprinting(false);
       return;

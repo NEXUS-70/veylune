@@ -10,6 +10,7 @@ export function SubtitleBar() {
   const placementDraft = useVeyluneStore((s) => s.placementDraft);
   const navigatorOpen = useVeyluneStore((s) => s.navigatorOpen);
   const settingsOpen = useVeyluneStore((s) => s.settingsOpen);
+  const ledgerOpen = useVeyluneStore((s) => s.ledgerOpen);
 
   if (
     !whisperSubtitles ||
@@ -19,7 +20,8 @@ export function SubtitleBar() {
     openBook ||
     placementDraft ||
     navigatorOpen ||
-    settingsOpen
+    settingsOpen ||
+    ledgerOpen
   ) {
     return null;
   }

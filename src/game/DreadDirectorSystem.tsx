@@ -55,7 +55,8 @@ export function DreadDirectorSystem() {
       state.openBook ||
       state.placementDraft ||
       state.navigatorOpen ||
-      state.settingsOpen
+      state.settingsOpen ||
+      state.ledgerOpen
     ) {
       prevPosRef.current.initialized = false;
       return;

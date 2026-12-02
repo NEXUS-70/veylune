@@ -157,7 +157,8 @@ export function HellEvent() {
       !state.openBook &&
       !state.placementDraft &&
       !state.navigatorOpen &&
-      !state.settingsOpen;
+      !state.settingsOpen &&
+      !state.ledgerOpen;
 
     if (!canRender) {
       if (wasActiveRef.current) {

@@ -72,3 +72,5 @@
 2026-12-02 | 2.9 | src/lib/letterEngine.ts, src/lib/lore.ts, src/lib/letterSchema.ts, src/lib/supabase.ts, src/store/useVeyluneStore.ts, src/components/LetterReader.tsx, .agents/memory/PROGRESS.md, .agents/memory/LOG.md, .agents/memory/CODEMAP.md | Letter Engine v1: 141/141 distinct letters across 100 rooms, LRU cap=64, reload-deterministic anchors+grammar, session second-read margin notes
 
 2026-12-02 | 2.10 | src/lib/letterStyle.ts, src/components/LetterReader.tsx, .agents/memory/PROGRESS.md, .agents/memory/LOG.md, .agents/memory/CODEMAP.md | Letter look: 6 paper styles, 5 ink colors, 4 web-safe handwriting fonts, depth-scaled tremor (0 at floor 0 -> 0.62 at floor -3)
+
+2026-12-02 | 2.11 | src/lib/ledger.ts, src/components/LedgerModal.tsx, src/components/SettingsModal.tsx, src/components/SubtitleBar.tsx, src/store/useVeyluneStore.ts, src/game/PlayerController.tsx, src/game/DreadDirectorSystem.tsx, src/game/Hauntings.tsx, src/game/HellEvent.tsx, src/routes/index.tsx | Ledger of Hours (key L): 6 thread pages, bookmark coords, off/soft/strong hints, relockCanvas on close

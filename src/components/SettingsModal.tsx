@@ -1,4 +1,5 @@
 import type { ScareIntensity } from '../lib/dreadDirector';
+import type { HintStrength } from '../lib/ledger';
 import { useVeyluneStore } from '../store/useVeyluneStore';
 
 function relockCanvas() {
@@ -27,6 +28,8 @@ export function SettingsModal() {
   const setReduceHeadBob = useVeyluneStore((s) => s.setReduceHeadBob);
   const whisperSubtitles = useVeyluneStore((s) => s.whisperSubtitles);
   const setWhisperSubtitles = useVeyluneStore((s) => s.setWhisperSubtitles);
+  const hintStrength = useVeyluneStore((s) => s.hintStrength);
+  const setHintStrength = useVeyluneStore((s) => s.setHintStrength);
 
   const masterVolume = useVeyluneStore((s) => s.masterVolume);
   const setMasterVolume = useVeyluneStore((s) => s.setMasterVolume);
@@ -145,6 +148,32 @@ export function SettingsModal() {
                 className="h-4 w-4 accent-[#c9aa63]"
               />
             </label>
+
+            <div className="flex items-center justify-between gap-3 pt-1">
+              <div>
+                <span className="block text-[#ebe2cf]">Ledger hint strength</span>
+                <span className="text-[11px] text-[#8e8299]">
+                  Off, soft directional nudges, or explicit coordinates
+                </span>
+              </div>
+              <div className="flex gap-1">
+                {(['off', 'soft', 'strong'] as HintStrength[]).map((h) => (
+                  <button
+                    key={h}
+                    type="button"
+                    data-testid={`settings-hint-${h}`}
+                    onClick={() => setHintStrength(h)}
+                    className={`rounded-xs border px-2 py-0.5 font-mono text-[11px] uppercase ${
+                      hintStrength === h
+                        ? 'border-[#d4b468] bg-[#9e8244]/25 text-[#f4ecdc]'
+                        : 'border-[#9e8244]/30 bg-[#07050c] text-[#a79c86]'
+                    }`}
+                  >
+                    {h}
+                  </button>
+                ))}
+              </div>
+            </div>
           </div>
 
           <div className="space-y-2.5 border-t border-[#9e8244]/20 pt-3">

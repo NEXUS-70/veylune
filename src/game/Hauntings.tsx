@@ -109,6 +109,7 @@ export function Hauntings() {
       state.placementDraft ||
       state.navigatorOpen ||
       state.settingsOpen ||
+      state.ledgerOpen ||
       state.hellActive ||
       state.seatedChair
     ) {
