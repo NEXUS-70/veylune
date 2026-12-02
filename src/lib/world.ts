@@ -1,4 +1,5 @@
 import { WELL_HALF_EXTENT, getRoomVerticalFeatures, isWellColumn, overlapsVerticalBay } from './stairs';
+import { getFloorProfile } from './floorProfile';
 
 export const WORLD_SEED = 'VEYLUNE_NOCTURNE_V6';
 export const CHUNK_SIZE = 18;
@@ -229,8 +230,21 @@ export function getChunkLayout(cx: number, cz: number, floor = 0): ChunkLayout {
   const r4 = hash2D(cx, cz, 4);
 
   let archetype: RoomArchetype;
-  if (cx === 0 && cz === 0) {
+  if (cx === 0 && cz === 0 && floor === 0) {
     archetype = 'grand_nave';
+  } else if (floor !== 0) {
+    const grammar = getFloorProfile(floor).grammar;
+    if (grammar === 'labyrinth') {
+      archetype = r1 < 0.8 ? 'labyrinth_stacks' : 'whisper_gallery';
+    } else if (grammar === 'ring_well') {
+      archetype = r1 < 0.5 ? 'rotunda_parlor' : 'whisper_gallery';
+    } else if (grammar === 'grid_cells') {
+      archetype = r1 < 0.55 ? 'twilight_study' : 'labyrinth_stacks';
+    } else if (grammar === 'enormous_room') {
+      archetype = r1 < 0.7 ? 'grand_nave' : 'rotunda_parlor';
+    } else {
+      archetype = r1 < 0.6 ? 'grand_nave' : 'twilight_study';
+    }
   } else if (r1 < 0.24) {
     archetype = 'grand_nave';
   } else if (r1 < 0.44) {

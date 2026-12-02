@@ -12,6 +12,7 @@ import {
   isWorldBlocked,
 } from '../lib/world';
 import { sampleWalkableGround } from '../lib/stairs';
+import { getFloorProfile } from '../lib/floorProfile';
 import {
   EYE_HEIGHT,
   GRAVITY,
@@ -631,7 +632,9 @@ export function PlayerController() {
       if (keys.has('KeyD')) wishDir.current.add(right.current);
       if (keys.has('KeyA')) wishDir.current.sub(right.current);
 
-      const maxSpeed = mode.maxSpeed;
+      const floorProfile = getFloorProfile(state.currentFloor);
+      const maxSpeed =
+        mode.maxSpeed * (floorProfile.rule === 'Flood' ? 0.84 : 1.0);
 
       const preSurface = sampleWalkableGround(
         camera.position.x,
@@ -740,6 +743,13 @@ export function PlayerController() {
       const sprintingNow = mode.sprinting && speedMag > 0.25;
       if (state.isSprinting !== sprintingNow) {
         state.setSprinting(sprintingNow);
+      }
+      if (sprintingNow && floorProfile.rule === 'Silence') {
+        state.triggerDreadSignal(
+          'rule_broken',
+          'Sprinting breaks the Silence floor rule',
+          `silence_sprint:${Math.floor(camera.position.x / 4)}_${Math.floor(state.directorSessionTimeSec / 3)}`
+        );
       }
       const breathOffset = syncStaminaBreathAndNoise(
         dt,

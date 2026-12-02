@@ -96,3 +96,5 @@
 2026-12-02 | 3.5 | src/lib/stairs.ts, src/lib/world.ts, src/game/InfiniteLibrary.tsx, src/game/PlayerController.tsx, .agents/memory/PROGRESS.md, .agents/memory/LOG.md, .agents/memory/CODEMAP.md | Added vertical stairs/ramps/ladders across floors (0 to +2 and 0 to -2 spine at (1,F,0) + seeded wings), pierced floor/ceiling openings, ceiling-hole headroom, and walkable slope/ladder solver
 
 2026-12-02 | 3.6 | src/lib/stairs.ts, src/lib/world.ts, src/game/InfiniteLibrary.tsx, .agents/memory/PROGRESS.md, .agents/memory/LOG.md, .agents/memory/CODEMAP.md | Added The Well tall atrium ((2,F,0) + seeded columns) with safety railings, colliders, and +-2 floor context streaming rule (17 chunks loaded at rim)
+
+2026-12-02 | 3.7 | src/lib/floorProfile.ts, src/lib/world.ts, src/store/useVeyluneStore.ts, src/game/InfiniteLibrary.tsx, src/game/PlayerController.tsx, src/game/DreadDirectorSystem.tsx, .agents/memory/PROGRESS.md, .agents/memory/LOG.md, .agents/memory/CODEMAP.md | Implemented 19 distinct themes in 20-floor walk + 4 live rules (Silence sprinting dread, Dark default-snuffed lights, Flood ankle water & 0.84x speed, Clock chimes/pendulums) + palette fog/light tinting

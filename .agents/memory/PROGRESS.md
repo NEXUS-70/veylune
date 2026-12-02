@@ -47,7 +47,7 @@ Format: `- [ ] id title | skill: <name> | done-when: <test>`. Tags: USER = needs
 - [x] 3.4 Floor Profile generator (seeded): theme, rule, layout grammar, palette, props, scare profile, thread. | skill: veylune-floors | done-when: profile printable for any floor, stable across reloads
 - [x] 3.5 Stairs and ramps between floors (spiral stairs, ramps, ladder), wall height 9.2 per floor, colliders as ramps. | skill: veylune-floors | done-when: walk up and down floors 0 to +2 and 0 to -2
 - [x] 3.6 The Well: tall atrium with railings, render only ~2 floors of context, streaming rule. | skill: veylune-floors | done-when: hold frame target while looking down a Well
-- [ ] 3.7 Eight themes and four rules (Silence, Dark, Flood, Clock). | skill: veylune-floors | done-when: no two floors in a 20-floor walk feel alike
+- [x] 3.7 Eight themes and four rules (Silence, Dark, Flood, Clock). | skill: veylune-floors | done-when: no two floors in a 20-floor walk feel alike
 - [ ] 3.8 Depth feel: warm up, cold down, dread baseline 2 x depth cap 25, rarer letters and stronger wards deeper. | skill: veylune-floors | done-when: baseline visible in overlay
 - [ ] 3.9 Landmarks: every 7th floor hand-built set piece x3 (Burned Reading Room placeholder, Clock Floor with 13 chimes, Letter Cathedral) + echo rooms about 1 per 8 rooms. | skill: veylune-floors | done-when: floor 7 and -7 are unique
 - [ ] GATE 3 Height: 60 fps desktop, <200 draw calls, 20-floor walk with no sameness, no memory growth.

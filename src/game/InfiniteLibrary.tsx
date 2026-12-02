@@ -18,6 +18,7 @@ import {
   getRoomVerticalFeatures,
   getStreamedRoomKeys,
 } from '../lib/stairs';
+import { getFloorProfile, isStandingLightOffByFloorRule } from '../lib/floorProfile';
 import { getDreamTextures } from './textures';
 import { getSharedFlameGeometry, getSharedWorldFlameMaterial, sampleCandleFlicker } from './FlameShader';
 import { GeoCollector, normalizeForMerge } from './geometryUtils';
@@ -486,12 +487,16 @@ function DrawerContents({
 
 function GrandChandelier({
   lightId,
+  floor,
   ironMat,
 }: {
   lightId: string;
+  floor: number;
   ironMat: THREE.MeshStandardMaterial;
 }) {
-  const isOff = useVeyluneStore((s) => Boolean(s.extinguishedLights?.[lightId]));
+  const isOff = useVeyluneStore((s) =>
+    isStandingLightOffByFloorRule(lightId, floor, s.extinguishedLights ?? {})
+  );
   const swayRef = useRef<THREE.Group>(null);
   const flamesRef = useRef<THREE.InstancedMesh>(null);
   const phase = useMemo(() => (lightId.charCodeAt(0) * 1.3 + lightId.length) % 6.28, [lightId]);
@@ -886,6 +891,13 @@ function buildChunkData(layout: ChunkLayout, paintingCount: number): BuiltChunkD
         ironCol.addTRS(N_BOX, sx, WALL_HEIGHT * 0.5, sz, 0, 0, 0, 0.14, WALL_HEIGHT, 0.14);
       }
     }
+  }
+
+  // Floor Clockwork standing clock & brass pendulum accent (0 extra draw calls)
+  if (getFloorProfile(floor).rule === 'Clock') {
+    darkWoodCol.addTRS(N_BOX, -6.35, 1.55, -6.35, 0, Math.PI / 4, 0, 0.62, 3.1, 0.44);
+    goldCol.addTRS(N_BOX, -6.08, 2.55, -6.08, 0, Math.PI / 4, 0, 0.44, 0.44, 0.08);
+    goldCol.addTRS(N_BOX, -6.08, 1.35, -6.08, 0, Math.PI / 4, 0, 0.05, 1.25, 0.05);
   }
 
   // Mezzanine balcony
@@ -1610,7 +1622,7 @@ const ChunkModule = memo(function ChunkModule({
   useEffect(() => {
     for (let i = 0; i < data.lightHits.length; i++) {
       const lh = data.lightHits[i];
-      const isOff = Boolean(extinguishedLights[lh.lightId]);
+      const isOff = isStandingLightOffByFloorRule(lh.lightId, layout.floor, extinguishedLights);
       lh.interactable.label = isOff ? lh.offLabel : lh.onLabel;
     }
 
@@ -1619,7 +1631,7 @@ const ChunkModule = memo(function ChunkModule({
     const dummy = tmpDummyRef.current;
     for (let i = 0; i < data.flames.length; i++) {
       const f = data.flames[i];
-      const isOff = Boolean(extinguishedLights[f.lightId]);
+      const isOff = isStandingLightOffByFloorRule(f.lightId, layout.floor, extinguishedLights);
       dummy.position.copy(f.position);
       dummy.rotation.set(0, 0, 0);
       dummy.scale.setScalar(isOff ? 0 : f.scale);
@@ -1628,7 +1640,7 @@ const ChunkModule = memo(function ChunkModule({
     }
     fm.instanceMatrix.needsUpdate = true;
     fm.computeBoundingSphere();
-  }, [data, extinguishedLights]);
+  }, [data, layout.floor, extinguishedLights]);
 
   // Update drawer labels when openDrawers changes
   useEffect(() => {
@@ -1797,6 +1809,7 @@ const ChunkModule = memo(function ChunkModule({
               ? `${layout.cx}_${layout.cz}_chandelier`
               : `${layout.cx}_f${layout.floor}_${layout.cz}_chandelier`
           }
+          floor={layout.floor}
           ironMat={mats.iron}
         />
       )}
@@ -1993,7 +2006,10 @@ function ActiveRoomLightingAndMysteries() {
         const rKey = currentFloor === 0 ? `${rcx}_${rcz}` : `${rcx}_f${currentFloor}_${rcz}`;
         const isCurrentChunk = dx === 0 && dz === 0;
 
-        if (rLayout.hasChandelier && !extinguished[`${rKey}_chandelier`]) {
+        if (
+          rLayout.hasChandelier &&
+          !isStandingLightOffByFloorRule(`${rKey}_chandelier`, currentFloor, extinguished)
+        ) {
           out.push({
             id: `${rKey}_chandelier`,
             x: rLayout.worldX,
@@ -2006,7 +2022,10 @@ function ActiveRoomLightingAndMysteries() {
           });
         }
         const firstDesk = rLayout.desks?.[0];
-        if (firstDesk && !extinguished[`${firstDesk.id}_candles`]) {
+        if (
+          firstDesk &&
+          !isStandingLightOffByFloorRule(`${firstDesk.id}_candles`, currentFloor, extinguished)
+        ) {
           out.push({
             id: `${firstDesk.id}_candles`,
             x: rLayout.worldX + firstDesk.localX + 0.65,
@@ -2019,7 +2038,10 @@ function ActiveRoomLightingAndMysteries() {
           });
         }
         const firstCand = rLayout.candelabras?.[0];
-        if (firstCand && !extinguished[firstCand.id]) {
+        if (
+          firstCand &&
+          !isStandingLightOffByFloorRule(firstCand.id, currentFloor, extinguished)
+        ) {
           out.push({
             id: firstCand.id,
             x: rLayout.worldX + firstCand.x,
@@ -2130,18 +2152,61 @@ function ActiveRoomLightingAndMysteries() {
     }
   });
 
+  const floorProfile = useMemo(() => getFloorProfile(currentFloor), [currentFloor]);
+
   return (
     <>
-      <pointLight ref={lightARef} color="#cca252" intensity={0} distance={22} decay={2} />
-      <pointLight ref={lightBRef} color="#d19d48" intensity={0} distance={13} decay={2} />
+      <pointLight
+        ref={lightARef}
+        color={floorProfile.colors.lightHex}
+        intensity={0}
+        distance={22}
+        decay={2}
+      />
+      <pointLight
+        ref={lightBRef}
+        color={floorProfile.colors.lightHex}
+        intensity={0}
+        distance={13}
+        decay={2}
+      />
     </>
   );
 }
 
 export function InfiniteLibrary() {
+  const { scene } = useThree();
   const [playerCx, playerCz] = useVeyluneStore((s) => s.currentChunk);
   const playerFloor = useVeyluneStore((s) => s.currentFloor);
   const hellActive = useVeyluneStore((s) => s.hellActive);
+  const floorProfile = useMemo(() => getFloorProfile(playerFloor), [playerFloor]);
+  const floodWaterGeo = useMemo(() => new THREE.PlaneGeometry(54, 54), []);
+  const floodWaterMat = useMemo(
+    () =>
+      new THREE.MeshStandardMaterial({
+        color: '#10303d',
+        metalness: 0.72,
+        roughness: 0.14,
+        transparent: true,
+        opacity: 0.46,
+      }),
+    []
+  );
+
+  useEffect(() => {
+    return () => {
+      floodWaterGeo.dispose();
+      floodWaterMat.dispose();
+    };
+  }, [floodWaterGeo, floodWaterMat]);
+
+  useEffect(() => {
+    if (hellActive) return;
+    scene.background = new THREE.Color(floorProfile.colors.fogHex);
+    if (scene.fog instanceof THREE.FogExp2) {
+      scene.fog.color.set(floorProfile.colors.fogHex);
+    }
+  }, [floorProfile, hellActive, scene]);
   const textures = useMemo(() => getDreamTextures(), []);
 
   const mats = useMemo<LibraryMaterials>(
@@ -2247,10 +2312,24 @@ export function InfiniteLibrary() {
   return (
     <group>
       <hemisphereLight
-        args={[hellActive ? '#7a0d08' : '#46385c', hellActive ? '#260303' : '#181322', hellActive ? 0.48 : 0.17]}
+        args={[
+          hellActive ? '#7a0d08' : floorProfile.colors.ambientHex,
+          hellActive ? '#260303' : '#181322',
+          hellActive ? 0.48 : floorProfile.rule === 'Dark' ? 0.05 : 0.17,
+        ]}
       />
 
       <ActiveRoomLightingAndMysteries />
+
+      {floorProfile.rule === 'Flood' && (
+        <mesh
+          geometry={floodWaterGeo}
+          material={floodWaterMat}
+          position={[playerCx * CHUNK_SIZE, playerFloor * WALL_HEIGHT + 0.14, playerCz * CHUNK_SIZE]}
+          rotation={[-Math.PI / 2, 0, 0]}
+          raycast={NO_RAYCAST}
+        />
+      )}
 
       {layouts.map((layout) => (
         <ChunkModule key={`${layout.cx}_${layout.floor}_${layout.cz}`} layout={layout} mats={mats} />

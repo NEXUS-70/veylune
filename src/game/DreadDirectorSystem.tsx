@@ -7,6 +7,7 @@ import {
   type DreadSignalsInput,
   type RoomLightingStatus,
 } from '../lib/dreadDirector';
+import { getFloorProfile } from '../lib/floorProfile';
 import { useVeyluneStore } from '../store/useVeyluneStore';
 
 /**
@@ -17,6 +18,7 @@ export function DreadDirectorSystem() {
   const accumRef = useRef(0);
   const forwardRef = useRef(new THREE.Vector3());
   const prevPosRef = useRef({ x: 0, z: 4, initialized: false });
+  const lastClockWindowRef = useRef(-1);
   const lightingRef = useRef<RoomLightingStatus>({
     roomHasLights: false,
     roomLitCount: 0,
@@ -105,7 +107,7 @@ export function DreadDirectorSystem() {
 
     sig.sprinting = state.isSprinting;
     sig.seated = Boolean(state.seatedChair);
-    sig.floor = 0;
+    sig.floor = state.currentFloor;
     sig.activeWards = warmWards;
     sig.markedObjectDist = Infinity;
     sig.markedObjectLineOfSight = false;
@@ -129,6 +131,19 @@ export function DreadDirectorSystem() {
     }
     if (accumRef.current >= DIRECTOR_TICK_SEC) {
       accumRef.current %= DIRECTOR_TICK_SEC;
+    }
+
+    const profile = getFloorProfile(state.currentFloor);
+    if (profile.rule === 'Clock') {
+      const windowIdx = Math.floor(state.directorSessionTimeSec / 24);
+      if (windowIdx > 0 && windowIdx !== lastClockWindowRef.current) {
+        lastClockWindowRef.current = windowIdx;
+        state.triggerDreadSignal(
+          'eerie_letter',
+          `Clock chime #${windowIdx} tolls`,
+          `clock:${state.currentFloor}:${windowIdx}`
+        );
+      }
     }
   });
 

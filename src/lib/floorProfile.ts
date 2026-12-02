@@ -250,7 +250,8 @@ export function getFloorProfile(floorInput: number): FloorProfile {
     theme = direction === 'up' ? 'Chapel of Pages' : 'Burned Archive';
   } else {
     const pool = direction === 'up' ? UPWARD_THEMES : DOWNWARD_THEMES;
-    const idx = (Math.floor(hashFloor(floor, 11) * pool.length) + depth) % pool.length;
+    const baseSeed = Math.floor(hashFloor(direction === 'up' ? 1 : -1, 11) * pool.length);
+    const idx = (baseSeed + (depth - 1) * 5) % pool.length;
     theme = pool[idx];
   }
 
@@ -394,4 +395,18 @@ export function formatFloorProfile(profile: FloorProfile): string {
 export function getFloorSummaryTag(floor: number): string {
   const p = getFloorProfile(floor);
   return `${p.theme} · ${p.rule} · ${p.palette}`;
+}
+
+/**
+ * Resolves whether a static room light (`chandelier`, `sconce`, `desk`, `candelabra`)
+ * is currently extinguished, accounting for `'Dark'` floors where lights begin snuffed.
+ */
+export function isStandingLightOffByFloorRule(
+  lightId: string,
+  floor: number,
+  extinguishedLights: Record<string, boolean | undefined>
+): boolean {
+  const explicit = extinguishedLights[lightId];
+  if (explicit !== undefined) return explicit;
+  return getFloorProfile(floor).rule === 'Dark';
 }

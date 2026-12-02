@@ -57,6 +57,7 @@ import {
   type WardLossTrigger,
 } from '../lib/wards';
 import { CHUNK_SIZE, getChunkCoords, getChunkLayout } from '../lib/world';
+import { isStandingLightOffByFloorRule } from '../lib/floorProfile';
 import {
   createProgressSnapshot,
   ensureAnonymousUserId,
@@ -979,19 +980,21 @@ export const useVeyluneStore = create<VeyluneState>((set, get) => ({
     ),
 
   toggleLight: (lightId, cx, cz) => {
-    const nextState = !get().extinguishedLights[lightId];
+    const floor = get().currentFloor;
+    const curOff = isStandingLightOffByFloorRule(lightId, floor, get().extinguishedLights);
+    const nextState = !curOff;
     const nextLights = { ...get().extinguishedLights, [lightId]: nextState };
     set({ extinguishedLights: nextLights });
     if (nextState) {
-      const layout = getChunkLayout(cx, cz);
+      const layout = getChunkLayout(cx, cz, floor);
       if (
         layout.roomLightIds.length > 0 &&
-        layout.roomLightIds.every((id) => Boolean(nextLights[id]))
+        layout.roomLightIds.every((id) => isStandingLightOffByFloorRule(id, floor, nextLights))
       ) {
         get().triggerDreadSignal(
           'rule_broken',
-          `Room (${cx}, ${cz}) fully snuffed`,
-          `snuff:${cx}_${cz}`
+          `Room (${cx}, ${floor}, ${cz}) fully snuffed`,
+          `snuff:${cx}_${floor}_${cz}`
         );
         get().applyWardLoss('room_snuffed');
       }
