@@ -16,6 +16,7 @@ import {
 } from '../lib/dreadDirector';
 import { perfMetrics, type PerfMetrics } from '../lib/perfMetrics';
 import { getFloorProfile, getFloorSummaryTag } from '../lib/floorProfile';
+import { getEchoRoomAt, getSeventhFloorLandmark } from '../lib/landmarks';
 import { getSurfaceAt, type SurfaceKind } from '../lib/world';
 import { useVeyluneStore } from '../store/useVeyluneStore';
 
@@ -124,6 +125,8 @@ export function DebugOverlay() {
   const forceDirectorState = useVeyluneStore((s) => s.forceDirectorState);
   const [snap, setSnap] = useState<OverlaySnapshot>(readSnapshot);
   const floorProfile = getFloorProfile(snap.floor);
+  const landmark = getSeventhFloorLandmark(snap.floor);
+  const echoRoom = getEchoRoomAt(snap.chunkX, snap.floor, snap.chunkZ);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -161,6 +164,8 @@ export function DebugOverlay() {
       </div>
       <div className="mb-1 text-[10px] text-[#9c92a6]" data-testid="debug-floor-profile">
         F{snap.floor}: {getFloorSummaryTag(snap.floor)}
+        {landmark ? ` · [${landmark.title}]` : ''}
+        {echoRoom ? ` · Echo: ${echoRoom.title}` : ''}
       </div>
       <div className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 tabular-nums">
         <span className="text-[#8e8299]">FPS</span>

@@ -19,6 +19,7 @@ import {
   getStreamedRoomKeys,
 } from '../lib/stairs';
 import { getFloorProfile, isStandingLightOffByFloorRule } from '../lib/floorProfile';
+import { getEchoRoomAt, getSeventhFloorLandmark } from '../lib/landmarks';
 import { getDreamTextures } from './textures';
 import { getSharedFlameGeometry, getSharedWorldFlameMaterial, sampleCandleFlicker } from './FlameShader';
 import { GeoCollector, normalizeForMerge } from './geometryUtils';
@@ -898,6 +899,69 @@ function buildChunkData(layout: ChunkLayout, paintingCount: number): BuiltChunkD
     darkWoodCol.addTRS(N_BOX, -6.35, 1.55, -6.35, 0, Math.PI / 4, 0, 0.62, 3.1, 0.44);
     goldCol.addTRS(N_BOX, -6.08, 2.55, -6.08, 0, Math.PI / 4, 0, 0.44, 0.44, 0.08);
     goldCol.addTRS(N_BOX, -6.08, 1.35, -6.08, 0, Math.PI / 4, 0, 0.05, 1.25, 0.05);
+  }
+
+  // Hand-built 7th floor landmark set pieces (at central hub room cx=0, cz=0 of ±7, ±14, ...)
+  const landmark = getSeventhFloorLandmark(floor);
+  if (landmark && cx === 0 && cz === 0) {
+    if (landmark.kind === 'burned_reading_room') {
+      // Charred fallen ceiling rafters & scorched ember lectern in center nave
+      ironCol.addTRS(N_BOX, 0, 1.15, -1.6, 0.42, 0.25, -0.32, 0.26, 4.8, 0.26);
+      darkWoodCol.addTRS(N_BOX, 1.1, 1.35, 1.4, -0.35, -0.2, 0.45, 0.24, 4.4, 0.24);
+      ironCol.addTRS(N_BOX, 0, 0.65, 0, 0, 0, 0, 1.2, 1.3, 1.2);
+      goldCol.addTRS(N_BOX, 0, 1.35, 0, 0, 0, 0, 0.9, 0.14, 0.9);
+    } else if (landmark.kind === 'clock_floor_13_chimes') {
+      // Towering central brass clockwork wheel + 13 vertical chime pipes overhead
+      goldCol.addTRS(N_BOX, 0, 4.8, 0, 0, 0, 0, 3.8, 0.18, 0.22);
+      goldCol.addTRS(N_BOX, 0, 4.8, 0, 0, 0, Math.PI / 2, 3.8, 0.18, 0.22);
+      goldCol.addTRS(N_BOX, 0, 4.8, 0, 0, 0, Math.PI / 4, 3.2, 0.14, 0.18);
+      goldCol.addTRS(N_BOX, 0, 4.8, 0, 0, 0, -Math.PI / 4, 3.2, 0.14, 0.18);
+      for (let c = 0; c < 13; c++) {
+        const ang = (c / 13) * Math.PI * 2;
+        const rad = 4.6;
+        const height = 1.6 + ((c % 5) * 0.45);
+        goldCol.addTRS(
+          N_BOX,
+          Math.cos(ang) * rad,
+          WALL_HEIGHT - height * 0.5 - 0.6,
+          Math.sin(ang) * rad,
+          0,
+          0,
+          0,
+          0.11,
+          height,
+          0.11
+        );
+      }
+    } else if (landmark.kind === 'letter_cathedral') {
+      // Vaulted stone choir ribs & stacked lectern tiers in Letter Cathedral
+      for (const side of [-2.4, 2.4]) {
+        pillarCol.addTRS(N_BOX, side, 4.5, -2.5, 0, 0, side > 0 ? 0.18 : -0.18, 0.42, 8.6, 0.42);
+        pillarCol.addTRS(N_BOX, side, 4.5, 2.5, 0, 0, side > 0 ? 0.18 : -0.18, 0.42, 8.6, 0.42);
+      }
+      darkWoodCol.addTRS(N_BOX, 0, 0.35, -3.2, 0, 0, 0, 3.6, 0.7, 1.1);
+      goldCol.addTRS(N_BOX, 0, 1.25, -3.2, 0, 0, 0, 1.2, 0.12, 0.8);
+    }
+  }
+
+  // Authored Echo room vignette prop accents (~1 per 8 rooms, merged into zero extra draws)
+  const echoRoom = getEchoRoomAt(cx, floor, cz);
+  if (echoRoom) {
+    if (echoRoom.kind === 'childs_desk') {
+      woodCol.addTRS(N_BOX, -1.6, 0.28, 1.6, 0, 0.3, 0, 0.85, 0.56, 0.55);
+      goldCol.addTRS(N_BOX, -1.5, 0.64, 1.6, 0, 0.4, 0, 0.12, 0.12, 0.12);
+    } else if (echoRoom.kind === 'locked_study') {
+      for (let g = -1; g <= 1; g++) {
+        ironCol.addTRS(N_BOX, 3.6 + g * 0.45, 1.8, -3.8, 0, 0, 0, 0.06, 3.6, 0.06);
+      }
+    } else if (echoRoom.kind === 'ink_vat_alcove') {
+      ironCol.addTRS(N_BOX, -3.4, 0.55, -3.4, 0, 0, 0, 0.9, 1.1, 0.9);
+      darkWoodCol.addTRS(N_BOX, -2.2, 0.45, -3.6, 0, 0, 0, 0.7, 0.9, 0.7);
+    } else if (echoRoom.kind === 'mirror_alcove') {
+      goldCol.addTRS(N_BOX, 0, 1.45, -7.8, 0, 0, 0, 1.6, 2.7, 0.12);
+    } else {
+      woodCol.addTRS(N_BOX, 2.1, 0.55, 2.1, 0, 0.5, 0, 0.6, 1.1, 0.5);
+    }
   }
 
   // Mezzanine balcony

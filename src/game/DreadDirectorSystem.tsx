@@ -8,6 +8,7 @@ import {
   type RoomLightingStatus,
 } from '../lib/dreadDirector';
 import { getFloorProfile } from '../lib/floorProfile';
+import { getSeventhFloorLandmark } from '../lib/landmarks';
 import { useVeyluneStore } from '../store/useVeyluneStore';
 
 /**
@@ -134,13 +135,17 @@ export function DreadDirectorSystem() {
     }
 
     const profile = getFloorProfile(state.currentFloor);
-    if (profile.rule === 'Clock') {
+    const landmark = getSeventhFloorLandmark(state.currentFloor);
+    if (profile.rule === 'Clock' || landmark?.kind === 'clock_floor_13_chimes') {
       const windowIdx = Math.floor(state.directorSessionTimeSec / 24);
       if (windowIdx > 0 && windowIdx !== lastClockWindowRef.current) {
         lastClockWindowRef.current = windowIdx;
+        const chimeMod = ((windowIdx - 1) % 13) + 1;
         state.triggerDreadSignal(
           'eerie_letter',
-          `Clock chime #${windowIdx} tolls`,
+          landmark?.kind === 'clock_floor_13_chimes'
+            ? `Clock Floor chime ${chimeMod}/13 tolls`
+            : `Clock chime #${windowIdx} tolls`,
           `clock:${state.currentFloor}:${windowIdx}`
         );
       }

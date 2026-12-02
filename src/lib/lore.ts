@@ -1,5 +1,6 @@
 import { createControlsOrientationLetter } from './firstFifteen';
 import { getFloorProfile } from './floorProfile';
+import { getEchoRoomAt } from './landmarks';
 import {
   LruLetterChunkCache,
   anchorToPickedContent,
@@ -33,6 +34,7 @@ export function getLoreLettersForChunk(cx: number, cz: number, floor = 0): Lette
 
   const layout = getChunkLayout(cx, cz, floor);
   const anchors = getAnchorsAtCoord(cx, floor, cz);
+  const echo = getEchoRoomAt(cx, floor, cz);
   const profile = getFloorProfile(floor);
   let baseCount: number;
   if (floor === 0) {
@@ -48,7 +50,7 @@ export function getLoreLettersForChunk(cx: number, cz: number, floor = 0): Lette
           ? 1
           : 0;
   }
-  const count = Math.max(baseCount, anchors.length);
+  const count = Math.max(baseCount, anchors.length, echo ? 1 : 0);
 
   const pickedList: PickedLetterContent[] = [];
   for (let i = 0; i < anchors.length; i++) {
@@ -57,6 +59,21 @@ export function getLoreLettersForChunk(cx: number, cz: number, floor = 0): Lette
   for (let i = pickedList.length; i < count; i++) {
     if (cx === 0 && cz === 0 && floor === 0 && i === 1) {
       pickedList.push(createControlsOrientationLetter(cx, cz));
+    } else if (i === pickedList.length && anchors.length === 0 && echo) {
+      pickedList.push({
+        id: `echo_${cx}_${floor}_${cz}_${echo.kind}`,
+        body: `${echo.title}\n\n${echo.authorNote}`,
+        signature: `${echo.voice} · Echo Margin`,
+        preferredPlacement: 'surface',
+        meta: {
+          thread: profile.threads[0] ?? 'archive',
+          voice: echo.voice,
+          mood: 'eerie',
+          intensity: 1,
+          paper: 'torn_corner',
+          length: 'note',
+        },
+      });
     } else {
       pickedList.push(composeDeterministicLetter(cx, floor, cz, i, layout.archetype));
     }

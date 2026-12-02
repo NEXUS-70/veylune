@@ -49,7 +49,7 @@ Format: `- [ ] id title | skill: <name> | done-when: <test>`. Tags: USER = needs
 - [x] 3.6 The Well: tall atrium with railings, render only ~2 floors of context, streaming rule. | skill: veylune-floors | done-when: hold frame target while looking down a Well
 - [x] 3.7 Eight themes and four rules (Silence, Dark, Flood, Clock). | skill: veylune-floors | done-when: no two floors in a 20-floor walk feel alike
 - [x] 3.8 Depth feel: warm up, cold down, dread baseline 2 x depth cap 25, rarer letters and stronger wards deeper. | skill: veylune-floors | done-when: baseline visible in overlay
-- [ ] 3.9 Landmarks: every 7th floor hand-built set piece x3 (Burned Reading Room placeholder, Clock Floor with 13 chimes, Letter Cathedral) + echo rooms about 1 per 8 rooms. | skill: veylune-floors | done-when: floor 7 and -7 are unique
+- [x] 3.9 Landmarks: every 7th floor hand-built set piece x3 (Burned Reading Room placeholder, Clock Floor with 13 chimes, Letter Cathedral) + echo rooms about 1 per 8 rooms. | skill: veylune-floors | done-when: floor 7 and -7 are unique
 - [ ] GATE 3 Height: 60 fps desktop, <200 draw calls, 20-floor walk with no sameness, no memory growth.
 
 ## Phase 4 — Reality (fire, creatures, scares)
