@@ -1,0 +1,61 @@
+[
+  {
+    "id": "task_return_spectacles",
+    "thread": "love",
+    "giver": "M.",
+    "type": "return",
+    "title": "Return M.'s Brass Spectacles",
+    "description": "Find M.'s brass spectacles tucked inside a desk drawer near the origin hall, then return them to M.'s desk or chair at (0, 0).",
+    "difficulty": "quick",
+    "unlockOnAnchorId": "anc_m_01",
+    "params": {
+      "itemLabel": "M.'s Brass Spectacles",
+      "pickupChunk": [0, 0],
+      "targetChunk": [0, 0],
+      "allowPickupChunks": [[0, 0], [1, 0], [-1, 0]]
+    },
+    "reward": {
+      "wardId": "ward_elara",
+      "pages": 1,
+      "ledgerLine": "Returned M.'s brass spectacles to the origin table; the wax tray still holds a faint ring of warmth."
+    }
+  },
+  {
+    "id": "task_deliver_elara_note",
+    "thread": "love",
+    "giver": "Elara",
+    "type": "deliver",
+    "title": "Deliver Elara's Cedar-Drawer Letter",
+    "description": "Carry Elara's folded letter from east of the origin hall (1, 0) back to a desk or chair in the origin hall (0, 0).",
+    "difficulty": "quick",
+    "unlockOnAnchorId": "anc_elara_01",
+    "params": {
+      "itemLabel": "Elara's Folded Letter",
+      "targetChunk": [0, 0]
+    },
+    "reward": {
+      "pages": 1,
+      "ledgerLine": "Delivered Elara's folded letter to M.'s origin hall; the grey twine stays knotted beside the candlestick."
+    }
+  },
+  {
+    "id": "task_relight_west_sconces",
+    "thread": "faith",
+    "giver": "Archivist IV",
+    "type": "relight",
+    "title": "Relight Three Sconces in the West Wing",
+    "description": "Relight three snuffed flames in sequence across the western gallery (-1, 0) or adjacent halls.",
+    "difficulty": "medium",
+    "unlockOnAnchorId": "anc_arch_01",
+    "params": {
+      "targetCount": 3,
+      "ordered": true,
+      "targetChunk": [-1, 0]
+    },
+    "reward": {
+      "wardId": "ward_archivist",
+      "pages": 1,
+      "ledgerLine": "Relit three snuffed sconces in the western hall; steady amber pushed back the draft."
+    }
+  }
+]

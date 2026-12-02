@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { LEDGER_THREADS, buildLedgerThreadView, type HintStrength } from '../lib/ledger';
+import { getTaskDefinition } from '../lib/tasks';
 import { useVeyluneStore } from '../store/useVeyluneStore';
 
 function relockCanvas() {
@@ -25,6 +26,7 @@ export function LedgerModal() {
   const setHintStrength = useVeyluneStore((s) => s.setHintStrength);
   const readAnchorIds = useVeyluneStore((s) => s.readAnchorIds);
   const ledgerLines = useVeyluneStore((s) => s.ledgerLines);
+  const taskState = useVeyluneStore((s) => s.taskState);
   const [px, pz] = useVeyluneStore((s) => s.playerCoords);
   const [cx, cz] = useVeyluneStore((s) => s.currentChunk);
 
@@ -57,6 +59,9 @@ export function LedgerModal() {
     ledgerLines[spec.thread],
     hintStrength
   );
+  const activeThreadTasks = Object.values(taskState.active)
+    .map((t) => ({ state: t, def: getTaskDefinition(t.id) }))
+    .filter((entry) => entry.def && entry.def.thread === spec.thread);
 
   const handleClose = () => {
     setLedgerOpen(false);
@@ -179,7 +184,29 @@ export function LedgerModal() {
                 className="mt-3 space-y-2 text-[14px] leading-relaxed"
                 style={{ fontFamily: spec.handFont }}
               >
-                {view.lines.length === 0 ? (
+                {activeThreadTasks.map(({ state: tState, def }) =>
+                  def ? (
+                    <div
+                      key={def.id}
+                      data-testid={`ledger-task-${def.id}`}
+                      className="rounded-xs border border-[#8e7041]/45 bg-[#f2e7cf]/75 px-3 py-2 text-xs font-sans text-[#2d2015]"
+                    >
+                      <div className="flex items-center justify-between font-semibold">
+                        <span>{def.title}</span>
+                        <span className="font-mono text-[11px] text-[#6d5230]">
+                          {tState.progress}/{tState.target}
+                        </span>
+                      </div>
+                      <p className="mt-0.5 text-[11px] text-[#5c4529]">{def.description}</p>
+                      {tState.carriedItem && (
+                        <span className="mt-1 inline-block font-mono text-[10px] text-[#7c4d21]">
+                          Carrying: {tState.carriedItem}
+                        </span>
+                      )}
+                    </div>
+                  ) : null
+                )}
+                {view.lines.length === 0 && activeThreadTasks.length === 0 ? (
                   <p className="italic text-[#6a5640]">
                     The page waits for completed deeds, delivered letters, or relit sconces.
                   </p>

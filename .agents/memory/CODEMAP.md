@@ -23,6 +23,7 @@
 - `src/lib/letterEngine.ts` — Seeded anchor lookup + deterministic grammar composer (M., Pell, Archivist IV) + `LruLetterChunkCache` — `LORE_CACHE_MAX_ROOMS`, `getAnchorsAtCoord`, `composeDeterministicLetter`, `anchorToPickedContent`, `getAllAnchors`, `LruLetterChunkCache`
 - `src/lib/letterStyle.ts` — Deterministic paper styles, 5 ink colors, 4 handwriting font stacks, depth-scaled ink tremor — `PaperStyle`, `LetterLook`, `resolveLetterLook`
 - `src/lib/ledger.ts` — Ledger of Hours thread page definitions, hint strength (`off`/`soft`/`strong`), and view builder — `HintStrength`, `LEDGER_THREADS`, `buildLedgerThreadView`
+- `src/lib/tasks.ts` — Data-driven task engine (Deliver, Return, Relight) + Ledger entry emission — `TaskType`, `TaskDefinition`, `TaskEngineState`, `createInitialTaskEngineState`, `activateTask`, `processTaskEvent`
 - `src/lib/dreadDirector.ts` — Pure Dread Director state machine (Calm/Unease/Stalk/Peak/Relief), signals/reducers, 10 Hz tick, scare tokens & cooldowns, seeded Tier 1/2 haunting spawner, 1-in-5 Tier 2 fake-outs, pre-Peak hush & Relief cues, room lighting sampler — `DIRECTOR_TICK_SEC`, `DIRECTOR_MAX_TOKENS`, `SCARE_COSTS`, `SCARE_COOLDOWN_SEC`, `HAUNTING_MAX_LIFETIME_SEC`, `TIER2_FAKEOUT_PROBABILITY`, `FAKEOUT_BREATHER_DREAD_RELIEF`, `PRE_PEAK_DREAD_THRESHOLD`, `createDreadDirector`, `nextDirectorRandom`, `evaluateSignals`, `stepDreadDirector`, `applyDreadSignal`, `forceDirectorState`, `canTriggerScare`, `consumeScareBudget`, `markHauntingLookedAt`, `dismissActiveHaunting`, `sampleRoomLightingStatus`
 - `src/lib/perfMetrics.ts` — Mutable per-frame telemetry buffer read by DebugOverlay — `PerfMetrics`, `perfMetrics`
 - `src/lib/supabase.ts` — Supabase client and CRUD helpers for letters, world states (lights/drawers), and books — `isSupabaseConfigured`, `supabase`, `Letter`, `WorldStateRecord`, `BookRecord`, `fetchLettersNearChunk`, `saveLetter`, `fetchWorldStatesNearChunk`, `upsertWorldState`, `fetchBooksNearChunk`, `saveBookEdit`
@@ -64,3 +65,5 @@
 - `data/letters/anchors.json` — Hand-drafted immutable story anchor letters (60 across 15 voices) — (data)
 - `data/letters/fragments.json` — Tagged grammar fragments (40 openings, 60 bodies, 30 closings, 3 surprises each for M., Pell, Archivist IV) — (data)
 - `scripts/validate-letters.mjs` — Node validation script for anchor letter JSON files — (script)
+
+- `data/tasks/tasks.json` — Data-driven task definitions (Return, Deliver, Relight) — (data)

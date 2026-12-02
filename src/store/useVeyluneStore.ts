@@ -30,7 +30,14 @@ import {
 import type { HintStrength } from '../lib/ledger';
 import type { LetterThread } from '../lib/letterSchema';
 import { FORBIDDEN_BOOK_KEY } from '../lib/lore';
-import { getChunkLayout } from '../lib/world';
+import {
+  createInitialTaskEngineState,
+  processTaskEvent,
+  type TaskEngineState,
+  type TaskGameEvent,
+  type TaskStepResult,
+} from '../lib/tasks';
+import { getChunkCoords, getChunkLayout } from '../lib/world';
 import {
   upsertWorldState,
   type BookRecord,
@@ -300,6 +307,7 @@ interface VeyluneState {
   ledgerPageIndex: number;
   hintStrength: HintStrength;
   ledgerLines: Partial<Record<LetterThread, string[]>>;
+  taskState: TaskEngineState;
   isPointerLocked: boolean;
   debugOverlayOpen: boolean;
 
@@ -359,6 +367,7 @@ interface VeyluneState {
   setLedgerPageIndex: (index: number) => void;
   setHintStrength: (strength: HintStrength) => void;
   addLedgerLine: (thread: LetterThread, line: string) => void;
+  dispatchTaskEvent: (event: TaskGameEvent) => TaskStepResult;
   setPointerLocked: (locked: boolean) => void;
   toggleDebugOverlay: () => void;
 
@@ -541,6 +550,7 @@ export const useVeyluneStore = create<VeyluneState>((set, get) => ({
   ledgerPageIndex: 0,
   hintStrength: initialAccess.hintStrength,
   ledgerLines: {},
+  taskState: createInitialTaskEngineState(),
   isPointerLocked: false,
   debugOverlayOpen: false,
 
@@ -862,6 +872,12 @@ export const useVeyluneStore = create<VeyluneState>((set, get) => ({
   sitOnChair: (seatedChair) => {
     dismissActiveHaunting(directorEngine, 'blocked');
     set({ seatedChair, isCrouching: false, isSprinting: false, activeHaunting: null });
+    const { cx, cz } = getChunkCoords(
+      seatedChair.seatPos[0],
+      seatedChair.seatPos[1],
+      seatedChair.seatPos[2]
+    );
+    get().dispatchTaskEvent({ kind: 'chair_sat', chairId: seatedChair.chairId, cx, cz });
   },
   standUp: () => set({ seatedChair: null }),
   setHoveredInteractable: (hoveredInteractable) =>
@@ -894,6 +910,8 @@ export const useVeyluneStore = create<VeyluneState>((set, get) => ({
           `snuff:${cx}_${cz}`
         );
       }
+    } else {
+      get().dispatchTaskEvent({ kind: 'light_relit', lightId, cx, cz });
     }
     void upsertWorldState({
       object_id: lightId,
@@ -909,6 +927,7 @@ export const useVeyluneStore = create<VeyluneState>((set, get) => ({
     set((s) => ({
       openDrawers: { ...s.openDrawers, [drawerId]: nextState },
     }));
+    get().dispatchTaskEvent({ kind: 'drawer_opened', drawerId, cx, cz, isOpen: nextState });
     void upsertWorldState({
       object_id: drawerId,
       chunk_x: cx,
@@ -963,6 +982,14 @@ export const useVeyluneStore = create<VeyluneState>((set, get) => ({
         `letter:${readingLetter.id}`
       );
     }
+    get().dispatchTaskEvent({
+      kind: 'letter_read',
+      letterId: readingLetter.id,
+      anchorId: readingLetter.meta?.anchorId,
+      cx: readingLetter.chunk_x,
+      cz: readingLetter.chunk_z,
+      sessionSec: directorEngine.sessionTimeSec,
+    });
   },
   closeLetter: () => set({ readingLetter: null }),
   startWriting: (placementDraft) => {
@@ -1044,6 +1071,63 @@ export const useVeyluneStore = create<VeyluneState>((set, get) => ({
         ledgerLines: { ...s.ledgerLines, [thread]: [...existing, line] },
       };
     }),
+  dispatchTaskEvent: (event) => {
+    const res = processTaskEvent(get().taskState, event);
+    const hasChanges =
+      res.nextState !== get().taskState ||
+      res.activatedTasks.length > 0 ||
+      res.completedTasks.length > 0 ||
+      res.ledgerEntries.length > 0;
+    if (!hasChanges) return res;
+
+    set((s) => {
+      let nextLines = s.ledgerLines;
+      if (res.ledgerEntries.length > 0) {
+        nextLines = { ...s.ledgerLines };
+        for (const entry of res.ledgerEntries) {
+          const prev = nextLines[entry.thread] ?? [];
+          if (!prev.includes(entry.line)) {
+            nextLines[entry.thread] = [...prev, entry.line];
+          }
+        }
+      }
+
+      let nextLights = s.extinguishedLights;
+      for (const act of res.activatedTasks) {
+        if (act.type === 'relight' && act.params.targetChunk) {
+          const [tcx, tcz] = act.params.targetChunk;
+          const layout = getChunkLayout(tcx, tcz);
+          const count = act.params.targetCount ?? 3;
+          const idsToDim = layout.roomLightIds.slice(0, count);
+          if (idsToDim.length > 0) {
+            nextLights = { ...nextLights };
+            for (const lid of idsToDim) {
+              nextLights[lid] = true;
+            }
+          }
+        }
+      }
+
+      return {
+        taskState: res.nextState,
+        ledgerLines: nextLines,
+        ...(nextLights !== s.extinguishedLights ? { extinguishedLights: nextLights } : {}),
+        ...(res.completedTasks.length > 0 && s.whisperSubtitles
+          ? {
+              activeSubtitle: {
+                text: `[Ledger entered: ${res.completedTasks[0].title}]`,
+                expiresAt: directorEngine.sessionTimeSec + 3.2,
+              },
+            }
+          : {}),
+      };
+    });
+
+    for (const done of res.completedTasks) {
+      get().triggerDreadSignal('task_done', `Task done: ${done.title}`, `task:${done.id}`);
+    }
+    return res;
+  },
   setPointerLocked: (isPointerLocked) => set({ isPointerLocked }),
   toggleDebugOverlay: () => set((s) => ({ debugOverlayOpen: !s.debugOverlayOpen })),
 
