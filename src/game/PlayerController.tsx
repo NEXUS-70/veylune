@@ -11,6 +11,7 @@ import {
   getSurfaceAt,
   isWorldBlocked,
 } from '../lib/world';
+import { sampleWalkableGround } from '../lib/stairs';
 import {
   EYE_HEIGHT,
   GRAVITY,
@@ -632,9 +633,17 @@ export function PlayerController() {
 
       const maxSpeed = mode.maxSpeed;
 
+      const preSurface = sampleWalkableGround(
+        camera.position.x,
+        footY.current,
+        camera.position.z
+      );
+      const onGroundBefore =
+        preSurface.mode !== 'flat' || footY.current <= preSurface.floorSupportY + 0.05;
+
       if (wishDir.current.lengthSq() > 0) {
         wishDir.current.normalize();
-        const accel = footY.current <= 0.01 ? 34.0 : 12.0;
+        const accel = onGroundBefore ? 34.0 : 12.0;
         velocityXZ.current.x += wishDir.current.x * accel * dt;
         velocityXZ.current.y += wishDir.current.z * accel * dt;
         const speedNow = velocityXZ.current.length();
@@ -642,7 +651,7 @@ export function PlayerController() {
           velocityXZ.current.multiplyScalar(maxSpeed / speedNow);
         }
       } else {
-        const drag = Math.exp(-(footY.current <= 0.01 ? 11.5 : 2.0) * dt);
+        const drag = Math.exp(-(onGroundBefore ? 11.5 : 2.0) * dt);
         velocityXZ.current.multiplyScalar(drag);
         if (velocityXZ.current.lengthSq() < 0.001) velocityXZ.current.set(0, 0);
       }
@@ -661,27 +670,53 @@ export function PlayerController() {
         velocityXZ.current.y = 0;
       }
 
-      const floorBaseY = state.currentFloor * WALL_HEIGHT;
-      velocityY.current -= GRAVITY * dt;
-      footY.current += velocityY.current * dt;
+      const vSample = sampleWalkableGround(
+        camera.position.x,
+        footY.current,
+        camera.position.z
+      );
       const preImpactVelY = velocityY.current;
-      if (footY.current < floorBaseY) {
-        footY.current = floorBaseY;
-        velocityY.current = 0;
-      } else {
-        const ceilingAfter = getCeilingClearanceAt(
-          camera.position.x,
-          camera.position.z,
-          footY.current + 0.5
+      let grounded = false;
+
+      if (vSample.mode === 'ladder' && vSample.transition) {
+        const climbInput =
+          (keys.has('KeyW') || keys.has('Space') ? 1 : 0) -
+          (keys.has('KeyS') || wantCrouch ? 1 : 0);
+        velocityY.current = climbInput * 4.2;
+        footY.current = Math.max(
+          vSample.transition.baseY,
+          Math.min(vSample.transition.topY + 0.05, footY.current + velocityY.current * dt)
         );
-        const maxFootY = getMaxFootY(mode.playerHeight, ceilingAfter);
-        if (footY.current > maxFootY) {
-          footY.current = maxFootY;
-          if (velocityY.current > 0) velocityY.current = 0;
+        grounded = true;
+      } else {
+        velocityY.current -= GRAVITY * dt;
+        footY.current += velocityY.current * dt;
+        const supportY =
+          vSample.mode === 'ramp'
+            ? vSample.surfaceY
+            : vSample.floorSupportY;
+        if (footY.current < supportY) {
+          footY.current = supportY;
+          velocityY.current = 0;
+          grounded = true;
+        } else if (vSample.mode === 'ramp' && Math.abs(footY.current - supportY) <= 0.25 && velocityY.current <= 0) {
+          footY.current = supportY;
+          velocityY.current = 0;
+          grounded = true;
+        } else {
+          const ceilingAfter = getCeilingClearanceAt(
+            camera.position.x,
+            camera.position.z,
+            footY.current + 0.5
+          );
+          const maxFootY = getMaxFootY(mode.playerHeight, ceilingAfter);
+          if (footY.current > maxFootY) {
+            footY.current = maxFootY;
+            if (velocityY.current > 0) velocityY.current = 0;
+          }
+          grounded = footY.current <= supportY + 0.02;
         }
       }
-
-      const grounded = footY.current <= floorBaseY + 0.01;
       const gait: FootstepGait = mode.gait;
 
       if (wasAirborneRef.current && grounded) {

@@ -1,3 +1,5 @@
+import { getRoomVerticalFeatures, overlapsVerticalBay } from './stairs';
+
 export const WORLD_SEED = 'VEYLUNE_NOCTURNE_V6';
 export const CHUNK_SIZE = 18;
 export const WALL_HEIGHT = 9.2;
@@ -271,6 +273,7 @@ export function getChunkLayout(cx: number, cz: number, floor = 0): ChunkLayout {
   if (hasWestArch) roomLightIds.push(`${key}_sconce_w`);
 
   const addChair = (idx: number, lx: number, lz: number, rotY: number, allowBroken = true) => {
+    if (overlapsVerticalBay(cx, floor, cz, lx, lz, 0.5)) return;
     const wx = worldX + lx;
     const wz = worldZ + lz;
     const broken =
@@ -289,12 +292,13 @@ export function getChunkLayout(cx: number, cz: number, floor = 0): ChunkLayout {
   };
 
   const addShelf = (idx: number, lx: number, lz: number, rotY: number) => {
-    const tiltSeed = hash2D(cx, cz, 300 + idx);
-    const tiltZ = tiltSeed > 0.86 ? (tiltSeed > 0.93 ? 0.028 : -0.025) : 0;
-    shelves.push({ id: `${key}_shelf_${idx}`, localX: lx, localZ: lz, rotY, tiltZ });
     const isRotated = Math.abs(Math.sin(rotY)) > 0.5;
     const hw = isRotated ? 1.38 : 0.4;
     const hd = isRotated ? 0.4 : 1.38;
+    if (overlapsVerticalBay(cx, floor, cz, lx, lz, Math.max(hw, hd) + 0.3)) return;
+    const tiltSeed = hash2D(cx, cz, 300 + idx);
+    const tiltZ = tiltSeed > 0.86 ? (tiltSeed > 0.93 ? 0.028 : -0.025) : 0;
+    shelves.push({ id: `${key}_shelf_${idx}`, localX: lx, localZ: lz, rotY, tiltZ });
     colliders.push({
       minX: worldX + lx - hw - pad,
       maxX: worldX + lx + hw + pad,
@@ -306,6 +310,10 @@ export function getChunkLayout(cx: number, cz: number, floor = 0): ChunkLayout {
   };
 
   const addDesk = (idx: number, lx: number, lz: number, rotY: number) => {
+    const isRotated = Math.abs(Math.sin(rotY)) > 0.5;
+    const hw = isRotated ? 0.66 : 1.26;
+    const hd = isRotated ? 1.26 : 0.66;
+    if (overlapsVerticalBay(cx, floor, cz, lx, lz, Math.max(hw, hd) + 0.3)) return;
     const drawerItems: DrawerItemKind[] = [];
     for (let d = 0; d < 6; d++) {
       const h = hash2D(cx, cz, 400 + idx * 10 + d);
@@ -323,9 +331,6 @@ export function getChunkLayout(cx: number, cz: number, floor = 0): ChunkLayout {
     desks.push({ id: deskId, localX: lx, localZ: lz, rotY, drawerItems, hasSkullCandle });
     roomLightIds.push(`${deskId}_candles`);
 
-    const isRotated = Math.abs(Math.sin(rotY)) > 0.5;
-    const hw = isRotated ? 0.66 : 1.26;
-    const hd = isRotated ? 1.26 : 0.66;
     colliders.push({
       minX: worldX + lx - hw - pad,
       maxX: worldX + lx + hw + pad,
@@ -337,6 +342,7 @@ export function getChunkLayout(cx: number, cz: number, floor = 0): ChunkLayout {
   };
 
   const addCandelabra = (idx: number, x: number, z: number) => {
+    if (overlapsVerticalBay(cx, floor, cz, x, z, 0.4)) return;
     const id = `${key}_cand_${idx}`;
     candelabras.push({ id, x, z });
     roomLightIds.push(id);
@@ -774,8 +780,18 @@ export function hasLineOfSightXZ(
  */
 export function getCeilingClearanceAt(x: number, z: number, minClearBaseY = 0.5): number {
   const floor = yToFloor(minClearBaseY);
-  let lowestCeiling = floorToBaseY(floor) + WALL_HEIGHT;
   const { cx, cz } = getChunkCoords(x, minClearBaseY, z);
+  const localX = x - cx * CHUNK_SIZE;
+  const localZ = z - cz * CHUNK_SIZE;
+  const { ceilingHoles } = getRoomVerticalFeatures(cx, floor, cz);
+  const inCeilingHole = ceilingHoles.some(
+    (h) =>
+      localX >= h.minLx &&
+      localX <= h.maxLx &&
+      localZ >= h.minLz &&
+      localZ <= h.maxLz
+  );
+  let lowestCeiling = floorToBaseY(floor + (inCeilingHole ? 2 : 1));
   for (let dx = -1; dx <= 1; dx++) {
     for (let dz = -1; dz <= 1; dz++) {
       const layout = getChunkLayout(cx + dx, cz + dz, floor);

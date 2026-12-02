@@ -45,7 +45,7 @@ Format: `- [ ] id title | skill: <name> | done-when: <test>`. Tags: USER = needs
 - [x] 3.2 Cache discipline: LRU caps for room layouts and letters, dispose on unload, pooled entities. | skill: veylune-performance | done-when: memory flat after 10 minutes of walking
 - [x] 3.3 Coordinates become (x, floor, z); navigator and DB vertical coordinate extended; floor 0 unchanged. | skill: veylune-floors | done-when: old letters still appear at floor 0
 - [x] 3.4 Floor Profile generator (seeded): theme, rule, layout grammar, palette, props, scare profile, thread. | skill: veylune-floors | done-when: profile printable for any floor, stable across reloads
-- [ ] 3.5 Stairs and ramps between floors (spiral stairs, ramps, ladder), wall height 9.2 per floor, colliders as ramps. | skill: veylune-floors | done-when: walk up and down floors 0 to +2 and 0 to -2
+- [x] 3.5 Stairs and ramps between floors (spiral stairs, ramps, ladder), wall height 9.2 per floor, colliders as ramps. | skill: veylune-floors | done-when: walk up and down floors 0 to +2 and 0 to -2
 - [ ] 3.6 The Well: tall atrium with railings, render only ~2 floors of context, streaming rule. | skill: veylune-floors | done-when: hold frame target while looking down a Well
 - [ ] 3.7 Eight themes and four rules (Silence, Dark, Flood, Clock). | skill: veylune-floors | done-when: no two floors in a 20-floor walk feel alike
 - [ ] 3.8 Depth feel: warm up, cold down, dread baseline 2 x depth cap 25, rarer letters and stronger wards deeper. | skill: veylune-floors | done-when: baseline visible in overlay
