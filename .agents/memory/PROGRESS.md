@@ -18,7 +18,8 @@ Format: `- [ ] id title | skill: <name> | done-when: <test>`. Tags: USER = needs
 - [x] 1.9 Fake-outs and breathers (1 in 5 Tier 2), silence before Peak, Relief state cues. | skill: veylune-dread-director | done-when: Peak always goes to Relief; fake-out has no visual
 - [x] 1.10 Move the hell event under the director: fires only at Peak or on a broken rule, never before minute 12 of a session, 8 min gap. | skill: veylune-dread-director | done-when: no timer triggers it
 - [x] 1.11 Accessibility v1: scare intensity (Off, Gentle, Full), photosensitivity mode (no rapid fog/light flicker in hell event), reduce head bob, subtitles for whispers, volume sliders. | skill: veylune-ux-access | done-when: Gentle sets contact chance 0 and dread gain x0.6
-- [ ] GATE 1 Feel: 10 min run shows 6-10 Tier 1, 2-4 Tier 2, 0-1 Tier 3, no timers, 60 fps desktop, sound on first gesture works.
+- [x] GATE 1 Feel: 10 min run shows 6-10 Tier 1, 2-4 Tier 2, 0-1 Tier 3, no timers, 60 fps desktop, sound on first gesture works.
+- [x] 1.12 Fix GATE 1 director pacing: tune starting tokens and Tier 1/2 gating in `dreadDirector.ts` so a 10 min mixed run yields 6-10 Tier 1 and 2-4 Tier 2 events. | skill: veylune-dread-director | done-when: 10 min sim shows 6-10 Tier 1 and 2-4 Tier 2
 
 ## Phase 2 — Meaning (story, letters, tasks, wards)
 - [ ] 2.1 Write `docs/story/bible.md` from the veylune-story skill (mystery, cast voices, threads, acts). Short; no new plot. | skill: veylune-story | done-when: file exists, under 2 pages

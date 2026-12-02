@@ -802,7 +802,7 @@ export const useVeyluneStore = create<VeyluneState>((set, get) => ({
     set({
       dread: 0,
       directorState: directorEngine.state,
-      directorTokens: 0,
+      directorTokens: directorEngine.tokens,
       directorCooldowns: snapshotCooldowns(directorEngine.cooldowns),
       directorSignals: { ...directorEngine.lastSignals },
       directorEvents: [],

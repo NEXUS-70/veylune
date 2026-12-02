@@ -64,7 +64,7 @@ export const HAUNTING_MAX_LIFETIME_SEC = 14;
 export const TIER0_MIN_GAP_SEC = 16;
 export const TIER0_MAX_GAP_SEC = 32;
 export const TIER1_UNEASE_MIN_GAP_SEC = 25;
-export const TIER1_UNEASE_MAX_GAP_SEC = 44;
+export const TIER1_UNEASE_MAX_GAP_SEC = 38;
 export const FALLING_BOOK_MAX_COUNT = 4;
 export const FALLING_BOOK_LIFETIME_SEC = 25;
 export const FOLLOWING_STEPS_COUNT = 6;
@@ -393,7 +393,7 @@ export function createDreadDirector(
   const engine: DreadDirectorEngine = {
     dread: 0,
     state: 'Calm',
-    tokens: 0,
+    tokens: 10,
     cooldowns: createDefaultCooldowns(),
     knobs: mergedKnobs,
     sessionTimeSec: 0,
@@ -1416,7 +1416,7 @@ function recordTier1Usage(engine: DreadDirectorEngine, kind: Tier1EventKind): vo
   engine.lastEventSummary = `T1 ${kind}`;
 
   const pacingGap =
-    engine.state === 'Unease'
+    engine.state === 'Unease' || engine.state === 'Stalk'
       ? TIER1_UNEASE_MIN_GAP_SEC +
         nextDirectorRandom(engine) * (TIER1_UNEASE_MAX_GAP_SEC - TIER1_UNEASE_MIN_GAP_SEC)
       : SCARE_COOLDOWN_SEC.tier1;
