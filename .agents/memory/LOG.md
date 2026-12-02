@@ -86,3 +86,5 @@
 2026-12-02 | 2.16 | supabase/migrations/20261202_01_player_progress.sql, src/lib/progressPersistence.ts, src/store/useVeyluneStore.ts, src/routes/index.tsx, .agents/memory/CODEMAP.md, .agents/memory/LOG.md | Progress persistence SQL migration (RLS auth.uid()=user_id, pending USER run) + anonymous session & localStorage sync for Ledger/wards/read letters
 
 2026-12-02 | GATE 2 | .agents/memory/PROGRESS.md, .agents/memory/LOG.md | GATE 2 PASSED: tsc=0, vite build ok (7.75s+1.61s), 60 anchors valid, 141/141 distinct across 100 rooms, live F3=203 draws 4/4 lights 0 console errors
+
+2026-12-02 | 3.2 | src/lib/world.ts, src/store/useVeyluneStore.ts, src/game/Hauntings.tsx, src/game/Jonakis.tsx, .agents/memory/PROGRESS.md, .agents/memory/LOG.md, .agents/memory/CODEMAP.md | Cache discipline: 64-room LRU layoutCache + 256 DB letter cap + 8-book pooled InstancedMesh & unmount disposal (300 rooms walked -> layout:64, lore:64, letters:256)

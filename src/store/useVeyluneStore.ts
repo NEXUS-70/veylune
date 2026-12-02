@@ -548,6 +548,8 @@ function signalsEqual(a: DirectorSignalSummary, b: DirectorSignalSummary): boole
   );
 }
 
+const MAX_CACHED_PLAYER_LETTERS = 256;
+
 export const useVeyluneStore = create<VeyluneState>((set, get) => ({
   letters: [],
   secretLetters: initialProgress?.secretLetters ?? [],
@@ -618,16 +620,31 @@ export const useVeyluneStore = create<VeyluneState>((set, get) => ({
 
   mergeLetters: (incoming) =>
     set((state) => {
-      const map = new Map(state.letters.map((l) => [l.id, l]));
-      for (const l of incoming) map.set(l.id, l);
-      return { letters: Array.from(map.values()) };
+      const map = new Map<string, Letter>();
+      for (const l of state.letters) map.set(l.id, l);
+      for (const l of incoming) {
+        if (map.has(l.id)) map.delete(l.id);
+        map.set(l.id, l);
+      }
+      const next = Array.from(map.values());
+      return {
+        letters:
+          next.length > MAX_CACHED_PLAYER_LETTERS
+            ? next.slice(next.length - MAX_CACHED_PLAYER_LETTERS)
+            : next,
+      };
     }),
   addLetter: (letter) =>
-    set((state) =>
-      state.letters.some((l) => l.id === letter.id)
-        ? state
-        : { letters: [...state.letters, letter] }
-    ),
+    set((state) => {
+      if (state.letters.some((l) => l.id === letter.id)) return state;
+      const next = [...state.letters, letter];
+      return {
+        letters:
+          next.length > MAX_CACHED_PLAYER_LETTERS
+            ? next.slice(next.length - MAX_CACHED_PLAYER_LETTERS)
+            : next,
+      };
+    }),
   unlockSecretLetter: (letter) =>
     set((state) =>
       state.secretLetters.some((l) => l.id === letter.id)

@@ -178,6 +178,7 @@ const DRAWER_LOOT_POOL: DrawerItemKind[] = [
 
 const LOOSE_BOOK_COLORS = ['#18151d', '#2b1c38', '#8a713c', '#cfc4ae', '#1f1826'];
 
+export const LAYOUT_CACHE_MAX_ROOMS = 64;
 const layoutCache = new Map<string, ChunkLayout>();
 
 /** Returns the number of cached room layouts (used by F3 debug overlay). */
@@ -185,10 +186,19 @@ export function getLayoutCacheSize(): number {
   return layoutCache.size;
 }
 
+/** Clears the LRU room layout cache (used for reload/memory tests). */
+export function clearLayoutCache(): void {
+  layoutCache.clear();
+}
+
 export function getChunkLayout(cx: number, cz: number): ChunkLayout {
   const key = `${cx}_${cz}`;
   const cached = layoutCache.get(key);
-  if (cached) return cached;
+  if (cached) {
+    layoutCache.delete(key);
+    layoutCache.set(key, cached);
+    return cached;
+  }
 
   const worldX = cx * CHUNK_SIZE;
   const worldZ = cz * CHUNK_SIZE;
@@ -608,6 +618,12 @@ export function getChunkLayout(cx: number, cz: number): ChunkLayout {
     roomLightIds,
   };
 
+  if (layoutCache.size >= LAYOUT_CACHE_MAX_ROOMS) {
+    const oldestKey = layoutCache.keys().next().value;
+    if (oldestKey !== undefined) {
+      layoutCache.delete(oldestKey);
+    }
+  }
   layoutCache.set(key, layout);
   return layout;
 }

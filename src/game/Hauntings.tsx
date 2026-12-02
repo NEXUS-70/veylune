@@ -1,4 +1,4 @@
-import { useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import {
@@ -9,46 +9,7 @@ import {
 import { useVeyluneStore } from '../store/useVeyluneStore';
 
 const FALLING_BOOK_GEO = new THREE.BoxGeometry(0.26, 0.052, 0.19);
-
-function FallingBookProp({ book }: { book: ActiveFallingBook }) {
-  const meshRef = useRef<THREE.Mesh>(null);
-  const ageRef = useRef(0);
-
-  useFrame((_, delta) => {
-    const mesh = meshRef.current;
-    if (!mesh) return;
-    ageRef.current += Math.min(delta, 0.05);
-    const t = ageRef.current;
-    const fallDur = 0.22;
-
-    if (t < fallDur) {
-      const u = t / fallDur;
-      mesh.position.y = THREE.MathUtils.lerp(book.startY, book.endY, u * u);
-      mesh.rotation.set((1 - u) * 0.72, book.rotY, (1 - u) * 0.38);
-    } else if (t < fallDur + 0.09) {
-      const b = (t - fallDur) / 0.09;
-      mesh.position.y = book.endY + Math.sin(b * Math.PI) * 0.038;
-      mesh.rotation.set(0, book.rotY, 0);
-    } else {
-      mesh.position.y = book.endY;
-      mesh.rotation.set(0, book.rotY, 0);
-    }
-  });
-
-  return (
-    <mesh
-      ref={meshRef}
-      geometry={FALLING_BOOK_GEO}
-      position={[book.x, book.startY, book.z]}
-      rotation={[0.72, book.rotY, 0.38]}
-      castShadow
-      receiveShadow
-      userData={{ placeable: true }}
-    >
-      <meshStandardMaterial color={book.color} roughness={0.86} />
-    </mesh>
-  );
-}
+export const MAX_FALLING_BOOK_POOL = 8;
 
 const EYE_OFFSETS: Array<[number, number, number]> = [
   [0, 0, 0],
@@ -68,6 +29,7 @@ export function Hauntings() {
   const fallingBooks = useVeyluneStore((s) => s.fallingBooks);
   const shadowRef = useRef<THREE.Group>(null);
   const eyesRef = useRef<THREE.Group>(null);
+  const fallingPoolRef = useRef<THREE.InstancedMesh>(null);
 
   const activeIdRef = useRef<string | null>(null);
   const lookedAtRef = useRef(false);
@@ -76,6 +38,11 @@ export function Hauntings() {
 
   const tmpForward = useRef(new THREE.Vector3());
   const tmpToHaunt = useRef(new THREE.Vector3());
+  const tmpBookDummy = useRef(new THREE.Object3D());
+  const tmpBookColor = useRef(new THREE.Color());
+  const bookAgesRef = useRef<Record<string, number>>({});
+  const booksRef = useRef<readonly ActiveFallingBook[]>(fallingBooks);
+  booksRef.current = fallingBooks;
 
   const shadowMat = useMemo(
     () =>
@@ -96,8 +63,74 @@ export function Hauntings() {
     []
   );
 
+  const fallingBookMat = useMemo(
+    () =>
+      new THREE.MeshStandardMaterial({
+        roughness: 0.86,
+      }),
+    []
+  );
+
+  useEffect(() => {
+    return () => {
+      shadowMat.dispose();
+      eyeMat.dispose();
+      fallingBookMat.dispose();
+    };
+  }, [shadowMat, eyeMat, fallingBookMat]);
+
+  useEffect(() => {
+    const pool = fallingPoolRef.current;
+    if (!pool) return;
+    const ages = bookAgesRef.current;
+    const activeIds = new Set(fallingBooks.map((b) => b.id));
+    for (const id of Object.keys(ages)) {
+      if (!activeIds.has(id)) delete ages[id];
+    }
+    const count = Math.min(fallingBooks.length, MAX_FALLING_BOOK_POOL);
+    const col = tmpBookColor.current;
+    for (let i = 0; i < count; i++) {
+      col.set(fallingBooks[i].color);
+      pool.setColorAt(i, col);
+    }
+    if (pool.instanceColor) pool.instanceColor.needsUpdate = true;
+    pool.count = count;
+  }, [fallingBooks]);
+
   useFrame((_, delta) => {
     const dt = Math.min(delta, 0.05);
+
+    // Step pooled falling book pool without React remounts or material allocations
+    const pool = fallingPoolRef.current;
+    const books = booksRef.current;
+    if (pool && books.length > 0) {
+      const dummy = tmpBookDummy.current;
+      const ages = bookAgesRef.current;
+      const count = Math.min(books.length, MAX_FALLING_BOOK_POOL);
+      const fallDur = 0.22;
+      for (let i = 0; i < count; i++) {
+        const b = books[i];
+        const t = (ages[b.id] = (ages[b.id] ?? 0) + dt);
+        if (t < fallDur) {
+          const u = t / fallDur;
+          dummy.position.set(b.x, THREE.MathUtils.lerp(b.startY, b.endY, u * u), b.z);
+          dummy.rotation.set((1 - u) * 0.72, b.rotY, (1 - u) * 0.38);
+        } else if (t < fallDur + 0.09) {
+          const bounce = (t - fallDur) / 0.09;
+          dummy.position.set(b.x, b.endY + Math.sin(bounce * Math.PI) * 0.038, b.z);
+          dummy.rotation.set(0, b.rotY, 0);
+        } else {
+          dummy.position.set(b.x, b.endY, b.z);
+          dummy.rotation.set(0, b.rotY, 0);
+        }
+        dummy.scale.set(1, 1, 1);
+        dummy.updateMatrix();
+        pool.setMatrixAt(i, dummy.matrix);
+      }
+      pool.count = count;
+      pool.instanceMatrix.needsUpdate = true;
+    }
+
     const state = useVeyluneStore.getState();
     const active = state.activeHaunting;
 
@@ -237,9 +270,15 @@ export function Hauntings() {
         ))}
       </group>
 
-      {fallingBooks.map((book) => (
-        <FallingBookProp key={book.id} book={book} />
-      ))}
+      <instancedMesh
+        ref={fallingPoolRef}
+        args={[FALLING_BOOK_GEO, fallingBookMat, MAX_FALLING_BOOK_POOL]}
+        count={0}
+        frustumCulled={false}
+        castShadow
+        receiveShadow
+        userData={{ placeable: true }}
+      />
     </group>
   );
 }

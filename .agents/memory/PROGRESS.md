@@ -42,7 +42,7 @@ Format: `- [ ] id title | skill: <name> | done-when: <test>`. Tags: USER = needs
 
 ## Phase 3 — Height (floors)
 - [x] 3.1 Performance first: instance shelves/books/chairs/desks per room, merge static geometry, light budget. | skill: veylune-performance | done-when: draw calls drop at least 40 percent vs the 0.3 baseline
-- [ ] 3.2 Cache discipline: LRU caps for room layouts and letters, dispose on unload, pooled entities. | skill: veylune-performance | done-when: memory flat after 10 minutes of walking
+- [x] 3.2 Cache discipline: LRU caps for room layouts and letters, dispose on unload, pooled entities. | skill: veylune-performance | done-when: memory flat after 10 minutes of walking
 - [ ] 3.3 Coordinates become (x, floor, z); navigator and DB vertical coordinate extended; floor 0 unchanged. | skill: veylune-floors | done-when: old letters still appear at floor 0
 - [ ] 3.4 Floor Profile generator (seeded): theme, rule, layout grammar, palette, props, scare profile, thread. | skill: veylune-floors | done-when: profile printable for any floor, stable across reloads
 - [ ] 3.5 Stairs and ramps between floors (spiral stairs, ramps, ladder), wall height 9.2 per floor, colliders as ramps. | skill: veylune-floors | done-when: walk up and down floors 0 to +2 and 0 to -2
