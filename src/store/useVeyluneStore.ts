@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import {
   playDirectorCue,
+  setAmbienceDuck,
   setAudioVolumes,
   setCandleDroneLit,
   setRoomToneForArchetype,
@@ -201,6 +202,10 @@ interface VeyluneState {
   activeHaunting: ActiveHaunting | null;
   fallingBooks: ActiveFallingBook[];
   lastDirectorEvent: string | null;
+  directorHushActive: boolean;
+  directorAmbienceDuck: number;
+  directorFakeoutCount: number;
+  directorReliefCueCount: number;
 
   extinguishedLights: Record<string, boolean>;
   openDrawers: Record<string, boolean>;
@@ -269,6 +274,35 @@ interface VeyluneState {
 }
 
 const directorEngine = createDreadDirector();
+
+function flushDirectorCues(): string | undefined {
+  let openedDrawerId: string | undefined;
+  for (let i = 0; i < directorEngine.pendingCues.length; i++) {
+    const cue = directorEngine.pendingCues[i];
+    playDirectorCue(cue);
+    if (cue.kind === 'tier1_door_open' && cue.drawerId) {
+      openedDrawerId = cue.drawerId;
+    }
+  }
+  directorEngine.pendingCues.length = 0;
+  return openedDrawerId;
+}
+
+function syncAmbienceDuckFromDirector(prevDuck: number, prevState: DirectorState): void {
+  if (
+    directorEngine.ambienceDuckTarget === prevDuck &&
+    directorEngine.state === prevState
+  ) {
+    return;
+  }
+  const rampSec =
+    directorEngine.state === 'Relief'
+      ? 2.2
+      : directorEngine.state === 'Peak'
+        ? 0.45
+        : 0.35;
+  setAmbienceDuck(directorEngine.ambienceDuckTarget, rampSec);
+}
 
 function round1(value: number): number {
   return Math.round(value * 10) / 10;
@@ -344,6 +378,10 @@ export const useVeyluneStore = create<VeyluneState>((set, get) => ({
   activeHaunting: directorEngine.activeHaunting,
   fallingBooks: directorEngine.activeFallingBooks,
   lastDirectorEvent: directorEngine.lastEventSummary,
+  directorHushActive: directorEngine.prePeakHushActive || directorEngine.state === 'Peak',
+  directorAmbienceDuck: directorEngine.ambienceDuckTarget,
+  directorFakeoutCount: directorEngine.fakeoutCount,
+  directorReliefCueCount: directorEngine.reliefCueCount,
 
   extinguishedLights: {},
   openDrawers: {},
@@ -476,22 +514,20 @@ export const useVeyluneStore = create<VeyluneState>((set, get) => ({
     });
   },
   tickDreadDirector: (dt, signals) => {
-    stepDreadDirector(directorEngine, signals, dt);
-    let openedDrawerId: string | undefined;
-    for (let i = 0; i < directorEngine.pendingCues.length; i++) {
-      const cue = directorEngine.pendingCues[i];
-      playDirectorCue(cue);
-      if (cue.kind === 'tier1_door_open' && cue.drawerId) {
-        openedDrawerId = cue.drawerId;
-      }
-    }
-    directorEngine.pendingCues.length = 0;
-
     const s = get();
+    const prevDuck = s.directorAmbienceDuck;
+    const prevState = s.directorState;
+    stepDreadDirector(directorEngine, signals, dt);
+    const openedDrawerId = flushDirectorCues();
+    syncAmbienceDuckFromDirector(prevDuck, prevState);
+
     const nextDread = round2(directorEngine.dread);
     const nextCooldowns = snapshotCooldowns(directorEngine.cooldowns);
     const nextSessionSec = Math.floor(directorEngine.sessionTimeSec);
     const nextStateSec = Math.floor(directorEngine.stateTimeSec);
+    const nextHushActive =
+      directorEngine.prePeakHushActive || directorEngine.state === 'Peak';
+    const nextAmbienceDuck = directorEngine.ambienceDuckTarget;
     const signalsChanged = !signalsEqual(s.directorSignals, directorEngine.lastSignals);
     const cooldownsChanged = !cooldownsEqual(s.directorCooldowns, nextCooldowns);
     const hauntingChanged = directorEngine.activeHaunting !== s.activeHaunting;
@@ -507,6 +543,10 @@ export const useVeyluneStore = create<VeyluneState>((set, get) => ({
       nextDread === s.dread &&
       directorEngine.state === s.directorState &&
       directorEngine.tokens === s.directorTokens &&
+      nextHushActive === s.directorHushActive &&
+      nextAmbienceDuck === s.directorAmbienceDuck &&
+      directorEngine.fakeoutCount === s.directorFakeoutCount &&
+      directorEngine.reliefCueCount === s.directorReliefCueCount &&
       !cooldownsChanged &&
       !signalsChanged &&
       !hauntingChanged &&
@@ -525,6 +565,16 @@ export const useVeyluneStore = create<VeyluneState>((set, get) => ({
       ...(directorEngine.state !== s.directorState ? { directorState: directorEngine.state } : {}),
       ...(directorEngine.tokens !== s.directorTokens
         ? { directorTokens: directorEngine.tokens }
+        : {}),
+      ...(nextHushActive !== s.directorHushActive ? { directorHushActive: nextHushActive } : {}),
+      ...(nextAmbienceDuck !== s.directorAmbienceDuck
+        ? { directorAmbienceDuck: nextAmbienceDuck }
+        : {}),
+      ...(directorEngine.fakeoutCount !== s.directorFakeoutCount
+        ? { directorFakeoutCount: directorEngine.fakeoutCount }
+        : {}),
+      ...(directorEngine.reliefCueCount !== s.directorReliefCueCount
+        ? { directorReliefCueCount: directorEngine.reliefCueCount }
         : {}),
       ...(cooldownsChanged ? { directorCooldowns: nextCooldowns } : {}),
       ...(signalsChanged
@@ -551,20 +601,13 @@ export const useVeyluneStore = create<VeyluneState>((set, get) => ({
     });
   },
   triggerDreadSignal: (kind, note, dedupeKey) => {
+    const s = get();
+    const prevDuck = s.directorAmbienceDuck;
+    const prevState = s.directorState;
     const applied = applyDreadSignal(directorEngine, kind, note, dedupeKey);
     if (!applied) return;
-    set({
-      dread: round2(directorEngine.dread),
-      directorState: directorEngine.state,
-      directorTokens: directorEngine.tokens,
-      directorCooldowns: snapshotCooldowns(directorEngine.cooldowns),
-      directorEvents: [...directorEngine.events],
-      directorStateTimeSec: Math.floor(directorEngine.stateTimeSec),
-      activeHaunting: directorEngine.activeHaunting,
-    });
-  },
-  forceDirectorState: (targetState) => {
-    forceDirectorEngineState(directorEngine, targetState);
+    flushDirectorCues();
+    syncAmbienceDuckFromDirector(prevDuck, prevState);
     set({
       dread: round2(directorEngine.dread),
       directorState: directorEngine.state,
@@ -574,10 +617,37 @@ export const useVeyluneStore = create<VeyluneState>((set, get) => ({
       directorStateTimeSec: Math.floor(directorEngine.stateTimeSec),
       activeHaunting: directorEngine.activeHaunting,
       lastDirectorEvent: directorEngine.lastEventSummary,
+      directorHushActive: directorEngine.prePeakHushActive || directorEngine.state === 'Peak',
+      directorAmbienceDuck: directorEngine.ambienceDuckTarget,
+      directorFakeoutCount: directorEngine.fakeoutCount,
+      directorReliefCueCount: directorEngine.reliefCueCount,
+    });
+  },
+  forceDirectorState: (targetState) => {
+    const s = get();
+    const prevDuck = s.directorAmbienceDuck;
+    const prevState = s.directorState;
+    forceDirectorEngineState(directorEngine, targetState);
+    flushDirectorCues();
+    syncAmbienceDuckFromDirector(prevDuck, prevState);
+    set({
+      dread: round2(directorEngine.dread),
+      directorState: directorEngine.state,
+      directorTokens: directorEngine.tokens,
+      directorCooldowns: snapshotCooldowns(directorEngine.cooldowns),
+      directorEvents: [...directorEngine.events],
+      directorStateTimeSec: Math.floor(directorEngine.stateTimeSec),
+      activeHaunting: directorEngine.activeHaunting,
+      lastDirectorEvent: directorEngine.lastEventSummary,
+      directorHushActive: directorEngine.prePeakHushActive || directorEngine.state === 'Peak',
+      directorAmbienceDuck: directorEngine.ambienceDuckTarget,
+      directorFakeoutCount: directorEngine.fakeoutCount,
+      directorReliefCueCount: directorEngine.reliefCueCount,
     });
   },
   resetDreadDirector: () => {
     Object.assign(directorEngine, createDreadDirector());
+    setAmbienceDuck(1, 0.15);
     set({
       dread: 0,
       directorState: directorEngine.state,
@@ -590,6 +660,10 @@ export const useVeyluneStore = create<VeyluneState>((set, get) => ({
       activeHaunting: null,
       fallingBooks: [],
       lastDirectorEvent: null,
+      directorHushActive: false,
+      directorAmbienceDuck: 1,
+      directorFakeoutCount: 0,
+      directorReliefCueCount: 0,
     });
   },
   markHauntingLookedAt: () => {

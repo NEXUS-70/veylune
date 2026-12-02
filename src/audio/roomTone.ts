@@ -103,6 +103,7 @@ export interface RoomToneStateSnapshot {
   roomArchetype: RoomArchetype;
   roomToneActive: boolean;
   roomToneCrossfading: boolean;
+  roomToneDuck: number;
 }
 
 interface RoomToneLayer {
@@ -186,6 +187,7 @@ export function createRoomToneController(host: RoomToneHost) {
   let noiseBuffer: AudioBuffer | null = null;
   let cachedCtx: AudioContext | null = null;
   let roomToneBusGain: GainNode | null = null;
+  let duckLevel = 1;
   let activeLayer: RoomToneLayer | null = null;
   const fadingLayers: RoomToneLayer[] = [];
   let layerSequence = 0;
@@ -199,11 +201,11 @@ export function createRoomToneController(host: RoomToneHost) {
       cachedCtx = ctx;
       noiseBuffer = createSeamlessPinkNoiseBuffer(ctx);
       roomToneBusGain = ctx.createGain();
-      roomToneBusGain.gain.setValueAtTime(1.0, ctx.currentTime);
+      roomToneBusGain.gain.setValueAtTime(duckLevel, ctx.currentTime);
       roomToneBusGain.connect(ambienceBus);
     } else if (!roomToneBusGain) {
       roomToneBusGain = ctx.createGain();
-      roomToneBusGain.gain.setValueAtTime(1.0, ctx.currentTime);
+      roomToneBusGain.gain.setValueAtTime(duckLevel, ctx.currentTime);
       roomToneBusGain.connect(ambienceBus);
     }
 
@@ -394,12 +396,39 @@ export function createRoomToneController(host: RoomToneHost) {
       }
     },
 
+    setDuck(target: number, rampSec = 0.45): void {
+      const clamped = Number.isFinite(target) ? Math.max(0, Math.min(1, target)) : 1;
+      duckLevel = clamped;
+      const ctx = host.getContext();
+      if (!ctx || !roomToneBusGain) return;
+      const now = ctx.currentTime;
+      const param = roomToneBusGain.gain;
+      const dur = Math.max(0.04, rampSec);
+      param.cancelScheduledValues(now);
+      param.setValueAtTime(param.value, now);
+      param.linearRampToValueAtTime(clamped, now + dur);
+    },
+
+    pulseDuck(dipLevel: number, holdSec = 1.0, recoverSec = 1.1): void {
+      const ctx = host.getContext();
+      if (!ctx || !roomToneBusGain) return;
+      const target = Math.min(duckLevel, Math.max(0, Math.min(1, dipLevel)));
+      const now = ctx.currentTime;
+      const param = roomToneBusGain.gain;
+      param.cancelScheduledValues(now);
+      param.setValueAtTime(param.value, now);
+      param.linearRampToValueAtTime(target, now + 0.35);
+      param.setValueAtTime(target, now + 0.35 + Math.max(0.1, holdSec));
+      param.linearRampToValueAtTime(duckLevel, now + 0.35 + Math.max(0.1, holdSec) + Math.max(0.2, recoverSec));
+    },
+
     getState(): RoomToneStateSnapshot {
       return {
         roomTone: currentTone,
         roomArchetype: currentArchetype,
         roomToneActive: activeLayer !== null && !activeLayer.stopped,
         roomToneCrossfading: fadingLayers.length > 0,
+        roomToneDuck: duckLevel,
       };
     },
   };

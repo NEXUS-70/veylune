@@ -36,6 +36,10 @@ interface OverlaySnapshot extends PerfMetrics {
   directorStateTimeSec: number;
   activeHaunting: ActiveHaunting | null;
   lastDirectorEvent: string | null;
+  directorHushActive: boolean;
+  directorAmbienceDuck: number;
+  directorFakeoutCount: number;
+  directorReliefCueCount: number;
 }
 
 function formatCooldowns(cd: DirectorCooldowns): string {
@@ -80,6 +84,10 @@ function readSnapshot(): OverlaySnapshot {
     directorStateTimeSec: s.directorStateTimeSec,
     activeHaunting: s.activeHaunting,
     lastDirectorEvent: s.lastDirectorEvent,
+    directorHushActive: s.directorHushActive,
+    directorAmbienceDuck: s.directorAmbienceDuck,
+    directorFakeoutCount: s.directorFakeoutCount,
+    directorReliefCueCount: s.directorReliefCueCount,
   };
 }
 
@@ -161,6 +169,9 @@ export function DebugOverlay() {
         <span className="text-right" data-testid="debug-room-tone">
           {snap.audio.roomTone} ({snap.audio.roomArchetype})
           {snap.audio.roomToneCrossfading ? ' · xfade' : snap.audio.roomToneActive ? ' · live' : ''}
+          {snap.audio.ambienceDuck < 0.99
+            ? ` · duck ${Math.round(snap.audio.ambienceDuck * 100)}%`
+            : ''}
         </span>
         <span className="text-[#8e8299]">Step/Candle</span>
         <span className="text-right" data-testid="debug-surface-candle">
@@ -178,8 +189,8 @@ export function DebugOverlay() {
         </span>
         <span className="text-[#8e8299]">Dread</span>
         <span className="text-right text-[#c9aa63]" data-testid="debug-dread">
-          {snap.directorState} ({snap.directorStateTimeSec}s) · {snap.dread.toFixed(1)} (
-          {snap.directorSignals.netPerSec >= 0 ? '+' : ''}
+          {snap.directorState} ({snap.directorStateTimeSec}s){snap.directorHushActive ? ' · HUSH' : ''}{' '}
+          · {snap.dread.toFixed(1)} ({snap.directorSignals.netPerSec >= 0 ? '+' : ''}
           {snap.directorSignals.netPerSec.toFixed(1)}/s)
         </span>
         <span className="text-[#8e8299]">Tokens</span>
@@ -202,7 +213,7 @@ export function DebugOverlay() {
         </span>
         <span className="text-[#8e8299]">Last Cue</span>
         <span className="text-right" data-testid="debug-director-last-event">
-          {snap.lastDirectorEvent ?? 'none'} (sfx:{snap.audio.directorSfxCount})
+          {snap.lastDirectorEvent ?? 'none'} (sfx:{snap.audio.directorSfxCount} · fake:{snap.directorFakeoutCount} · rel:{snap.directorReliefCueCount})
         </span>
       </div>
       {snap.directorEvents.length > 0 && (

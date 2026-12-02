@@ -21,6 +21,7 @@ export type Tier1EventKind =
   | 'door_open'
   | 'footsteps_behind'
   | 'peripheral_glimpse';
+export type DirectorStateCueKind = 'tier2_fakeout' | 'peak_hush' | 'relief_warm';
 export type DirectorCueKind =
   | 'tier0_creak'
   | 'tier0_wind_sigh'
@@ -31,7 +32,8 @@ export type DirectorCueKind =
   | 'tier1_door_open'
   | 'tier1_footsteps_behind'
   | 'tier1_peripheral_glimpse'
-  | 'shadow_footstep';
+  | 'shadow_footstep'
+  | DirectorStateCueKind;
 export type HauntingDismissReason =
   | 'looked_away'
   | 'direct_view'
@@ -68,6 +70,9 @@ export const FALLING_BOOK_LIFETIME_SEC = 25;
 export const FOLLOWING_STEPS_COUNT = 6;
 export const FOLLOWING_STEPS_INTERVAL_SEC = 0.48;
 export const FOLLOWING_STEPS_IDLE_TIMEOUT_SEC = 12;
+export const TIER2_FAKEOUT_PROBABILITY = 0.2;
+export const FAKEOUT_BREATHER_DREAD_RELIEF = 5;
+export const PRE_PEAK_DREAD_THRESHOLD = 70;
 const TIME_EPSILON = 1e-6;
 
 export const STATE_MIN_DURATION_SEC = {
@@ -177,9 +182,9 @@ export interface ActiveHaunting {
 
 export interface DirectorCue {
   id: number;
-  tier: 0 | 1;
+  tier: 0 | 1 | 2;
   kind: DirectorCueKind;
-  eventKind: Tier0EventKind | Tier1EventKind;
+  eventKind: Tier0EventKind | Tier1EventKind | DirectorStateCueKind;
   x: number;
   y: number;
   z: number;
@@ -283,8 +288,15 @@ export interface DreadDirectorEngine {
   activeFallingBooks: ActiveFallingBook[];
   activeFollowingFootsteps: ActiveFollowingFootsteps | null;
   lastEventSummary: string | null;
+  lastPlayerX: number;
+  lastPlayerZ: number;
+  prePeakHushActive: boolean;
+  ambienceDuckTarget: number;
   tier0Count: number;
   tier1Count: number;
+  tier2Count: number;
+  fakeoutCount: number;
+  reliefCueCount: number;
 }
 
 export function createDefaultCooldowns(): DirectorCooldowns {
@@ -377,8 +389,15 @@ export function createDreadDirector(
     activeFallingBooks: [],
     activeFollowingFootsteps: null,
     lastEventSummary: null,
+    lastPlayerX: 0,
+    lastPlayerZ: 4,
+    prePeakHushActive: false,
+    ambienceDuckTarget: 1,
     tier0Count: 0,
     tier1Count: 0,
+    tier2Count: 0,
+    fakeoutCount: 0,
+    reliefCueCount: 0,
   };
   engine.nextTier0AtSec = 8 + nextDirectorRandom(engine) * 8;
   return engine;
@@ -427,6 +446,31 @@ function pushEvent(
   }
 }
 
+function updateAmbienceDuckState(engine: DreadDirectorEngine): void {
+  if (engine.state === 'Peak') {
+    engine.prePeakHushActive = false;
+    engine.ambienceDuckTarget = 0;
+    return;
+  }
+  if (engine.state === 'Calm' || engine.state === 'Relief') {
+    engine.prePeakHushActive = false;
+    engine.ambienceDuckTarget = 1;
+    return;
+  }
+  // Unease or Stalk: pre-Peak hush begins once dread crosses PRE_PEAK_DREAD_THRESHOLD (70).
+  if (engine.dread >= PRE_PEAK_DREAD_THRESHOLD) {
+    engine.prePeakHushActive = true;
+    const progress = Math.max(
+      0,
+      Math.min(1, (engine.dread - PRE_PEAK_DREAD_THRESHOLD) / (75 - PRE_PEAK_DREAD_THRESHOLD))
+    );
+    engine.ambienceDuckTarget = Math.max(0, Math.round((1 - progress) * 0.35 * 100) / 100);
+  } else {
+    engine.prePeakHushActive = false;
+    engine.ambienceDuckTarget = 1;
+  }
+}
+
 function transitionState(
   engine: DreadDirectorEngine,
   nextState: DirectorState,
@@ -440,12 +484,26 @@ function transitionState(
   if (nextState === 'Peak') {
     engine.peakTargetSec = clampPeakLength(engine.knobs.peakLengthSec);
     engine.timeSinceLastEventSec = 0;
+    engine.prePeakHushActive = false;
+    engine.ambienceDuckTarget = 0;
+    engine.lastEventSummary = 'Peak (hush)';
+    emitCue(engine, 2, 'peak_hush', 'peak_hush', engine.lastPlayerX, 1.4, engine.lastPlayerZ);
   }
   if (prev === 'Peak' && nextState === 'Relief') {
     engine.cooldowns.postPeakContact = Math.max(
       engine.cooldowns.postPeakContact,
       POST_PEAK_CONTACT_LOCK_SEC * engine.knobs.cooldownMultiplier
     );
+  }
+  if (nextState === 'Relief') {
+    engine.prePeakHushActive = false;
+    engine.ambienceDuckTarget = 1;
+    engine.reliefCueCount += 1;
+    engine.lastEventSummary = 'Relief (tone returns)';
+    emitCue(engine, 0, 'relief_warm', 'relief_warm', engine.lastPlayerX, 1.4, engine.lastPlayerZ);
+  } else if (nextState === 'Calm') {
+    engine.prePeakHushActive = false;
+    engine.ambienceDuckTarget = 1;
   }
   if (nextState === 'Calm' || nextState === 'Peak' || nextState === 'Relief') {
     engine.tokenRefillSec = 0;
@@ -532,6 +590,8 @@ export function stepDreadDirector(
   engine.sessionTimeSec += dt;
   engine.stateTimeSec += dt;
   engine.timeSinceLastEventSec += dt;
+  engine.lastPlayerX = input.playerX ?? engine.lastPlayerX;
+  engine.lastPlayerZ = input.playerZ ?? engine.lastPlayerZ;
 
   // Expire transient falling books without allocating in the common case.
   if (engine.activeFallingBooks.length > 0) {
@@ -636,6 +696,8 @@ export function stepDreadDirector(
     }
   }
 
+  updateAmbienceDuckState(engine);
+
   // Track room residency for the 4 s entry grace & previous-room exclusion rules.
   const px = input.playerX ?? 0;
   const pz = input.playerZ ?? 0;
@@ -715,6 +777,7 @@ export function stepDreadDirector(
     !scareFiredThisTick &&
     allowAmbient &&
     engine.state !== 'Peak' &&
+    !engine.prePeakHushActive &&
     engine.sessionTimeSec + TIME_EPSILON >= engine.nextTier0AtSec &&
     engine.timeSinceLastEventSec >= 3.5
   ) {
@@ -743,17 +806,17 @@ export function applyDreadSignal(
     case 'hard_landing': {
       engine.dread = clampDread(engine.dread + 4 * gainMult, minDread);
       pushEvent(engine, 'signal', note ?? 'Hard landing (+4)');
-      return true;
+      break;
     }
     case 'eerie_letter': {
       engine.dread = clampDread(engine.dread + 8 * gainMult, minDread);
       pushEvent(engine, 'signal', note ?? 'Eerie letter (+8)');
-      return true;
+      break;
     }
     case 'task_done': {
       engine.dread = clampDread(engine.dread - 25, minDread);
       pushEvent(engine, 'signal', note ?? 'Task done (-25)');
-      return true;
+      break;
     }
     case 'rule_broken': {
       engine.dread = clampDread(engine.dread + 15 * gainMult, minDread);
@@ -761,16 +824,18 @@ export function applyDreadSignal(
       if (engine.state !== 'Peak') {
         transitionState(engine, 'Peak', note ?? 'rule broken');
       }
-      return true;
+      break;
     }
     case 'set_piece': {
       pushEvent(engine, 'signal', note ?? 'Set piece');
       if (engine.state !== 'Peak') {
         transitionState(engine, 'Peak', note ?? 'set piece');
       }
-      return true;
+      break;
     }
   }
+  updateAmbienceDuckState(engine);
+  return true;
 }
 
 /**
@@ -802,11 +867,22 @@ export function forceDirectorState(
     engine.stateTimeSec = 0;
     if (targetState === 'Peak') {
       engine.peakTargetSec = clampPeakLength(engine.knobs.peakLengthSec);
+      engine.prePeakHushActive = false;
+      engine.ambienceDuckTarget = 0;
+      emitCue(engine, 2, 'peak_hush', 'peak_hush', engine.lastPlayerX, 1.4, engine.lastPlayerZ);
+    } else if (targetState === 'Relief') {
+      engine.prePeakHushActive = false;
+      engine.ambienceDuckTarget = 1;
+      engine.reliefCueCount += 1;
+      emitCue(engine, 0, 'relief_warm', 'relief_warm', engine.lastPlayerX, 1.4, engine.lastPlayerZ);
+    } else {
+      updateAmbienceDuckState(engine);
     }
     pushEvent(engine, 'forced', `Forced ${targetState}`);
     return;
   }
   transitionState(engine, targetState, 'debug force', 'forced');
+  updateAmbienceDuckState(engine);
 }
 
 export function canTriggerScare(engine: DreadDirectorEngine, tier: ScareTier): boolean {
@@ -948,9 +1024,9 @@ const drawerTargetOut = {
 
 function emitCue(
   engine: DreadDirectorEngine,
-  tier: 0 | 1,
+  tier: 0 | 1 | 2,
   kind: DirectorCueKind,
-  eventKind: Tier0EventKind | Tier1EventKind,
+  eventKind: Tier0EventKind | Tier1EventKind | DirectorStateCueKind,
   x: number,
   y: number,
   z: number,
@@ -1016,6 +1092,28 @@ function trySpawnHauntingForTier(
   if (!findHauntingSpawnPosition(engine, px, pz, playerYaw)) return false;
 
   const scareTier: ScareTier = targetTier === 1 ? 'tier1' : 'tier2';
+  if (targetTier === 2 && nextDirectorRandom(engine) < TIER2_FAKEOUT_PROBABILITY) {
+    const ok = consumeScareBudget(
+      engine,
+      'tier2',
+      `T2 fake-out (-${SCARE_COSTS.tier2} tok)`
+    );
+    if (!ok) return false;
+
+    engine.activeHaunting = null;
+    engine.fakeoutCount += 1;
+    engine.dread = clampDread(
+      engine.dread - FAKEOUT_BREATHER_DREAD_RELIEF,
+      engine.lastSignals.minDread
+    );
+    updateAmbienceDuckState(engine);
+    engine.nextTier0AtSec = Math.max(engine.nextTier0AtSec, engine.sessionTimeSec + 6);
+    engine.nextTier1AtSec = Math.max(engine.nextTier1AtSec, engine.sessionTimeSec + 10);
+    engine.lastEventSummary = 'T2 fake-out (breather)';
+    emitCue(engine, 2, 'tier2_fakeout', 'tier2_fakeout', spawnPointOut.x, 1.4, spawnPointOut.z);
+    return true;
+  }
+
   const kind = pickHauntingKind(engine, targetTier);
   const seed = Math.floor(nextDirectorRandom(engine) * 0xffffffff) >>> 0;
   const note =
@@ -1041,6 +1139,7 @@ function trySpawnHauntingForTier(
   };
 
   if (targetTier === 2) {
+    engine.tier2Count += 1;
     engine.lastEventSummary = `T2 ${kind}`;
   } else {
     emitCue(engine, 1, 'tier1_peripheral_glimpse', 'peripheral_glimpse', spawnPointOut.x, y + 1.2, spawnPointOut.z, {

@@ -83,6 +83,7 @@ export interface AudioDebugState {
   breathCount: number;
   directorSfxCount: number;
   lastDirectorCue: DirectorCueKind | null;
+  ambienceDuck: number;
 }
 
 export const MAX_AUDIO_VOICES = 16;
@@ -99,6 +100,7 @@ interface EngineNodes {
   masterGain: GainNode;
   sfxGain: GainNode;
   ambienceGain: GainNode;
+  ambienceDuckGain: GainNode;
   whisperGain: GainNode;
 }
 
@@ -107,6 +109,7 @@ let nextVoiceId = 1;
 const activeVoices: ActiveVoiceRecord[] = [];
 let gestureListenersAttached = false;
 let lastToneSide: AudioDebugState['lastToneSide'] = null;
+let currentAmbienceDuck = 1;
 
 let currentSettings: AudioVolumeSettings = {
   masterVolume: 0.85,
@@ -224,6 +227,7 @@ function registerWindowDebugBridge(): void {
       playBreath: typeof playBreath;
       playDirectorCue: typeof playDirectorCue;
       setCandleDroneLit: typeof setCandleDroneLit;
+      setAmbienceDuck: typeof setAmbienceDuck;
     };
   };
   w.__veyluneAudio = {
@@ -236,6 +240,7 @@ function registerWindowDebugBridge(): void {
     playBreath,
     playDirectorCue,
     setCandleDroneLit,
+    setAmbienceDuck,
   };
 }
 
@@ -252,14 +257,17 @@ export function unlockAudioOnGesture(): AudioContext | null {
     const masterGain = ctx.createGain();
     const sfxGain = ctx.createGain();
     const ambienceGain = ctx.createGain();
+    const ambienceDuckGain = ctx.createGain();
     const whisperGain = ctx.createGain();
 
+    ambienceDuckGain.gain.setValueAtTime(currentAmbienceDuck, ctx.currentTime);
     sfxGain.connect(masterGain);
-    ambienceGain.connect(masterGain);
+    ambienceGain.connect(ambienceDuckGain);
+    ambienceDuckGain.connect(masterGain);
     whisperGain.connect(masterGain);
     masterGain.connect(ctx.destination);
 
-    engine = { ctx, masterGain, sfxGain, ambienceGain, whisperGain };
+    engine = { ctx, masterGain, sfxGain, ambienceGain, ambienceDuckGain, whisperGain };
     applyVolumesToNodes(engine, currentSettings);
     writeListenerState(engine);
     registerWindowDebugBridge();
@@ -295,9 +303,26 @@ export function playBreath(intensity: number, phase: BreathPhase = 'exhale'): bo
   return breathController.play(intensity, phase);
 }
 
-/** Plays a spatialized Tier 0 or Tier 1 Dread Director cue on the SFX bus under the 16-voice cap. */
+/** Plays a spatialized Dread Director cue on the SFX bus under the 16-voice cap. */
 export function playDirectorCue(cue: DirectorCue): boolean {
+  if (cue.kind === 'tier2_fakeout') {
+    roomToneController.pulseDuck(0.25, 1.0, 1.1);
+  }
   return directorEventsController.play(cue);
+}
+
+/** Smoothly ducks or restores the ambience bus (and room tone) for pre-Peak silence and Relief recovery. */
+export function setAmbienceDuck(target: number, rampSec = 0.45): void {
+  const clamped = clamp01(target);
+  currentAmbienceDuck = clamped;
+  roomToneController.setDuck(clamped, rampSec);
+  if (!engine) return;
+  const now = engine.ctx.currentTime;
+  const param = engine.ambienceDuckGain.gain;
+  const dur = Math.max(0.04, rampSec);
+  param.cancelScheduledValues(now);
+  param.setValueAtTime(param.value, now);
+  param.linearRampToValueAtTime(clamped, now + dur);
 }
 
 /** Starts or smoothly stops the quiet candle drone when the player's candle toggles. */
@@ -601,5 +626,6 @@ export function getAudioDebugState(): AudioDebugState {
     breathCount: breathState.breathCount,
     directorSfxCount: directorEventsState.eventCount,
     lastDirectorCue: directorEventsState.lastCueKind,
+    ambienceDuck: currentAmbienceDuck,
   };
 }

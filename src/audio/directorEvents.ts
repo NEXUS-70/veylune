@@ -253,6 +253,27 @@ export function createDirectorEventsController(host: DirectorEventsHost) {
         addOsc(0.05, 0.56, 'sine', 218 * jitter, 196 * jitter, 0.045, 440, 3.0);
         break;
       }
+      case 'tier2_fakeout': {
+        // Rising cold draft + tense sub swell that cuts off cleanly, followed by a soft wood creak breather.
+        addNoise(0, 1.06, 'bandpass', 380 * jitter, 1460, 2.6, 0.135, 0.72);
+        addOsc(0.08, 0.98, 'sine', 64 * jitter, 114 * jitter, 0.115);
+        addOsc(1.3, 0.62, 'sawtooth', 148 * jitter, 102 * jitter, 0.072, 580, 4.0);
+        primaryEndNode = addNoise(1.34, 0.82, 'lowpass', 520, 210, 0.9, 0.055, 0.25);
+        break;
+      }
+      case 'peak_hush': {
+        // Brief pressure drop as room tone ducks into pre-Peak/Peak silence.
+        addOsc(0, 0.48, 'sine', 92, 42, 0.085);
+        primaryEndNode = addNoise(0, 0.54, 'lowpass', 680 * jitter, 140, 1.2, 0.08, 0.12);
+        break;
+      }
+      case 'relief_warm': {
+        // Warm, low-mid comforting hearth resonance and soft exhale as room tone recovers.
+        addOsc(0, 1.65, 'sine', 196, 196, 0.055);
+        addOsc(0.08, 1.55, 'triangle', 293.66, 293.66, 0.03, 540, 1.8);
+        primaryEndNode = addNoise(0.05, 1.65, 'lowpass', 380, 240, 0.8, 0.04, 0.35);
+        break;
+      }
     }
 
     eventCount += 1;
