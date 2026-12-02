@@ -35,6 +35,7 @@ interface OverlaySnapshot extends PerfMetrics {
   directorEvents: DirectorEventLogEntry[];
   directorStateTimeSec: number;
   activeHaunting: ActiveHaunting | null;
+  lastDirectorEvent: string | null;
 }
 
 function formatCooldowns(cd: DirectorCooldowns): string {
@@ -78,6 +79,7 @@ function readSnapshot(): OverlaySnapshot {
     directorEvents: s.directorEvents,
     directorStateTimeSec: s.directorStateTimeSec,
     activeHaunting: s.activeHaunting,
+    lastDirectorEvent: s.lastDirectorEvent,
   };
 }
 
@@ -197,6 +199,10 @@ export function DebugOverlay() {
           {snap.activeHaunting
             ? `T${snap.activeHaunting.tier} ${snap.activeHaunting.kind}${snap.activeHaunting.lookedAt ? ' (seen)' : ''}`
             : 'none'}
+        </span>
+        <span className="text-[#8e8299]">Last Cue</span>
+        <span className="text-right" data-testid="debug-director-last-event">
+          {snap.lastDirectorEvent ?? 'none'} (sfx:{snap.audio.directorSfxCount})
         </span>
       </div>
       {snap.directorEvents.length > 0 && (

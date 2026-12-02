@@ -3,20 +3,51 @@ import {
   PLAYER_STAND_HEIGHT,
   getChunkCoords,
   getChunkLayout,
+  getSurfaceAt,
   hasLineOfSightXZ,
   isWorldBlocked,
+  type SurfaceKind,
 } from './world';
 
 export type DirectorState = 'Calm' | 'Unease' | 'Stalk' | 'Peak' | 'Relief';
 export type ScareTier = 'tier1' | 'tier2' | 'tier3' | 'tier4' | 'hell';
 export type HauntingKind = 'shadow' | 'eyes';
 export type HauntingTier = 1 | 2;
+export type Tier0EventKind = 'creak' | 'wind_sigh' | 'settle';
+export type Tier1EventKind =
+  | 'creak'
+  | 'paper_rustle'
+  | 'book_fall'
+  | 'door_open'
+  | 'footsteps_behind'
+  | 'peripheral_glimpse';
+export type DirectorCueKind =
+  | 'tier0_creak'
+  | 'tier0_wind_sigh'
+  | 'tier0_settle'
+  | 'tier1_creak'
+  | 'tier1_paper_rustle'
+  | 'tier1_book_fall'
+  | 'tier1_door_open'
+  | 'tier1_footsteps_behind'
+  | 'tier1_peripheral_glimpse'
+  | 'shadow_footstep';
 export type HauntingDismissReason =
   | 'looked_away'
   | 'direct_view'
   | 'too_close'
   | 'expired'
   | 'blocked';
+
+export const ALL_TIER0_KINDS: readonly Tier0EventKind[] = ['creak', 'wind_sigh', 'settle'];
+export const ALL_TIER1_KINDS: readonly Tier1EventKind[] = [
+  'creak',
+  'paper_rustle',
+  'book_fall',
+  'door_open',
+  'footsteps_behind',
+  'peripheral_glimpse',
+];
 
 export const DIRECTOR_TICK_SEC = 0.1;
 export const DIRECTOR_MAX_TOKENS = 12;
@@ -28,6 +59,15 @@ export const HAUNTING_MIN_ANGLE_RAD = (40 * Math.PI) / 180;
 export const HAUNTING_MAX_ANGLE_RAD = (70 * Math.PI) / 180;
 export const HAUNTING_ROOM_GRACE_SEC = 4;
 export const HAUNTING_MAX_LIFETIME_SEC = 14;
+export const TIER0_MIN_GAP_SEC = 16;
+export const TIER0_MAX_GAP_SEC = 32;
+export const TIER1_UNEASE_MIN_GAP_SEC = 25;
+export const TIER1_UNEASE_MAX_GAP_SEC = 44;
+export const FALLING_BOOK_MAX_COUNT = 4;
+export const FALLING_BOOK_LIFETIME_SEC = 25;
+export const FOLLOWING_STEPS_COUNT = 6;
+export const FOLLOWING_STEPS_INTERVAL_SEC = 0.48;
+export const FOLLOWING_STEPS_IDLE_TIMEOUT_SEC = 12;
 const TIME_EPSILON = 1e-6;
 
 export const STATE_MIN_DURATION_SEC = {
@@ -116,9 +156,11 @@ export interface DreadSignalsInput {
   playerX?: number;
   playerZ?: number;
   playerYaw?: number;
+  playerMoving?: boolean;
   chunkX?: number;
   chunkZ?: number;
   canSpawnHaunting?: boolean;
+  openDrawers?: Record<string, boolean>;
 }
 
 export interface ActiveHaunting {
@@ -131,6 +173,45 @@ export interface ActiveHaunting {
   spawnedAt: number;
   lookedAt: boolean;
   seed: number;
+}
+
+export interface DirectorCue {
+  id: number;
+  tier: 0 | 1;
+  kind: DirectorCueKind;
+  eventKind: Tier0EventKind | Tier1EventKind;
+  x: number;
+  y: number;
+  z: number;
+  timeSec: number;
+  drawerId?: string;
+  drawerChunkX?: number;
+  drawerChunkZ?: number;
+  hauntingKind?: HauntingKind;
+}
+
+export interface ActiveFallingBook {
+  id: string;
+  x: number;
+  startY: number;
+  endY: number;
+  z: number;
+  rotY: number;
+  color: string;
+  spawnedAt: number;
+  expiresAt: number;
+}
+
+export interface ActiveFollowingFootsteps {
+  id: string;
+  startedAt: number;
+  stepsRemaining: number;
+  stepsTaken: number;
+  stepTimerSec: number;
+  stepIntervalSec: number;
+  idleSec: number;
+  distanceM: number;
+  surface: SurfaceKind;
 }
 
 export interface DirectorSignalSummary {
@@ -190,6 +271,20 @@ export interface DreadDirectorEngine {
   previousChunkX: number;
   previousChunkZ: number;
   timeInRoomSec: number;
+  nextTier0AtSec: number;
+  nextTier1AtSec: number;
+  tier0LastUsedSeq: Record<Tier0EventKind, number>;
+  tier1UseCount: Record<Tier1EventKind, number>;
+  tier1LastUsedSeq: Record<Tier1EventKind, number>;
+  tier0Seq: number;
+  tier1Seq: number;
+  cueSeq: number;
+  pendingCues: DirectorCue[];
+  activeFallingBooks: ActiveFallingBook[];
+  activeFollowingFootsteps: ActiveFollowingFootsteps | null;
+  lastEventSummary: string | null;
+  tier0Count: number;
+  tier1Count: number;
 }
 
 export function createDefaultCooldowns(): DirectorCooldowns {
@@ -231,7 +326,7 @@ export function createDreadDirector(
     ...knobs,
   };
   const normalizedSeed = (seed >>> 0) || DEFAULT_DIRECTOR_SEED;
-  return {
+  const engine: DreadDirectorEngine = {
     dread: 0,
     state: 'Calm',
     tokens: 0,
@@ -256,7 +351,37 @@ export function createDreadDirector(
     previousChunkX: 0,
     previousChunkZ: 0,
     timeInRoomSec: 0,
+    nextTier0AtSec: 10,
+    nextTier1AtSec: 0,
+    tier0LastUsedSeq: { creak: -3, wind_sigh: -2, settle: -1 },
+    tier1UseCount: {
+      creak: 0,
+      paper_rustle: 0,
+      book_fall: 0,
+      door_open: 0,
+      footsteps_behind: 0,
+      peripheral_glimpse: 0,
+    },
+    tier1LastUsedSeq: {
+      creak: -6,
+      paper_rustle: -5,
+      book_fall: -4,
+      door_open: -3,
+      footsteps_behind: -2,
+      peripheral_glimpse: -1,
+    },
+    tier0Seq: 0,
+    tier1Seq: 0,
+    cueSeq: 0,
+    pendingCues: [],
+    activeFallingBooks: [],
+    activeFollowingFootsteps: null,
+    lastEventSummary: null,
+    tier0Count: 0,
+    tier1Count: 0,
   };
+  engine.nextTier0AtSec = 8 + nextDirectorRandom(engine) * 8;
+  return engine;
 }
 
 /** Deterministic seeded PRNG (Mulberry32) in [0, 1). */
@@ -327,6 +452,9 @@ function transitionState(
   }
   if (nextState === 'Calm' || nextState === 'Relief') {
     engine.activeHaunting = null;
+    engine.activeFollowingFootsteps = null;
+  } else if (nextState === 'Peak') {
+    engine.activeFollowingFootsteps = null;
   }
   pushEvent(engine, eventType, `${prev} -> ${nextState} (${reason})`);
 }
@@ -400,9 +528,26 @@ export function stepDreadDirector(
 ): void {
   if (!Number.isFinite(dt) || dt <= 0) return;
 
+  engine.pendingCues.length = 0;
   engine.sessionTimeSec += dt;
   engine.stateTimeSec += dt;
   engine.timeSinceLastEventSec += dt;
+
+  // Expire transient falling books without allocating in the common case.
+  if (engine.activeFallingBooks.length > 0) {
+    let hasExpiredBook = false;
+    for (let i = 0; i < engine.activeFallingBooks.length; i++) {
+      if (engine.sessionTimeSec >= engine.activeFallingBooks[i].expiresAt) {
+        hasExpiredBook = true;
+        break;
+      }
+    }
+    if (hasExpiredBook) {
+      engine.activeFallingBooks = engine.activeFallingBooks.filter(
+        (b) => engine.sessionTimeSec < b.expiresAt
+      );
+    }
+  }
 
   // Decrement active cooldowns
   const cd = engine.cooldowns;
@@ -518,20 +663,62 @@ export function stepDreadDirector(
     engine.timeInRoomSec += dt;
   }
 
-  const allowHaunting = (input.canSpawnHaunting ?? true) && !input.seated;
+  const allowActiveEvents = (input.canSpawnHaunting ?? true) && !input.seated;
+  const allowAmbient = input.canSpawnHaunting ?? true;
+  const moving = Boolean(input.playerMoving) && allowActiveEvents;
+
+  stepFollowingFootsteps(engine, px, pz, playerYaw, moving, dt);
+
   if (engine.activeHaunting !== null) {
     const expiredInEngine =
       engine.sessionTimeSec - engine.activeHaunting.spawnedAt > HAUNTING_MAX_LIFETIME_SEC + 0.5;
     if (
-      !allowHaunting ||
+      !allowActiveEvents ||
       engine.state === 'Calm' ||
       engine.state === 'Relief' ||
       expiredInEngine
     ) {
       engine.activeHaunting = null;
     }
-  } else if (allowHaunting && engine.timeInRoomSec + TIME_EPSILON >= HAUNTING_ROOM_GRACE_SEC) {
-    trySpawnHaunting(engine, px, pz, playerYaw);
+  }
+
+  let scareFiredThisTick = false;
+  if (allowActiveEvents) {
+    if (
+      engine.activeHaunting === null &&
+      engine.timeInRoomSec + TIME_EPSILON >= HAUNTING_ROOM_GRACE_SEC &&
+      canTriggerScare(engine, 'tier2')
+    ) {
+      scareFiredThisTick = trySpawnHauntingForTier(engine, 2, px, pz, playerYaw);
+    }
+
+    if (
+      !scareFiredThisTick &&
+      canTriggerScare(engine, 'tier1') &&
+      engine.sessionTimeSec + TIME_EPSILON >= engine.nextTier1AtSec &&
+      engine.timeInRoomSec + TIME_EPSILON >= 1.5 &&
+      (engine.state === 'Unease' || engine.tokens >= 4 || engine.cooldowns.tier2 > 25)
+    ) {
+      scareFiredThisTick = tryTriggerTier1Event(
+        engine,
+        px,
+        pz,
+        playerYaw,
+        cx,
+        cz,
+        input.openDrawers
+      );
+    }
+  }
+
+  if (
+    !scareFiredThisTick &&
+    allowAmbient &&
+    engine.state !== 'Peak' &&
+    engine.sessionTimeSec + TIME_EPSILON >= engine.nextTier0AtSec &&
+    engine.timeSinceLastEventSec >= 3.5
+  ) {
+    triggerTier0Event(engine, px, pz, playerYaw);
   }
 }
 
@@ -606,6 +793,9 @@ export function forceDirectorState(
 
   if (targetState === 'Calm' || targetState === 'Relief') {
     engine.activeHaunting = null;
+    engine.activeFollowingFootsteps = null;
+  } else if (targetState === 'Peak') {
+    engine.activeFollowingFootsteps = null;
   }
 
   if (engine.state === targetState) {
@@ -744,48 +934,539 @@ function pickHauntingKind(engine: DreadDirectorEngine, tier: HauntingTier): Haun
   return roll < 0.8 ? 'shadow' : 'eyes';
 }
 
-function trySpawnHaunting(
+const FALLING_BOOK_COLORS = ['#4a1d1f', '#1d324a', '#2e4a2b', '#4a3a1d', '#3a1d4a'];
+const tier1OrderScratch: Tier1EventKind[] = [...ALL_TIER1_KINDS];
+const soundPointOut = { x: 0, z: 0 };
+const drawerTargetOut = {
+  found: false,
+  drawerId: '',
+  cx: 0,
+  cz: 0,
+  x: 0,
+  z: 0,
+};
+
+function emitCue(
   engine: DreadDirectorEngine,
+  tier: 0 | 1,
+  kind: DirectorCueKind,
+  eventKind: Tier0EventKind | Tier1EventKind,
+  x: number,
+  y: number,
+  z: number,
+  extra?: Partial<DirectorCue>
+): void {
+  engine.cueSeq += 1;
+  engine.pendingCues.push({
+    id: engine.cueSeq,
+    tier,
+    kind,
+    eventKind,
+    x,
+    y,
+    z,
+    timeSec: Math.round(engine.sessionTimeSec * 10) / 10,
+    ...extra,
+  });
+}
+
+function findSoundPosition(
+  engine: DreadDirectorEngine,
+  px: number,
+  pz: number,
+  playerYaw: number,
+  minDist: number,
+  maxDist: number
+): void {
+  const startSide = nextDirectorRandom(engine) >= 0.5 ? 1 : -1;
+  const minAngle = (55 * Math.PI) / 180;
+  const maxAngle = (168 * Math.PI) / 180;
+
+  for (let i = 0; i < 6; i++) {
+    const side = i % 2 === 0 ? startSide : -startSide;
+    const angleMag = minAngle + nextDirectorRandom(engine) * (maxAngle - minAngle);
+    const angle = playerYaw + side * angleMag;
+    const dist = minDist + nextDirectorRandom(engine) * (maxDist - minDist);
+    const sx = px + Math.sin(angle) * dist;
+    const sz = pz + Math.cos(angle) * dist;
+    if (engine.hasPreviousChunk) {
+      const chunk = getChunkCoords(sx, 0, sz);
+      if (chunk.cx === engine.previousChunkX && chunk.cz === engine.previousChunkZ) {
+        continue;
+      }
+    }
+    soundPointOut.x = sx;
+    soundPointOut.z = sz;
+    return;
+  }
+
+  const fallbackAngle = playerYaw + Math.PI + startSide * 0.65;
+  const fallbackDist = (minDist + maxDist) * 0.5;
+  soundPointOut.x = px + Math.sin(fallbackAngle) * fallbackDist;
+  soundPointOut.z = pz + Math.cos(fallbackAngle) * fallbackDist;
+}
+
+function trySpawnHauntingForTier(
+  engine: DreadDirectorEngine,
+  targetTier: HauntingTier,
   px: number,
   pz: number,
   playerYaw: number
 ): boolean {
-  let targetTier: HauntingTier | null = null;
-  if (canTriggerScare(engine, 'tier2')) {
-    targetTier = 2;
-  } else if (canTriggerScare(engine, 'tier1')) {
-    if (engine.state === 'Unease' || engine.tokens >= 4 || engine.cooldowns.tier2 > 25) {
-      targetTier = 1;
-    }
-  }
-
-  if (targetTier === null) return false;
   if (!findHauntingSpawnPosition(engine, px, pz, playerYaw)) return false;
 
   const scareTier: ScareTier = targetTier === 1 ? 'tier1' : 'tier2';
   const kind = pickHauntingKind(engine, targetTier);
   const seed = Math.floor(nextDirectorRandom(engine) * 0xffffffff) >>> 0;
-  const ok = consumeScareBudget(
-    engine,
-    scareTier,
-    `T${targetTier} ${kind} (-${SCARE_COSTS[scareTier]} tok)`
-  );
+  const note =
+    targetTier === 1
+      ? `T1 glimpse (${kind}) (-${SCARE_COSTS[scareTier]} tok)`
+      : `T${targetTier} ${kind} (-${SCARE_COSTS[scareTier]} tok)`;
+  const ok = consumeScareBudget(engine, scareTier, note);
   if (!ok) return false;
 
   engine.hauntingSeq += 1;
   engine.lastHauntingKind = kind;
+  const y = kind === 'eyes' ? 2.05 : 0;
   engine.activeHaunting = {
     id: `haunt_${engine.hauntingSeq}_${seed}`,
     tier: targetTier,
     kind,
     x: spawnPointOut.x,
-    y: kind === 'eyes' ? 2.05 : 0,
+    y,
     z: spawnPointOut.z,
     spawnedAt: engine.sessionTimeSec,
     lookedAt: false,
     seed,
   };
+
+  if (targetTier === 2) {
+    engine.lastEventSummary = `T2 ${kind}`;
+  } else {
+    emitCue(engine, 1, 'tier1_peripheral_glimpse', 'peripheral_glimpse', spawnPointOut.x, y + 1.2, spawnPointOut.z, {
+      hauntingKind: kind,
+    });
+  }
   return true;
+}
+
+function findBookFallSpot(
+  engine: DreadDirectorEngine,
+  px: number,
+  pz: number,
+  playerYaw: number,
+  cx: number,
+  cz: number
+): boolean {
+  const layout = getChunkLayout(cx, cz);
+  const shelves = layout.shelves;
+  if (shelves.length > 0) {
+    const fx = Math.sin(playerYaw);
+    const fz = Math.cos(playerYaw);
+    const startIdx = Math.floor(nextDirectorRandom(engine) * shelves.length);
+    let bestX = 0;
+    let bestZ = 0;
+    let bestRot = 0;
+    let bestScore = -Infinity;
+    let found = false;
+
+    for (let i = 0; i < shelves.length; i++) {
+      const s = shelves[(startIdx + i) % shelves.length];
+      const sx = layout.worldX + s.localX;
+      const sz = layout.worldZ + s.localZ;
+      const dx = sx - px;
+      const dz = sz - pz;
+      const dist = Math.hypot(dx, dz) || 1;
+      const dot = (dx * fx + dz * fz) / dist;
+
+      const nx = Math.cos(s.rotY);
+      const nz = -Math.sin(s.rotY);
+      for (const side of [1, -1]) {
+        const bx = sx + nx * side * 0.62;
+        const bz = sz + nz * side * 0.62;
+        if (isWorldBlocked(bx, bz, 0.35, 0)) continue;
+        // Prefer shelves off to the side or behind, and within reasonable hearing range.
+        const score = (dot < 0.72 ? 2 : 0) - Math.abs(dist - 5.5) * 0.15;
+        if (!found || score > bestScore) {
+          found = true;
+          bestScore = score;
+          bestX = bx;
+          bestZ = bz;
+          bestRot = nextDirectorRandom(engine) * Math.PI * 2;
+        }
+      }
+    }
+
+    if (found) {
+      soundPointOut.x = bestX;
+      soundPointOut.z = bestZ;
+      spawnPointOut.x = bestRot;
+      return true;
+    }
+  }
+
+  findSoundPosition(engine, px, pz, playerYaw, 3.8, 7.5);
+  spawnPointOut.x = nextDirectorRandom(engine) * Math.PI * 2;
+  return !isWorldBlocked(soundPointOut.x, soundPointOut.z, 0.35, 0);
+}
+
+function findDoorOpenTarget(
+  engine: DreadDirectorEngine,
+  px: number,
+  pz: number,
+  playerYaw: number,
+  cx: number,
+  cz: number,
+  openDrawers?: Record<string, boolean>
+): boolean {
+  drawerTargetOut.found = false;
+  drawerTargetOut.drawerId = '';
+
+  const fx = Math.sin(playerYaw);
+  const fz = Math.cos(playerYaw);
+  let bestScore = -Infinity;
+
+  for (let pass = 0; pass < 2; pass++) {
+    for (let dxChunk = -1; dxChunk <= 1; dxChunk++) {
+      for (let dzChunk = -1; dzChunk <= 1; dzChunk++) {
+        if (pass === 0 && (dxChunk !== 0 || dzChunk !== 0)) continue;
+        if (pass === 1 && dxChunk === 0 && dzChunk === 0) continue;
+
+        const targetCx = cx + dxChunk;
+        const targetCz = cz + dzChunk;
+        if (
+          engine.hasPreviousChunk &&
+          targetCx === engine.previousChunkX &&
+          targetCz === engine.previousChunkZ
+        ) {
+          continue;
+        }
+
+        const layout = getChunkLayout(targetCx, targetCz);
+        for (let di = 0; di < layout.desks.length; di++) {
+          const desk = layout.desks[di];
+          const wx = layout.worldX + desk.localX;
+          const wz = layout.worldZ + desk.localZ;
+          const toX = wx - px;
+          const toZ = wz - pz;
+          const dist = Math.hypot(toX, toZ) || 1;
+          const dot = (toX * fx + toZ * fz) / dist;
+
+          const startSlot = Math.floor(nextDirectorRandom(engine) * 6);
+          for (let s = 0; s < 6; s++) {
+            const slot = (startSlot + s) % 6;
+            const sideIdx = slot < 3 ? 0 : 1;
+            const rowIdx = slot % 3;
+            const drawerId = `${desk.id}_d_${sideIdx}_${rowIdx}`;
+            if (openDrawers && openDrawers[drawerId]) continue;
+
+            const score =
+              (pass === 0 ? 4 : 0) +
+              (dot < 0.7 ? 2.5 : 0) -
+              Math.abs(dist - 6) * 0.2 +
+              nextDirectorRandom(engine) * 0.25;
+            if (!drawerTargetOut.found || score > bestScore) {
+              bestScore = score;
+              drawerTargetOut.found = true;
+              drawerTargetOut.drawerId = drawerId;
+              drawerTargetOut.cx = targetCx;
+              drawerTargetOut.cz = targetCz;
+              drawerTargetOut.x = wx;
+              drawerTargetOut.z = wz;
+            }
+            break;
+          }
+        }
+      }
+    }
+    if (drawerTargetOut.found) return true;
+  }
+
+  // Fallback if all nearby drawers are already open: latch/hinge rattle near current room desk or arch.
+  findSoundPosition(engine, px, pz, playerYaw, 4.0, 8.5);
+  drawerTargetOut.cx = cx;
+  drawerTargetOut.cz = cz;
+  drawerTargetOut.x = soundPointOut.x;
+  drawerTargetOut.z = soundPointOut.z;
+  return false;
+}
+
+function recordTier1Usage(engine: DreadDirectorEngine, kind: Tier1EventKind): void {
+  engine.tier1Seq += 1;
+  engine.tier1Count += 1;
+  engine.tier1UseCount[kind] += 1;
+  engine.tier1LastUsedSeq[kind] = engine.tier1Seq;
+  engine.lastEventSummary = `T1 ${kind}`;
+
+  const pacingGap =
+    engine.state === 'Unease'
+      ? TIER1_UNEASE_MIN_GAP_SEC +
+        nextDirectorRandom(engine) * (TIER1_UNEASE_MAX_GAP_SEC - TIER1_UNEASE_MIN_GAP_SEC)
+      : SCARE_COOLDOWN_SEC.tier1;
+  engine.nextTier1AtSec =
+    engine.sessionTimeSec + pacingGap * engine.knobs.cooldownMultiplier;
+  engine.nextTier0AtSec = Math.max(engine.nextTier0AtSec, engine.sessionTimeSec + 4);
+}
+
+function sortTier1CandidatesLru(engine: DreadDirectorEngine): void {
+  // Simple insertion sort on a 6-element reusable array (zero allocations).
+  for (let i = 1; i < tier1OrderScratch.length; i++) {
+    const key = tier1OrderScratch[i];
+    const keyCount = engine.tier1UseCount[key];
+    const keySeq = engine.tier1LastUsedSeq[key];
+    let j = i - 1;
+    while (j >= 0) {
+      const cur = tier1OrderScratch[j];
+      const curCount = engine.tier1UseCount[cur];
+      const curSeq = engine.tier1LastUsedSeq[cur];
+      if (curCount < keyCount || (curCount === keyCount && curSeq <= keySeq)) {
+        break;
+      }
+      tier1OrderScratch[j + 1] = cur;
+      j -= 1;
+    }
+    tier1OrderScratch[j + 1] = key;
+  }
+}
+
+function tryTriggerTier1Event(
+  engine: DreadDirectorEngine,
+  px: number,
+  pz: number,
+  playerYaw: number,
+  cx: number,
+  cz: number,
+  openDrawers?: Record<string, boolean>
+): boolean {
+  sortTier1CandidatesLru(engine);
+
+  for (let i = 0; i < tier1OrderScratch.length; i++) {
+    const kind = tier1OrderScratch[i];
+
+    switch (kind) {
+      case 'peripheral_glimpse': {
+        if (
+          engine.activeHaunting !== null ||
+          engine.timeInRoomSec + TIME_EPSILON < HAUNTING_ROOM_GRACE_SEC
+        ) {
+          continue;
+        }
+        if (trySpawnHauntingForTier(engine, 1, px, pz, playerYaw)) {
+          recordTier1Usage(engine, 'peripheral_glimpse');
+          return true;
+        }
+        continue;
+      }
+
+      case 'footsteps_behind': {
+        if (engine.activeFollowingFootsteps !== null) continue;
+        if (
+          !consumeScareBudget(
+            engine,
+            'tier1',
+            `T1 footsteps_behind (-${SCARE_COSTS.tier1} tok)`
+          )
+        ) {
+          return false;
+        }
+        const behindAngle = playerYaw + Math.PI + (nextDirectorRandom(engine) - 0.5) * 0.4;
+        const bx = px + Math.sin(behindAngle) * 4.6;
+        const bz = pz + Math.cos(behindAngle) * 4.6;
+        engine.activeFollowingFootsteps = {
+          id: `steps_${engine.tier1Seq + 1}`,
+          startedAt: engine.sessionTimeSec,
+          stepsRemaining: FOLLOWING_STEPS_COUNT,
+          stepsTaken: 0,
+          stepTimerSec: 0.34,
+          stepIntervalSec: FOLLOWING_STEPS_INTERVAL_SEC,
+          idleSec: 0,
+          distanceM: 4.5,
+          surface: getSurfaceAt(bx, bz),
+        };
+        recordTier1Usage(engine, 'footsteps_behind');
+        emitCue(engine, 1, 'tier1_footsteps_behind', 'footsteps_behind', bx, 0.1, bz);
+        return true;
+      }
+
+      case 'book_fall': {
+        const validSpot = findBookFallSpot(engine, px, pz, playerYaw, cx, cz);
+        if (!validSpot) continue;
+        if (
+          !consumeScareBudget(engine, 'tier1', `T1 book_fall (-${SCARE_COSTS.tier1} tok)`)
+        ) {
+          return false;
+        }
+        const colorIdx = Math.floor(nextDirectorRandom(engine) * FALLING_BOOK_COLORS.length);
+        const startY = 1.45 + nextDirectorRandom(engine) * 0.55;
+        const book: ActiveFallingBook = {
+          id: `fallbook_${engine.tier1Seq + 1}_${Math.round(engine.sessionTimeSec * 10)}`,
+          x: soundPointOut.x,
+          startY,
+          endY: 0.028,
+          z: soundPointOut.z,
+          rotY: spawnPointOut.x,
+          color: FALLING_BOOK_COLORS[colorIdx % FALLING_BOOK_COLORS.length],
+          spawnedAt: engine.sessionTimeSec,
+          expiresAt: engine.sessionTimeSec + FALLING_BOOK_LIFETIME_SEC,
+        };
+        if (engine.activeFallingBooks.length >= FALLING_BOOK_MAX_COUNT) {
+          engine.activeFallingBooks = [...engine.activeFallingBooks.slice(1), book];
+        } else {
+          engine.activeFallingBooks = [...engine.activeFallingBooks, book];
+        }
+        recordTier1Usage(engine, 'book_fall');
+        emitCue(engine, 1, 'tier1_book_fall', 'book_fall', book.x, 0.18, book.z);
+        return true;
+      }
+
+      case 'door_open': {
+        const hasDrawer = findDoorOpenTarget(engine, px, pz, playerYaw, cx, cz, openDrawers);
+        if (
+          !consumeScareBudget(engine, 'tier1', `T1 door_open (-${SCARE_COSTS.tier1} tok)`)
+        ) {
+          return false;
+        }
+        recordTier1Usage(engine, 'door_open');
+        emitCue(
+          engine,
+          1,
+          'tier1_door_open',
+          'door_open',
+          drawerTargetOut.x,
+          0.55,
+          drawerTargetOut.z,
+          hasDrawer
+            ? {
+                drawerId: drawerTargetOut.drawerId,
+                drawerChunkX: drawerTargetOut.cx,
+                drawerChunkZ: drawerTargetOut.cz,
+              }
+            : undefined
+        );
+        return true;
+      }
+
+      case 'paper_rustle': {
+        findSoundPosition(engine, px, pz, playerYaw, 3.5, 8.0);
+        if (
+          !consumeScareBudget(
+            engine,
+            'tier1',
+            `T1 paper_rustle (-${SCARE_COSTS.tier1} tok)`
+          )
+        ) {
+          return false;
+        }
+        recordTier1Usage(engine, 'paper_rustle');
+        emitCue(
+          engine,
+          1,
+          'tier1_paper_rustle',
+          'paper_rustle',
+          soundPointOut.x,
+          1.05,
+          soundPointOut.z
+        );
+        return true;
+      }
+
+      case 'creak': {
+        findSoundPosition(engine, px, pz, playerYaw, 4.5, 9.5);
+        if (
+          !consumeScareBudget(engine, 'tier1', `T1 creak (-${SCARE_COSTS.tier1} tok)`)
+        ) {
+          return false;
+        }
+        recordTier1Usage(engine, 'creak');
+        emitCue(engine, 1, 'tier1_creak', 'creak', soundPointOut.x, 1.35, soundPointOut.z);
+        return true;
+      }
+    }
+  }
+
+  return false;
+}
+
+function stepFollowingFootsteps(
+  engine: DreadDirectorEngine,
+  px: number,
+  pz: number,
+  playerYaw: number,
+  moving: boolean,
+  dt: number
+): void {
+  const active = engine.activeFollowingFootsteps;
+  if (!active) return;
+
+  if (engine.state === 'Calm' || engine.state === 'Relief' || engine.state === 'Peak') {
+    engine.activeFollowingFootsteps = null;
+    return;
+  }
+
+  if (!moving) {
+    active.idleSec += dt;
+    if (active.idleSec >= FOLLOWING_STEPS_IDLE_TIMEOUT_SEC) {
+      engine.activeFollowingFootsteps = null;
+    }
+    return;
+  }
+
+  active.idleSec = 0;
+  active.stepTimerSec += dt;
+  if (active.stepTimerSec + TIME_EPSILON >= active.stepIntervalSec) {
+    active.stepTimerSec = Math.max(0, active.stepTimerSec - active.stepIntervalSec);
+    active.stepsTaken += 1;
+    active.stepsRemaining -= 1;
+
+    const sideSign = active.stepsTaken % 2 === 0 ? 1 : -1;
+    const behindAngle = playerYaw + Math.PI + sideSign * 0.22;
+    const stepDist = Math.max(2.5, active.distanceM - active.stepsTaken * 0.22);
+    const bx = px + Math.sin(behindAngle) * stepDist;
+    const bz = pz + Math.cos(behindAngle) * stepDist;
+    active.surface = getSurfaceAt(bx, bz);
+
+    emitCue(engine, 1, 'shadow_footstep', 'footsteps_behind', bx, 0.08, bz);
+
+    if (active.stepsRemaining <= 0) {
+      engine.activeFollowingFootsteps = null;
+    }
+  }
+}
+
+function triggerTier0Event(
+  engine: DreadDirectorEngine,
+  px: number,
+  pz: number,
+  playerYaw: number
+): void {
+  let chosen: Tier0EventKind = ALL_TIER0_KINDS[0];
+  let oldestSeq = engine.tier0LastUsedSeq[chosen];
+  for (let i = 1; i < ALL_TIER0_KINDS.length; i++) {
+    const candidate = ALL_TIER0_KINDS[i];
+    if (engine.tier0LastUsedSeq[candidate] < oldestSeq) {
+      chosen = candidate;
+      oldestSeq = engine.tier0LastUsedSeq[candidate];
+    }
+  }
+
+  engine.tier0Seq += 1;
+  engine.tier0Count += 1;
+  engine.tier0LastUsedSeq[chosen] = engine.tier0Seq;
+  engine.lastEventSummary = `T0 ${chosen}`;
+  engine.nextTier0AtSec =
+    engine.sessionTimeSec +
+    TIER0_MIN_GAP_SEC +
+    nextDirectorRandom(engine) * (TIER0_MAX_GAP_SEC - TIER0_MIN_GAP_SEC);
+
+  findSoundPosition(engine, px, pz, playerYaw, 6.0, 13.0);
+  const y = chosen === 'wind_sigh' ? 1.8 : chosen === 'creak' ? 1.2 : 0.65;
+  const cueKind: DirectorCueKind =
+    chosen === 'creak'
+      ? 'tier0_creak'
+      : chosen === 'wind_sigh'
+        ? 'tier0_wind_sigh'
+        : 'tier0_settle';
+  emitCue(engine, 0, cueKind, chosen, soundPointOut.x, y, soundPointOut.z);
 }
 
 export function markHauntingLookedAt(engine: DreadDirectorEngine): boolean {

@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import {
+  playDirectorCue,
   setAudioVolumes,
   setCandleDroneLit,
   setRoomToneForArchetype,
@@ -11,6 +12,7 @@ import {
   forceDirectorState as forceDirectorEngineState,
   markHauntingLookedAt as markDirectorHauntingLookedAt,
   stepDreadDirector,
+  type ActiveFallingBook,
   type ActiveHaunting,
   type DirectorCooldowns,
   type DirectorEventLogEntry,
@@ -197,6 +199,8 @@ interface VeyluneState {
   directorSessionTimeSec: number;
   directorStateTimeSec: number;
   activeHaunting: ActiveHaunting | null;
+  fallingBooks: ActiveFallingBook[];
+  lastDirectorEvent: string | null;
 
   extinguishedLights: Record<string, boolean>;
   openDrawers: Record<string, boolean>;
@@ -338,6 +342,8 @@ export const useVeyluneStore = create<VeyluneState>((set, get) => ({
   directorSessionTimeSec: 0,
   directorStateTimeSec: 0,
   activeHaunting: directorEngine.activeHaunting,
+  fallingBooks: directorEngine.activeFallingBooks,
+  lastDirectorEvent: directorEngine.lastEventSummary,
 
   extinguishedLights: {},
   openDrawers: {},
@@ -471,6 +477,16 @@ export const useVeyluneStore = create<VeyluneState>((set, get) => ({
   },
   tickDreadDirector: (dt, signals) => {
     stepDreadDirector(directorEngine, signals, dt);
+    let openedDrawerId: string | undefined;
+    for (let i = 0; i < directorEngine.pendingCues.length; i++) {
+      const cue = directorEngine.pendingCues[i];
+      playDirectorCue(cue);
+      if (cue.kind === 'tier1_door_open' && cue.drawerId) {
+        openedDrawerId = cue.drawerId;
+      }
+    }
+    directorEngine.pendingCues.length = 0;
+
     const s = get();
     const nextDread = round2(directorEngine.dread);
     const nextCooldowns = snapshotCooldowns(directorEngine.cooldowns);
@@ -479,6 +495,9 @@ export const useVeyluneStore = create<VeyluneState>((set, get) => ({
     const signalsChanged = !signalsEqual(s.directorSignals, directorEngine.lastSignals);
     const cooldownsChanged = !cooldownsEqual(s.directorCooldowns, nextCooldowns);
     const hauntingChanged = directorEngine.activeHaunting !== s.activeHaunting;
+    const fallingBooksChanged = directorEngine.activeFallingBooks !== s.fallingBooks;
+    const lastEventChanged = directorEngine.lastEventSummary !== s.lastDirectorEvent;
+    const drawerChanged = Boolean(openedDrawerId && !s.openDrawers[openedDrawerId]);
     const eventsChanged =
       s.directorEvents.length !== directorEngine.events.length ||
       s.directorEvents[s.directorEvents.length - 1] !==
@@ -491,6 +510,9 @@ export const useVeyluneStore = create<VeyluneState>((set, get) => ({
       !cooldownsChanged &&
       !signalsChanged &&
       !hauntingChanged &&
+      !fallingBooksChanged &&
+      !lastEventChanged &&
+      !drawerChanged &&
       !eventsChanged &&
       nextSessionSec === s.directorSessionTimeSec &&
       nextStateSec === s.directorStateTimeSec
@@ -516,6 +538,11 @@ export const useVeyluneStore = create<VeyluneState>((set, get) => ({
           }
         : {}),
       ...(hauntingChanged ? { activeHaunting: directorEngine.activeHaunting } : {}),
+      ...(fallingBooksChanged ? { fallingBooks: directorEngine.activeFallingBooks } : {}),
+      ...(lastEventChanged ? { lastDirectorEvent: directorEngine.lastEventSummary } : {}),
+      ...(drawerChanged && openedDrawerId
+        ? { openDrawers: { ...s.openDrawers, [openedDrawerId]: true } }
+        : {}),
       ...(eventsChanged ? { directorEvents: [...directorEngine.events] } : {}),
       ...(nextSessionSec !== s.directorSessionTimeSec
         ? { directorSessionTimeSec: nextSessionSec }
@@ -546,6 +573,7 @@ export const useVeyluneStore = create<VeyluneState>((set, get) => ({
       directorEvents: [...directorEngine.events],
       directorStateTimeSec: Math.floor(directorEngine.stateTimeSec),
       activeHaunting: directorEngine.activeHaunting,
+      lastDirectorEvent: directorEngine.lastEventSummary,
     });
   },
   resetDreadDirector: () => {
@@ -560,6 +588,8 @@ export const useVeyluneStore = create<VeyluneState>((set, get) => ({
       directorSessionTimeSec: 0,
       directorStateTimeSec: 0,
       activeHaunting: null,
+      fallingBooks: [],
+      lastDirectorEvent: null,
     });
   },
   markHauntingLookedAt: () => {

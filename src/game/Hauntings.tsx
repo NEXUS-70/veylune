@@ -1,8 +1,54 @@
 import { useMemo, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
-import { HAUNTING_MAX_LIFETIME_SEC, type HauntingDismissReason } from '../lib/dreadDirector';
+import {
+  HAUNTING_MAX_LIFETIME_SEC,
+  type ActiveFallingBook,
+  type HauntingDismissReason,
+} from '../lib/dreadDirector';
 import { useVeyluneStore } from '../store/useVeyluneStore';
+
+const FALLING_BOOK_GEO = new THREE.BoxGeometry(0.26, 0.052, 0.19);
+
+function FallingBookProp({ book }: { book: ActiveFallingBook }) {
+  const meshRef = useRef<THREE.Mesh>(null);
+  const ageRef = useRef(0);
+
+  useFrame((_, delta) => {
+    const mesh = meshRef.current;
+    if (!mesh) return;
+    ageRef.current += Math.min(delta, 0.05);
+    const t = ageRef.current;
+    const fallDur = 0.22;
+
+    if (t < fallDur) {
+      const u = t / fallDur;
+      mesh.position.y = THREE.MathUtils.lerp(book.startY, book.endY, u * u);
+      mesh.rotation.set((1 - u) * 0.72, book.rotY, (1 - u) * 0.38);
+    } else if (t < fallDur + 0.09) {
+      const b = (t - fallDur) / 0.09;
+      mesh.position.y = book.endY + Math.sin(b * Math.PI) * 0.038;
+      mesh.rotation.set(0, book.rotY, 0);
+    } else {
+      mesh.position.y = book.endY;
+      mesh.rotation.set(0, book.rotY, 0);
+    }
+  });
+
+  return (
+    <mesh
+      ref={meshRef}
+      geometry={FALLING_BOOK_GEO}
+      position={[book.x, book.startY, book.z]}
+      rotation={[0.72, book.rotY, 0.38]}
+      castShadow
+      receiveShadow
+      userData={{ placeable: true }}
+    >
+      <meshStandardMaterial color={book.color} roughness={0.86} />
+    </mesh>
+  );
+}
 
 const EYE_OFFSETS: Array<[number, number, number]> = [
   [0, 0, 0],
@@ -19,6 +65,7 @@ const EYE_OFFSETS: Array<[number, number, number]> = [
 
 export function Hauntings() {
   const { camera } = useThree();
+  const fallingBooks = useVeyluneStore((s) => s.fallingBooks);
   const shadowRef = useRef<THREE.Group>(null);
   const eyesRef = useRef<THREE.Group>(null);
 
@@ -187,6 +234,10 @@ export function Hauntings() {
           </group>
         ))}
       </group>
+
+      {fallingBooks.map((book) => (
+        <FallingBookProp key={book.id} book={book} />
+      ))}
     </group>
   );
 }

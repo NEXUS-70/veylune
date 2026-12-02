@@ -1,6 +1,8 @@
+import type { DirectorCue, DirectorCueKind } from '../lib/dreadDirector';
 import type { RoomArchetype } from '../lib/world';
 import { createBreathController, type BreathPhase } from './breath';
 import { createCandleDroneController } from './candleDrone';
+import { createDirectorEventsController } from './directorEvents';
 import {
   createFootstepController,
   type FootstepGait,
@@ -79,6 +81,8 @@ export interface AudioDebugState {
   footstepCount: number;
   breathActive: boolean;
   breathCount: number;
+  directorSfxCount: number;
+  lastDirectorCue: DirectorCueKind | null;
 }
 
 export const MAX_AUDIO_VOICES = 16;
@@ -200,6 +204,13 @@ const breathController = createBreathController({
   allocateVoice: (bus, stop) => allocateVoice(bus, stop),
 });
 
+const directorEventsController = createDirectorEventsController({
+  getContext: () => engine?.ctx ?? null,
+  getSfxBus: () => engine?.sfxGain ?? null,
+  allocateVoice: (bus, stop) => allocateVoice(bus, stop),
+  createHrtfPanner: (ctx, x, y, z, options) => createHrtfPanner(ctx, x, y, z, options),
+});
+
 function registerWindowDebugBridge(): void {
   if (typeof window === 'undefined') return;
   const w = window as unknown as {
@@ -211,6 +222,7 @@ function registerWindowDebugBridge(): void {
       playFootstep: typeof playFootstep;
       playHardLanding: typeof playHardLanding;
       playBreath: typeof playBreath;
+      playDirectorCue: typeof playDirectorCue;
       setCandleDroneLit: typeof setCandleDroneLit;
     };
   };
@@ -222,6 +234,7 @@ function registerWindowDebugBridge(): void {
     playFootstep,
     playHardLanding,
     playBreath,
+    playDirectorCue,
     setCandleDroneLit,
   };
 }
@@ -280,6 +293,11 @@ export function playHardLanding(surface: FootstepSurface): boolean {
 /** Plays a paced heavy breath sound on the SFX bus when exhausted/recovering. */
 export function playBreath(intensity: number, phase: BreathPhase = 'exhale'): boolean {
   return breathController.play(intensity, phase);
+}
+
+/** Plays a spatialized Tier 0 or Tier 1 Dread Director cue on the SFX bus under the 16-voice cap. */
+export function playDirectorCue(cue: DirectorCue): boolean {
+  return directorEventsController.play(cue);
 }
 
 /** Starts or smoothly stops the quiet candle drone when the player's candle toggles. */
@@ -562,6 +580,7 @@ export function getAudioDebugState(): AudioDebugState {
   const candleState = candleDroneController.getState();
   const footState = footstepController.getState();
   const breathState = breathController.getState();
+  const directorEventsState = directorEventsController.getState();
   return {
     initialized: engine !== null,
     contextState: engine ? engine.ctx.state : 'uninitialized',
@@ -580,5 +599,7 @@ export function getAudioDebugState(): AudioDebugState {
     footstepCount: footState.stepCount,
     breathActive: breathState.active,
     breathCount: breathState.breathCount,
+    directorSfxCount: directorEventsState.eventCount,
+    lastDirectorCue: directorEventsState.lastCueKind,
   };
 }

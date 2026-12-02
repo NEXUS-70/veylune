@@ -16,6 +16,7 @@ import { useVeyluneStore } from '../store/useVeyluneStore';
 export function DreadDirectorSystem() {
   const accumRef = useRef(0);
   const forwardRef = useRef(new THREE.Vector3());
+  const prevPosRef = useRef({ x: 0, z: 4, initialized: false });
   const lightingRef = useRef<RoomLightingStatus>({
     roomHasLights: false,
     roomLitCount: 0,
@@ -38,9 +39,11 @@ export function DreadDirectorSystem() {
     playerX: 0,
     playerZ: 4,
     playerYaw: 0,
+    playerMoving: false,
     chunkX: 0,
     chunkZ: 0,
     canSpawnHaunting: true,
+    openDrawers: undefined,
   });
 
   useFrame(({ camera }, delta) => {
@@ -52,6 +55,7 @@ export function DreadDirectorSystem() {
       state.placementDraft ||
       state.navigatorOpen
     ) {
+      prevPosRef.current.initialized = false;
       return;
     }
 
@@ -75,6 +79,14 @@ export function DreadDirectorSystem() {
         ? Math.atan2(forwardRef.current.x, forwardRef.current.z)
         : 0;
 
+    const prev = prevPosRef.current;
+    const movedDist = prev.initialized
+      ? Math.hypot(camera.position.x - prev.x, camera.position.z - prev.z)
+      : 0;
+    prev.x = camera.position.x;
+    prev.z = camera.position.z;
+    prev.initialized = true;
+
     const sig = signalsRef.current;
     sig.candleLit = state.candleLit;
     sig.flameLevel = state.candleLit ? 1 : 0;
@@ -91,9 +103,11 @@ export function DreadDirectorSystem() {
     sig.playerX = camera.position.x;
     sig.playerZ = camera.position.z;
     sig.playerYaw = yaw;
+    sig.playerMoving = !state.seatedChair && (state.isSprinting || movedDist > 0.03);
     sig.chunkX = cx;
     sig.chunkZ = cz;
     sig.canSpawnHaunting = !state.seatedChair && !state.hellActive;
+    sig.openDrawers = state.openDrawers;
 
     let steps = 0;
     while (accumRef.current >= DIRECTOR_TICK_SEC && steps < 5) {
