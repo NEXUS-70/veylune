@@ -249,9 +249,19 @@ export function DebugOverlay() {
         <span className="text-[#8e8299]">Haunt</span>
         <span className="text-right" data-testid="debug-haunting">
           {snap.activeStillReader
-            ? `T3 still (${snap.activeStillReader.variant}) ${snap.activeStillReader.distanceM.toFixed(1)}m ${snap.activeStillReader.frozen ? 'FROZEN' : 'CREEP'}`
+            ? `T3 still (${snap.activeStillReader.variant}) ${snap.activeStillReader.distanceM.toFixed(1)}m ${
+                snap.activeStillReader.archivistCalmed
+                  ? 'CALMED'
+                  : snap.activeStillReader.frozen
+                    ? 'FROZEN'
+                    : snap.activeStillReader.variant === 'seated'
+                      ? 'TURN'
+                      : snap.activeStillReader.variant === 'hanging'
+                        ? 'SWAY'
+                        : 'CREEP'
+              }`
             : snap.activeHaunting
-              ? `T${snap.activeHaunting.tier} ${snap.activeHaunting.kind}${snap.activeHaunting.lookedAt ? ' (seen)' : ''}`
+              ? `T${snap.activeHaunting.tier} ${snap.activeHaunting.kind}${snap.activeHaunting.kind === 'eyes' ? ' (async)' : ''}${snap.activeHaunting.lookedAt ? ' (seen)' : ''}`
               : 'none'}
         </span>
         <span className="text-[#8e8299]">Hell</span>

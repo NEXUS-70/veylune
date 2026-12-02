@@ -1,6 +1,7 @@
 import {
   CHUNK_SIZE,
   PLAYER_STAND_HEIGHT,
+  WALL_HEIGHT,
   floorToBaseY,
   getChunkCoords,
   getChunkLayout,
@@ -11,13 +12,18 @@ import {
 } from './world';
 import { getFloorProfile } from './floorProfile';
 import {
+  STILL_READER_HANGING_MAX_DROP_M,
+  STILL_READER_HANGING_MIN_DROP_M,
   STILL_READER_LOOK_DOT_THRESHOLD,
   STILL_READER_MIN_DIST_M,
   STILL_READER_STOP_MOTION_FPS,
   isPlayerLookingAtTarget,
+  pickStillReaderVariant,
   shouldDismissStillReader,
   stepStillReaderApproach,
+  wrapAngleRad,
   type ActiveStillReader,
+  type StillReaderVariant,
 } from './stillReaders';
 
 export type DirectorState = 'Calm' | 'Unease' | 'Stalk' | 'Peak' | 'Relief';
@@ -33,6 +39,7 @@ export type Tier1EventKind =
   | 'footsteps_behind'
   | 'peripheral_glimpse';
 export type Tier3EventKind = 'still_reader';
+export type WatcherCueKind = 'watcher_blink';
 export type DirectorStateCueKind = 'tier2_fakeout' | 'peak_hush' | 'relief_warm';
 export type DirectorCueKind =
   | 'tier0_creak'
@@ -45,6 +52,7 @@ export type DirectorCueKind =
   | 'tier1_footsteps_behind'
   | 'tier1_peripheral_glimpse'
   | 'shadow_footstep'
+  | 'watcher_blink'
   | 'tier3_still_reader'
   | DirectorStateCueKind;
 export type HauntingDismissReason =
@@ -219,6 +227,7 @@ export interface DreadSignalsInput {
   seated: boolean;
   floor?: number;
   activeWards?: number;
+  archivistWardActive?: boolean;
   markedObjectDist?: number;
   markedObjectLineOfSight?: boolean;
   playerX?: number;
@@ -248,7 +257,12 @@ export interface DirectorCue {
   id: number;
   tier: 0 | 1 | 2 | 3;
   kind: DirectorCueKind;
-  eventKind: Tier0EventKind | Tier1EventKind | DirectorStateCueKind | Tier3EventKind;
+  eventKind:
+    | Tier0EventKind
+    | Tier1EventKind
+    | DirectorStateCueKind
+    | Tier3EventKind
+    | WatcherCueKind;
   x: number;
   y: number;
   z: number;
@@ -257,6 +271,7 @@ export interface DirectorCue {
   drawerChunkX?: number;
   drawerChunkZ?: number;
   hauntingKind?: HauntingKind;
+  variant?: StillReaderVariant;
 }
 
 export interface ActiveFallingBook {
@@ -874,6 +889,7 @@ export function stepDreadDirector(
         dt,
         isSeen,
         minStopDistM: STILL_READER_MIN_DIST_M,
+        archivistWardActive: input.archivistWardActive,
         canMoveTo: (nx, nz) => !isWorldBlocked(nx, nz, PLAYER_STAND_HEIGHT, baseY),
       });
       if (shouldDismissStillReader(nextReader) !== null) {
@@ -887,7 +903,9 @@ export function stepDreadDirector(
   let scareFiredThisTick = false;
   if (allowActiveEvents) {
     const floorProfile = getFloorProfile(floor);
-    const allowStillReaders = floor !== 0 && floorProfile.scareProfile.allowStillReaders;
+    const allowStillReaders =
+      floor !== 0 &&
+      (floorProfile.scareProfile.allowStillReaders || floorProfile.scareProfile.allowHangers);
     if (
       allowStillReaders &&
       engine.activeStillReader === null &&
@@ -1272,7 +1290,12 @@ function emitCue(
   engine: DreadDirectorEngine,
   tier: 0 | 1 | 2 | 3,
   kind: DirectorCueKind,
-  eventKind: Tier0EventKind | Tier1EventKind | DirectorStateCueKind | Tier3EventKind,
+  eventKind:
+    | Tier0EventKind
+    | Tier1EventKind
+    | DirectorStateCueKind
+    | Tier3EventKind
+    | WatcherCueKind,
   x: number,
   y: number,
   z: number,
@@ -1337,28 +1360,45 @@ function trySpawnTier3StillReader(
 ): boolean {
   if (!findStillReaderSpawnPosition(engine, px, pz, playerYaw, floor)) return false;
 
+  const floorProfile = getFloorProfile(floor);
+  const variant = pickStillReaderVariant(floorProfile.scareProfile, nextDirectorRandom(engine));
   const seed = Math.floor(nextDirectorRandom(engine) * 0xffffffff) >>> 0;
   const ok = consumeScareBudget(
     engine,
     'tier3',
-    `T3 still_reader (standing) (-${SCARE_COSTS.tier3} tok)`
+    `T3 still_reader (${variant}) (-${SCARE_COSTS.tier3} tok)`
   );
   if (!ok) return false;
 
   const baseY = floorToBaseY(floor);
+  const ceilingY = baseY + WALL_HEIGHT;
   const fpsRoll = 9 + Math.floor(nextDirectorRandom(engine) * 3); // 9..11 fps (within 8-12 fps)
-  const groupSize = 1 + Math.floor(nextDirectorRandom(engine) * 3); // 1..3 silhouettes
+  const groupSize = variant === 'standing' ? 1 + Math.floor(nextDirectorRandom(engine) * 3) : 1;
   const dist = Math.hypot(px - spawnPointOut.x, pz - spawnPointOut.z);
+  const toPlayerYaw = Math.atan2(px - spawnPointOut.x, pz - spawnPointOut.z);
+  const bodyYaw =
+    variant === 'seated'
+      ? wrapAngleRad(toPlayerYaw + Math.PI + (nextDirectorRandom(engine) - 0.5) * 0.7)
+      : variant === 'hanging'
+        ? wrapAngleRad(toPlayerYaw + (nextDirectorRandom(engine) - 0.5) * 0.6)
+        : toPlayerYaw;
+  const hangDropM =
+    variant === 'hanging'
+      ? STILL_READER_HANGING_MIN_DROP_M +
+        nextDirectorRandom(engine) *
+          (STILL_READER_HANGING_MAX_DROP_M - STILL_READER_HANGING_MIN_DROP_M)
+      : 0;
+  const y = variant === 'hanging' ? ceilingY - hangDropM : baseY;
 
   engine.hauntingSeq += 1;
   engine.tier3Count += 1;
-  engine.lastEventSummary = 'T3 still_reader (standing)';
+  engine.lastEventSummary = `T3 still_reader (${variant})`;
   engine.activeStillReader = {
     id: `still_${engine.hauntingSeq}_${seed}`,
-    variant: 'standing',
+    variant,
     floor,
     x: spawnPointOut.x,
-    y: baseY,
+    y,
     z: spawnPointOut.z,
     spawnedAt: engine.sessionTimeSec,
     ageSec: 0,
@@ -1372,6 +1412,12 @@ function trySpawnTier3StillReader(
     distanceM: dist,
     seed,
     groupSize,
+    bodyYaw,
+    headYaw: 0,
+    ceilingY,
+    hangDropM,
+    archivistCalmed: false,
+    calmProgress: 0,
   };
 
   emitCue(
@@ -1380,8 +1426,9 @@ function trySpawnTier3StillReader(
     'tier3_still_reader',
     'still_reader',
     spawnPointOut.x,
-    baseY + 1.5,
-    spawnPointOut.z
+    variant === 'hanging' ? y + 1.2 : variant === 'seated' ? y + 1.1 : y + 1.5,
+    spawnPointOut.z,
+    { variant }
   );
   return true;
 }
@@ -1993,4 +2040,115 @@ export function sampleRoomLightingStatus(
 
   out.nearestLitLightDist = Number.isFinite(minDistSq) ? Math.sqrt(minDistSq) : Infinity;
   return out;
+}
+
+export const WATCHER_EYE_COUNT = 10;
+export const WATCHER_BLINK_DURATION_SEC = 0.16;
+export const WATCHER_BLINK_MAX_AUDIBLE_DIST_M = 16;
+export const WATCHER_BLINK_AUDIO_COOLDOWN_SEC = 0.85;
+
+export interface WatcherBlinkState {
+  leftScaleY: number;
+  rightScaleY: number;
+  leftBlinking: boolean;
+  rightBlinking: boolean;
+  anyBlinking: boolean;
+}
+
+export interface WatcherBlinkAudioEdgeResult {
+  nextMask: number;
+  shouldPlay: boolean;
+  triggeredEyeIndex: number;
+}
+
+function hashWatcherChannel(seed: number, eyeIndex: number, channel: number): number {
+  let h =
+    ((seed >>> 0) ^
+      Math.imul((eyeIndex | 0) + 31, 0x9e3779b1) ^
+      Math.imul((channel | 0) + 11, 0x85ebca6b)) >>>
+    0;
+  h = Math.imul(h ^ (h >>> 16), 0x85ebca6b) >>> 0;
+  h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35) >>> 0;
+  h ^= h >>> 16;
+  return (h >>> 0) / 4294967296;
+}
+
+function sampleSingleEyeBlinkScale(timeSec: number, period: number, phase: number): number {
+  const localT = (((timeSec + phase) % period) + period) % period;
+  if (localT >= WATCHER_BLINK_DURATION_SEC) return 1;
+  const u = localT / WATCHER_BLINK_DURATION_SEC;
+  return 1 - Math.sin(u * Math.PI) * 0.9;
+}
+
+/**
+ * Computes asynchronous left/right eyelid scale and blink flags for a Watcher eye pair.
+ * Each pair and left/right eye uses independent deterministic periods and phase offsets.
+ */
+export function computeWatcherBlinkState(
+  timeSec: number,
+  eyeIndex: number,
+  seed: number
+): WatcherBlinkState {
+  const t = Number.isFinite(timeSec) ? Math.max(0, timeSec) : 0;
+  const hPeriodL = hashWatcherChannel(seed, eyeIndex, 0);
+  const hPeriodR = hashWatcherChannel(seed, eyeIndex, 1);
+  const hPhaseL = hashWatcherChannel(seed, eyeIndex, 2);
+  const hPhaseR = hashWatcherChannel(seed, eyeIndex, 3);
+
+  const periodL = 1.85 + hPeriodL * 1.95;
+  const periodR = periodL * (1.17 + hPeriodR * 0.25);
+  const phaseL = hPhaseL * periodL;
+  const phaseR = (phaseL + 0.38 + hPhaseR * Math.max(0.25, periodR - 0.65)) % periodR;
+
+  const leftScaleY = sampleSingleEyeBlinkScale(t, periodL, phaseL);
+  const rightScaleY = sampleSingleEyeBlinkScale(t, periodR, phaseR);
+  const leftBlinking = leftScaleY < 0.72;
+  const rightBlinking = rightScaleY < 0.72;
+
+  return {
+    leftScaleY,
+    rightScaleY,
+    leftBlinking,
+    rightBlinking,
+    anyBlinking: leftBlinking || rightBlinking,
+  };
+}
+
+/**
+ * Evaluates rising-edge Watcher blink sound triggers with distance and cooldown throttling.
+ */
+export function evaluateWatcherBlinkAudioEdge(
+  prevMask: number,
+  timeSec: number,
+  distM: number,
+  seed: number,
+  lastAudioSec: number,
+  eyeCount: number = WATCHER_EYE_COUNT,
+  cooldownSec: number = WATCHER_BLINK_AUDIO_COOLDOWN_SEC
+): WatcherBlinkAudioEdgeResult {
+  const count = Math.max(1, Math.min(15, Math.trunc(eyeCount)));
+  let nextMask = 0;
+  let triggeredEyeIndex = -1;
+
+  for (let i = 0; i < count; i++) {
+    const blink = computeWatcherBlinkState(timeSec, i, seed);
+    const pairBits = (blink.leftBlinking ? 1 : 0) | (blink.rightBlinking ? 2 : 0);
+    if (pairBits !== 0) {
+      const shifted = pairBits << (i * 2);
+      nextMask |= shifted;
+      if (triggeredEyeIndex < 0 && (shifted & ~prevMask) !== 0) {
+        triggeredEyeIndex = i;
+      }
+    }
+  }
+
+  const nearby = Number.isFinite(distM) && distM <= WATCHER_BLINK_MAX_AUDIBLE_DIST_M;
+  const cooled = timeSec - lastAudioSec >= cooldownSec;
+  const shouldPlay = triggeredEyeIndex >= 0 && nearby && cooled;
+
+  return {
+    nextMask,
+    shouldPlay,
+    triggeredEyeIndex,
+  };
 }

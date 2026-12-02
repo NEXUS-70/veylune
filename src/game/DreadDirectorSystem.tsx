@@ -37,6 +37,7 @@ export function DreadDirectorSystem() {
     seated: false,
     floor: 0,
     activeWards: 0,
+    archivistWardActive: false,
     markedObjectDist: Infinity,
     markedObjectLineOfSight: false,
     playerX: 0,
@@ -101,15 +102,20 @@ export function DreadDirectorSystem() {
     sig.roomLitCount = lightingRef.current.roomLitCount;
     sig.nearestLitLightDist = lightingRef.current.nearestLitLightDist;
     let warmWards = 0;
+    let hasArchivistWard = false;
     for (let i = 0; i < state.wards.length; i++) {
       const w = state.wards[i];
-      if (!w.dormant && w.warmthSec > 0 && w.charges > 0) warmWards += 1;
+      if (!w.dormant && w.warmthSec > 0 && w.charges > 0) {
+        warmWards += 1;
+        if (w.id === 'ward_archivist') hasArchivistWard = true;
+      }
     }
 
     sig.sprinting = state.isSprinting;
     sig.seated = Boolean(state.seatedChair);
     sig.floor = state.currentFloor;
     sig.activeWards = warmWards;
+    sig.archivistWardActive = hasArchivistWard;
     sig.markedObjectDist = Infinity;
     sig.markedObjectLineOfSight = false;
     sig.playerX = camera.position.x;

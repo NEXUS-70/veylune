@@ -20,6 +20,7 @@ import {
   type ActiveFallingBook,
   type ActiveHaunting,
   type DirectorCooldowns,
+  type DirectorCue,
   type DirectorCueKind,
   type DirectorEventLogEntry,
   type DirectorSignalSummary,
@@ -397,6 +398,7 @@ interface VeyluneState {
   resetDreadDirector: () => void;
   markHauntingLookedAt: () => void;
   dismissHaunting: (reason: HauntingDismissReason) => void;
+  emitWatcherBlinkCue: (x: number, y: number, z: number) => void;
   sitOnChair: (chair: SeatedState) => void;
   standUp: () => void;
   setHoveredInteractable: (item: HoveredInteractable | null) => void;
@@ -462,11 +464,20 @@ const CUE_SUBTITLES: Partial<Record<DirectorCueKind, string>> = {
   tier1_footsteps_behind: '[footsteps echo behind you]',
   tier1_peripheral_glimpse: '[something shifts at the edge of the light]',
   shadow_footstep: '[soft step behind you]',
+  watcher_blink: '[dry lids blink in the dark]',
   tier2_fakeout: '[a sharp exhale fades into creaking wood]',
   tier3_still_reader: '[something stands still in the aisle]',
   peak_hush: '[the library falls dead silent]',
   relief_warm: '[warmth returns to the aisle]',
 };
+
+function getCueSubtitle(cue: DirectorCue): string | undefined {
+  if (cue.kind === 'tier3_still_reader') {
+    if (cue.variant === 'seated') return '[something sits hunched in the dark]';
+    if (cue.variant === 'hanging') return '[chains creak overhead]';
+  }
+  return CUE_SUBTITLES[cue.kind];
+}
 
 function flushDirectorCues(includeSubtitles: boolean): {
   openedDrawerId?: string;
@@ -481,7 +492,7 @@ function flushDirectorCues(includeSubtitles: boolean): {
       openedDrawerId = cue.drawerId;
     }
     if (includeSubtitles) {
-      const caption = CUE_SUBTITLES[cue.kind];
+      const caption = getCueSubtitle(cue);
       if (caption) subtitleText = caption;
     }
   }
@@ -993,6 +1004,30 @@ export const useVeyluneStore = create<VeyluneState>((set, get) => ({
   dismissHaunting: (reason) => {
     if (dismissActiveHaunting(directorEngine, reason)) {
       set({ activeHaunting: null });
+    }
+  },
+  emitWatcherBlinkCue: (x, y, z) => {
+    const s = get();
+    if (s.scareIntensity === 'off') return;
+    directorEngine.cueSeq += 1;
+    const played = playDirectorCue({
+      id: directorEngine.cueSeq,
+      tier: 2,
+      kind: 'watcher_blink',
+      eventKind: 'watcher_blink',
+      x,
+      y,
+      z,
+      timeSec: Math.round(directorEngine.sessionTimeSec * 10) / 10,
+      hauntingKind: 'eyes',
+    });
+    if (played && s.whisperSubtitles && !s.activeSubtitle) {
+      const caption = CUE_SUBTITLES.watcher_blink;
+      if (caption) {
+        set({
+          activeSubtitle: { text: caption, expiresAt: directorEngine.sessionTimeSec + 2.4 },
+        });
+      }
     }
   },
   sitOnChair: (seatedChair) => {

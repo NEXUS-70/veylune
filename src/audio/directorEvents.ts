@@ -98,9 +98,9 @@ export function createDirectorEventsController(host: DirectorEventsHost) {
 
     const panner = host.createHrtfPanner(ctx, cue.x, cue.y, cue.z, {
       distanceModel: 'inverse',
-      refDistance: cue.tier === 0 ? 1.8 : 1.3,
-      maxDistance: cue.tier === 0 ? 28 : 24,
-      rolloffFactor: cue.tier === 0 ? 1.15 : 1.3,
+      refDistance: cue.kind === 'watcher_blink' ? 1.0 : cue.tier === 0 ? 1.8 : 1.3,
+      maxDistance: cue.kind === 'watcher_blink' ? 16 : cue.tier === 0 ? 28 : 24,
+      rolloffFactor: cue.kind === 'watcher_blink' ? 1.4 : cue.tier === 0 ? 1.15 : 1.3,
     });
     const outGain = ctx.createGain();
     outGain.connect(panner);
@@ -251,6 +251,12 @@ export function createDirectorEventsController(host: DirectorEventsHost) {
       case 'tier1_peripheral_glimpse': {
         primaryEndNode = addNoise(0, 0.74, 'bandpass', 1480 * jitter, 860, 3.1, 0.12, 0.24);
         addOsc(0.05, 0.56, 'sine', 218 * jitter, 196 * jitter, 0.045, 440, 3.0);
+        break;
+      }
+      case 'watcher_blink': {
+        // Quiet dry eyelid snap + faint hollow flutter for asynchronous Watcher blinks.
+        addNoise(0, 0.055, 'bandpass', 2200 * jitter, 1150, 2.8, 0.055, 0.12);
+        primaryEndNode = addOsc(0.01, 0.075, 'triangle', 460 * jitter, 190, 0.042, 920, 3.4);
         break;
       }
       case 'tier3_still_reader': {

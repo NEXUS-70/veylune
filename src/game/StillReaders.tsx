@@ -5,12 +5,14 @@ import { GeoCollector, normalizeForMerge } from './geometryUtils';
 import {
   STILL_READER_LOOK_DOT_THRESHOLD,
   getStandingClusterOffsets,
-  getStillReaderStandingPose,
+  getStillReaderPose,
   isPlayerLookingAtTarget,
+  resolveStillReaderArchivistCalm,
 } from '../lib/stillReaders';
 import { useVeyluneStore } from '../store/useVeyluneStore';
 
 export const MAX_STILL_READER_INSTANCES = 3;
+const HANGING_SWAY_ANGLES = [-0.09, -0.04, 0.03, 0.09, 0.05, -0.05] as const;
 
 interface StillReaderGeometries {
   torso: THREE.BufferGeometry;
@@ -19,6 +21,7 @@ interface StillReaderGeometries {
   forearm: THREE.BufferGeometry;
   leg: THREE.BufferGeometry;
   halo: THREE.PlaneGeometry;
+  chain: THREE.BufferGeometry;
 }
 
 function createStillReaderGeometries(): StillReaderGeometries {
@@ -64,6 +67,16 @@ function createStillReaderGeometries(): StillReaderGeometries {
 
   const haloGeo = new THREE.PlaneGeometry(1.45, 2.75);
 
+  // Unit-height segmented iron chain (y = 0..1) for Hanging Still Readers
+  const chainCol = new GeoCollector();
+  const linkGeo = normalizeForMerge(new THREE.BoxGeometry(0.052, 0.14, 0.026));
+  const linkCount = 8;
+  for (let i = 0; i < linkCount; i++) {
+    const ly = (i + 0.5) / linkCount;
+    chainCol.addTRS(linkGeo, 0, ly, 0, 0, i % 2 === 0 ? 0 : Math.PI * 0.5, 0);
+  }
+  linkGeo.dispose();
+
   return {
     torso: torsoCol.build() ?? new THREE.BoxGeometry(0.3, 1, 0.2),
     head: headGeo,
@@ -71,6 +84,7 @@ function createStillReaderGeometries(): StillReaderGeometries {
     forearm: forearmCol.build() ?? new THREE.BoxGeometry(0.05, 0.55, 0.05),
     leg: legCol.build() ?? new THREE.BoxGeometry(0.08, 1.15, 0.08),
     halo: haloGeo,
+    chain: chainCol.build() ?? new THREE.BoxGeometry(0.04, 1, 0.04),
   };
 }
 
@@ -142,9 +156,9 @@ function createBacklitHaloMaterial(): THREE.ShaderMaterial {
 }
 
 /**
- * Renders Tier 3 Still Readers (Standing variant): gaunt wrong-proportion silhouettes
+ * Renders Tier 3 Still Readers (Standing, Seated, Hanging variants): gaunt wrong-proportion silhouettes
  * with custom Fresnel rim/backlit glow shader, 8-12 fps stop-motion pose stepping,
- * and zero dynamic Three.js PointLights.
+ * Archivist's Ward calm/fade on Hanging, and zero dynamic Three.js PointLights.
  */
 export function StillReaders() {
   const { camera } = useThree();
@@ -159,6 +173,7 @@ export function StillReaders() {
   const leftLegRef = useRef<THREE.InstancedMesh>(null);
   const rightLegRef = useRef<THREE.InstancedMesh>(null);
   const haloRef = useRef<THREE.InstancedMesh>(null);
+  const chainRef = useRef<THREE.InstancedMesh>(null);
 
   const geos = useMemo(() => createStillReaderGeometries(), []);
   const bodyMat = useMemo(() => createStillReaderRimMaterial('#1b1d24', '#1f2936', 1.0), []);
@@ -177,6 +192,7 @@ export function StillReaders() {
   const tmpEuler = useRef(new THREE.Euler());
   const tmpScale = useRef(new THREE.Vector3(1, 1, 1));
   const lastRenderedKeyRef = useRef('');
+  const wasFadedRef = useRef(false);
 
   useEffect(() => {
     return () => {
@@ -186,6 +202,7 @@ export function StillReaders() {
       geos.forearm.dispose();
       geos.leg.dispose();
       geos.halo.dispose();
+      geos.chain.dispose();
       bodyMat.dispose();
       headMat.dispose();
       haloMat.dispose();
@@ -211,6 +228,17 @@ export function StillReaders() {
     ) {
       if (root) root.visible = false;
       lastRenderedKeyRef.current = '';
+      if (wasFadedRef.current) {
+        wasFadedRef.current = false;
+        bodyMat.transparent = false;
+        bodyMat.opacity = 1;
+        bodyMat.emissiveIntensity = 0.28;
+        bodyMat.needsUpdate = true;
+        headMat.transparent = false;
+        headMat.opacity = 1;
+        headMat.emissiveIntensity = 0.28;
+        headMat.needsUpdate = true;
+      }
       return;
     }
 
@@ -229,13 +257,35 @@ export function StillReaders() {
       true
     );
 
+    const calm = resolveStillReaderArchivistCalm(active, state.wards);
+    const calmLevel =
+      active.variant === 'hanging'
+        ? calm.calmed
+          ? Math.max(active.calmProgress ?? 0, 0.35)
+          : (active.calmProgress ?? 0)
+        : 0;
+    const shouldFade = calmLevel > 0.01;
+    if (shouldFade !== wasFadedRef.current) {
+      wasFadedRef.current = shouldFade;
+      bodyMat.transparent = shouldFade;
+      headMat.transparent = shouldFade;
+      bodyMat.needsUpdate = true;
+      headMat.needsUpdate = true;
+    }
+    const opacityScale = shouldFade ? Math.max(0.24, 1 - 0.72 * calmLevel) : 1;
+    bodyMat.opacity = opacityScale;
+    headMat.opacity = opacityScale;
+    bodyMat.emissiveIntensity = 0.28 * opacityScale;
+    headMat.emissiveIntensity = 0.28 * opacityScale;
+
     const freezeGlow = lookingNow || active.frozen ? 0.44 : 0.3;
-    haloMat.uniforms.uIntensity.value = freezeGlow;
+    haloMat.uniforms.uIntensity.value =
+      freezeGlow * (shouldFade ? Math.max(0.12, 1 - 0.85 * calmLevel) : 1);
 
     if (lookingNow && lastRenderedKeyRef.current !== '') return;
 
     // Avoid rebuilding instance matrices when frozen in the exact same pose and position
-    const renderKey = `${active.id}:${active.poseIndex}:${active.x.toFixed(3)}:${active.y.toFixed(2)}:${active.z.toFixed(3)}:${active.groupSize}`;
+    const renderKey = `${active.id}:${active.variant}:${active.poseIndex}:${active.x.toFixed(3)}:${active.y.toFixed(2)}:${active.z.toFixed(3)}:${active.groupSize}:${(active.headYaw ?? 0).toFixed(3)}:${calmLevel.toFixed(2)}`;
     if (renderKey === lastRenderedKeyRef.current) return;
     lastRenderedKeyRef.current = renderKey;
 
@@ -248,8 +298,9 @@ export function StillReaders() {
     const backX = -Math.sin(toPlayerYaw);
     const backZ = -Math.cos(toPlayerYaw);
 
-    const members = getStandingClusterOffsets(active.groupSize, active.seed);
-    const count = members.length;
+    const isStanding = active.variant === 'standing';
+    const members = isStanding ? getStandingClusterOffsets(active.groupSize, active.seed) : null;
+    const count = members ? members.length : 1;
 
     const meshes = [
       torsoRef.current,
@@ -263,18 +314,43 @@ export function StillReaders() {
       haloRef.current,
     ];
 
-    for (let i = 0; i < count; i++) {
-      const m = members[i];
-      const pose = getStillReaderStandingPose(active.poseIndex + m.poseOffset);
-      const figX = active.x + rightX * m.localRight + backX * m.localBack;
-      const figZ = active.z + rightZ * m.localRight + backZ * m.localBack;
-      const figYaw = Math.atan2(camera.position.x - figX, camera.position.z - figZ);
+    let chainCount = 0;
 
-      // Root transform for this Standing silhouette
-      tmpPos.current.set(figX, active.y + pose.bobY, figZ);
-      tmpEuler.current.set(0, figYaw, 0);
+    for (let i = 0; i < count; i++) {
+      const m = members ? members[i] : null;
+      const poseIdx = m ? active.poseIndex + m.poseOffset : active.poseIndex;
+      const pose = getStillReaderPose(active.variant, poseIdx);
+
+      const figX = m ? active.x + rightX * m.localRight + backX * m.localBack : active.x;
+      const figZ = m ? active.z + rightZ * m.localRight + backZ * m.localBack : active.z;
+      const figYaw = isStanding
+        ? Math.atan2(camera.position.x - figX, camera.position.z - figZ)
+        : (active.bodyYaw ?? toPlayerYaw);
+      const figScale = m ? m.heightScale : 1;
+
+      const swayScale = active.variant === 'hanging' ? Math.max(0.08, 1 - 0.9 * calmLevel) : 1;
+      const swayRoll =
+        active.variant === 'hanging'
+          ? HANGING_SWAY_ANGLES[((poseIdx % HANGING_SWAY_ANGLES.length) + HANGING_SWAY_ANGLES.length) % HANGING_SWAY_ANGLES.length] *
+            swayScale
+          : 0;
+      const swayPitch =
+        active.variant === 'hanging'
+          ? HANGING_SWAY_ANGLES[(((poseIdx + 2) % HANGING_SWAY_ANGLES.length) + HANGING_SWAY_ANGLES.length) % HANGING_SWAY_ANGLES.length] *
+            0.65 *
+            swayScale
+          : 0;
+
+      const baseRootY =
+        active.variant === 'seated'
+          ? active.y - 0.46 + pose.bobY
+          : active.y + pose.bobY * swayScale;
+
+      // Root transform for this Still Reader silhouette
+      tmpPos.current.set(figX, baseRootY, figZ);
+      tmpEuler.current.set(swayPitch, figYaw, swayRoll);
       tmpQuat.current.setFromEuler(tmpEuler.current);
-      tmpScale.current.set(m.heightScale, m.heightScale, m.heightScale);
+      tmpScale.current.set(figScale, figScale, figScale);
       tmpRootMat.current.compose(tmpPos.current, tmpQuat.current, tmpScale.current);
 
       // Torso (with hunched forward lean and uneven tilt)
@@ -286,9 +362,10 @@ export function StillReaders() {
       tmpTorsoMat.current.multiplyMatrices(tmpRootMat.current, tmpLocalMat.current);
       torsoRef.current?.setMatrixAt(i, tmpTorsoMat.current);
 
-      // Small unnaturally tilted head atop elongated neck
+      // Small unnaturally tilted head atop elongated neck (Seated snaps headYaw toward player while unseen)
+      const extraHeadYaw = active.variant === 'seated' ? (active.headYaw ?? 0) : 0;
       tmpPos.current.set(0, 2.18, 0.11);
-      tmpEuler.current.set(pose.headPitch, pose.headYaw, pose.headRoll);
+      tmpEuler.current.set(pose.headPitch, pose.headYaw + extraHeadYaw, pose.headRoll);
       tmpQuat.current.setFromEuler(tmpEuler.current);
       tmpLocalMat.current.compose(tmpPos.current, tmpQuat.current, tmpScale.current);
       tmpChildMat.current.multiplyMatrices(tmpTorsoMat.current, tmpLocalMat.current);
@@ -339,13 +416,27 @@ export function StillReaders() {
       tmpChildMat.current.multiplyMatrices(tmpRootMat.current, tmpLocalMat.current);
       rightLegRef.current?.setMatrixAt(i, tmpChildMat.current);
 
-      // Soft cold backlit halo quad just behind the silhouette
-      tmpPos.current.set(0, 1.32, -0.26);
-      tmpEuler.current.set(0, 0, 0);
+      // Soft cold backlit halo quad oriented toward the player behind the silhouette
+      tmpPos.current.set(figX - Math.sin(toPlayerYaw) * 0.26, baseRootY + 1.32, figZ - Math.cos(toPlayerYaw) * 0.26);
+      tmpEuler.current.set(0, toPlayerYaw, 0);
       tmpQuat.current.setFromEuler(tmpEuler.current);
-      tmpLocalMat.current.compose(tmpPos.current, tmpQuat.current, tmpScale.current);
-      tmpChildMat.current.multiplyMatrices(tmpRootMat.current, tmpLocalMat.current);
+      tmpScale.current.set(figScale, figScale, figScale);
+      tmpChildMat.current.compose(tmpPos.current, tmpQuat.current, tmpScale.current);
       haloRef.current?.setMatrixAt(i, tmpChildMat.current);
+
+      // Iron ceiling chain for Hanging variant
+      if (active.variant === 'hanging' && chainRef.current) {
+        const anchorWorldY = baseRootY + 2.08;
+        const ceilY = active.ceilingY || anchorWorldY + 4.5;
+        const chainLen = Math.max(0.5, ceilY - anchorWorldY);
+        tmpPos.current.set(figX, anchorWorldY, figZ);
+        tmpEuler.current.set(swayPitch * 0.35, figYaw, swayRoll * 0.35);
+        tmpQuat.current.setFromEuler(tmpEuler.current);
+        tmpScale.current.set(1, chainLen, 1);
+        tmpChildMat.current.compose(tmpPos.current, tmpQuat.current, tmpScale.current);
+        chainRef.current.setMatrixAt(chainCount, tmpChildMat.current);
+        chainCount += 1;
+      }
     }
 
     for (let j = 0; j < meshes.length; j++) {
@@ -353,6 +444,10 @@ export function StillReaders() {
       if (!mesh) continue;
       mesh.count = count;
       mesh.instanceMatrix.needsUpdate = true;
+    }
+    if (chainRef.current) {
+      chainRef.current.count = chainCount;
+      chainRef.current.instanceMatrix.needsUpdate = true;
     }
   });
 
@@ -409,6 +504,12 @@ export function StillReaders() {
       <instancedMesh
         ref={haloRef}
         args={[geos.halo, haloMat, MAX_STILL_READER_INSTANCES]}
+        count={0}
+        frustumCulled={false}
+      />
+      <instancedMesh
+        ref={chainRef}
+        args={[geos.chain, bodyMat, MAX_STILL_READER_INSTANCES]}
         count={0}
         frustumCulled={false}
       />

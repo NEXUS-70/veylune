@@ -3,6 +3,9 @@ import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import {
   HAUNTING_MAX_LIFETIME_SEC,
+  WATCHER_BLINK_AUDIO_COOLDOWN_SEC,
+  computeWatcherBlinkState,
+  evaluateWatcherBlinkAudioEdge,
   type ActiveFallingBook,
   type HauntingDismissReason,
 } from '../lib/dreadDirector';
@@ -31,11 +34,15 @@ export function Hauntings() {
   const shadowRef = useRef<THREE.Group>(null);
   const eyesRef = useRef<THREE.Group>(null);
   const fallingPoolRef = useRef<THREE.InstancedMesh>(null);
+  const leftEyeRefs = useRef<Array<THREE.Mesh | null>>([]);
+  const rightEyeRefs = useRef<Array<THREE.Mesh | null>>([]);
 
   const activeIdRef = useRef<string | null>(null);
   const lookedAtRef = useRef(false);
   const seenTimerRef = useRef(0);
   const ageTimerRef = useRef(0);
+  const watcherBlinkMaskRef = useRef(0);
+  const lastWatcherBlinkAudioAtRef = useRef(-WATCHER_BLINK_AUDIO_COOLDOWN_SEC);
 
   const tmpForward = useRef(new THREE.Vector3());
   const tmpToHaunt = useRef(new THREE.Vector3());
@@ -163,6 +170,8 @@ export function Hauntings() {
       lookedAtRef.current = active.lookedAt;
       seenTimerRef.current = 0;
       ageTimerRef.current = 0;
+      watcherBlinkMaskRef.current = 0;
+      lastWatcherBlinkAudioAtRef.current = -WATCHER_BLINK_AUDIO_COOLDOWN_SEC;
       shadowMat.opacity = 0.96;
       if (eyesRef.current) eyesRef.current.scale.set(1, 1, 1);
     }
@@ -227,8 +236,32 @@ export function Hauntings() {
       if (shadowRef.current) shadowRef.current.visible = false;
       eyesRef.current.position.set(active.x, active.y, active.z);
       eyesRef.current.lookAt(camera.position.x, camera.position.y, camera.position.z);
-      const blinkY = seenTimerRef.current > 0.18 ? 0.12 : 1.0;
-      eyesRef.current.scale.set(1, blinkY, 1);
+      eyesRef.current.scale.set(1, 1, 1);
+
+      const lookShut = seenTimerRef.current > 0.18 ? 0.12 : 1.0;
+      const t = ageTimerRef.current;
+      for (let i = 0; i < EYE_OFFSETS.length; i++) {
+        const blink = computeWatcherBlinkState(t, i, active.seed);
+        const leftMesh = leftEyeRefs.current[i];
+        const rightMesh = rightEyeRefs.current[i];
+        if (leftMesh) leftMesh.scale.set(1, Math.min(blink.leftScaleY, lookShut), 1);
+        if (rightMesh) rightMesh.scale.set(1, Math.min(blink.rightScaleY, lookShut), 1);
+      }
+
+      const audioEdge = evaluateWatcherBlinkAudioEdge(
+        watcherBlinkMaskRef.current,
+        t,
+        dist,
+        active.seed,
+        lastWatcherBlinkAudioAtRef.current,
+        EYE_OFFSETS.length
+      );
+      watcherBlinkMaskRef.current = audioEdge.nextMask;
+      if (audioEdge.shouldPlay && audioEdge.triggeredEyeIndex >= 0) {
+        lastWatcherBlinkAudioAtRef.current = t;
+        const [ox, oy, oz] = EYE_OFFSETS[audioEdge.triggeredEyeIndex] ?? [0, 0, 0];
+        state.emitWatcherBlinkCue(active.x + ox, active.y + oy, active.z + oz);
+      }
     }
   });
 
@@ -261,10 +294,22 @@ export function Hauntings() {
       <group ref={eyesRef} visible={false}>
         {EYE_OFFSETS.map(([ox, oy, oz], i) => (
           <group key={i} position={[ox, oy, oz]}>
-            <mesh position={[-0.055, 0, 0]} material={eyeMat}>
+            <mesh
+              ref={(el) => {
+                leftEyeRefs.current[i] = el;
+              }}
+              position={[-0.055, 0, 0]}
+              material={eyeMat}
+            >
               <sphereGeometry args={[0.022, 6, 6]} />
             </mesh>
-            <mesh position={[0.055, 0, 0]} material={eyeMat}>
+            <mesh
+              ref={(el) => {
+                rightEyeRefs.current[i] = el;
+              }}
+              position={[0.055, 0, 0]}
+              material={eyeMat}
+            >
               <sphereGeometry args={[0.022, 6, 6]} />
             </mesh>
           </group>
