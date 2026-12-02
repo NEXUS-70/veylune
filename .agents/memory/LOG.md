@@ -70,3 +70,5 @@
   20. [Pell] Do not take the east stairs when the sconces flicker green. I dropped my matchbox down the Well and listened four seconds before it whispered against stone. Will you look out for a grey scarf along the rail?
 
 2026-12-02 | 2.9 | src/lib/letterEngine.ts, src/lib/lore.ts, src/lib/letterSchema.ts, src/lib/supabase.ts, src/store/useVeyluneStore.ts, src/components/LetterReader.tsx, .agents/memory/PROGRESS.md, .agents/memory/LOG.md, .agents/memory/CODEMAP.md | Letter Engine v1: 141/141 distinct letters across 100 rooms, LRU cap=64, reload-deterministic anchors+grammar, session second-read margin notes
+
+2026-12-02 | 2.10 | src/lib/letterStyle.ts, src/components/LetterReader.tsx, .agents/memory/PROGRESS.md, .agents/memory/LOG.md, .agents/memory/CODEMAP.md | Letter look: 6 paper styles, 5 ink colors, 4 web-safe handwriting fonts, depth-scaled tremor (0 at floor 0 -> 0.62 at floor -3)
