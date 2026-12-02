@@ -28,7 +28,7 @@ Format: `- [ ] id title | skill: <name> | done-when: <test>`. Tags: USER = needs
 - [x] 2.4 Anchors batch C (10): Brother Tomas and the Wanderer. | skill: veylune-letters | done-when: 30 anchors total
 - [x] 2.5 Anchors batch D (10): Pell and Odo, the Margin Writer. | skill: veylune-letters | done-when: 40 anchors total
 - [x] 2.6 Anchors batch E (10): Ines and Wren, N. | skill: veylune-letters | done-when: 50 anchors total
-- [ ] 2.7 Anchors batch F (10): L.K., the Binder, the Seventh Scribe (rare, margins). | skill: veylune-letters | done-when: 60 anchors total
+- [x] 2.7 Anchors batch F (10): L.K., the Binder, the Seventh Scribe (rare, margins). | skill: veylune-letters | done-when: 60 anchors total
 - [ ] 2.8 Grammar fragments for 3 voices (M., Pell, Archivist IV): 40 openings, 60 bodies, 30 closings each, tagged. | skill: veylune-letters | done-when: fragments file validates; sample 20 letters printed to LOG
 - [ ] 2.9 Letter Engine v1: seeded deterministic picker replaces the 12-letter pool; anchors at fixed coordinates; grammar for the rest; LRU cache cap; no repeats of the same place in one session. | skill: veylune-letters | done-when: same coords = same letter after reload; 100 rooms give >=90 distinct letters
 - [ ] 2.10 Letter look: 5 paper types, ink colors, 4 handwriting fonts (system/web-safe or small files), shakier text deeper. | skill: veylune-letters | done-when: visible variety across 10 letters
