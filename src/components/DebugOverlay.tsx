@@ -15,6 +15,7 @@ import {
   type DirectorState,
 } from '../lib/dreadDirector';
 import { perfMetrics, type PerfMetrics } from '../lib/perfMetrics';
+import type { ActiveStillReader } from '../lib/stillReaders';
 import { getFloorProfile, getFloorSummaryTag } from '../lib/floorProfile';
 import { getEchoRoomAt, getSeventhFloorLandmark } from '../lib/landmarks';
 import { getSurfaceAt, type SurfaceKind } from '../lib/world';
@@ -41,6 +42,7 @@ interface OverlaySnapshot extends PerfMetrics {
   directorSessionTimeSec: number;
   directorStateTimeSec: number;
   activeHaunting: ActiveHaunting | null;
+  activeStillReader: ActiveStillReader | null;
   hellActive: boolean;
   lastDirectorEvent: string | null;
   directorHushActive: boolean;
@@ -104,6 +106,7 @@ function readSnapshot(): OverlaySnapshot {
     directorSessionTimeSec: s.directorSessionTimeSec,
     directorStateTimeSec: s.directorStateTimeSec,
     activeHaunting: s.activeHaunting,
+    activeStillReader: s.activeStillReader,
     hellActive: s.hellActive,
     lastDirectorEvent: s.lastDirectorEvent,
     directorHushActive: s.directorHushActive,
@@ -245,9 +248,11 @@ export function DebugOverlay() {
         </span>
         <span className="text-[#8e8299]">Haunt</span>
         <span className="text-right" data-testid="debug-haunting">
-          {snap.activeHaunting
-            ? `T${snap.activeHaunting.tier} ${snap.activeHaunting.kind}${snap.activeHaunting.lookedAt ? ' (seen)' : ''}`
-            : 'none'}
+          {snap.activeStillReader
+            ? `T3 still (${snap.activeStillReader.variant}) ${snap.activeStillReader.distanceM.toFixed(1)}m ${snap.activeStillReader.frozen ? 'FROZEN' : 'CREEP'}`
+            : snap.activeHaunting
+              ? `T${snap.activeHaunting.tier} ${snap.activeHaunting.kind}${snap.activeHaunting.lookedAt ? ' (seen)' : ''}`
+              : 'none'}
         </span>
         <span className="text-[#8e8299]">Hell</span>
         <span

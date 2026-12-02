@@ -1,6 +1,7 @@
 import {
   CHUNK_SIZE,
   PLAYER_STAND_HEIGHT,
+  floorToBaseY,
   getChunkCoords,
   getChunkLayout,
   getSurfaceAt,
@@ -8,6 +9,16 @@ import {
   isWorldBlocked,
   type SurfaceKind,
 } from './world';
+import { getFloorProfile } from './floorProfile';
+import {
+  STILL_READER_LOOK_DOT_THRESHOLD,
+  STILL_READER_MIN_DIST_M,
+  STILL_READER_STOP_MOTION_FPS,
+  isPlayerLookingAtTarget,
+  shouldDismissStillReader,
+  stepStillReaderApproach,
+  type ActiveStillReader,
+} from './stillReaders';
 
 export type DirectorState = 'Calm' | 'Unease' | 'Stalk' | 'Peak' | 'Relief';
 export type ScareTier = 'tier1' | 'tier2' | 'tier3' | 'tier4' | 'hell';
@@ -21,6 +32,7 @@ export type Tier1EventKind =
   | 'door_open'
   | 'footsteps_behind'
   | 'peripheral_glimpse';
+export type Tier3EventKind = 'still_reader';
 export type DirectorStateCueKind = 'tier2_fakeout' | 'peak_hush' | 'relief_warm';
 export type DirectorCueKind =
   | 'tier0_creak'
@@ -33,6 +45,7 @@ export type DirectorCueKind =
   | 'tier1_footsteps_behind'
   | 'tier1_peripheral_glimpse'
   | 'shadow_footstep'
+  | 'tier3_still_reader'
   | DirectorStateCueKind;
 export type HauntingDismissReason =
   | 'looked_away'
@@ -175,6 +188,7 @@ export function setDirectorKnobs(
   Object.assign(engine.knobs, patch);
   if (engine.knobs.suppressScares) {
     engine.activeHaunting = null;
+    engine.activeStillReader = null;
     engine.activeFollowingFootsteps = null;
     engine.hellActive = false;
     engine.hellElapsedSec = 0;
@@ -232,9 +246,9 @@ export interface ActiveHaunting {
 
 export interface DirectorCue {
   id: number;
-  tier: 0 | 1 | 2;
+  tier: 0 | 1 | 2 | 3;
   kind: DirectorCueKind;
-  eventKind: Tier0EventKind | Tier1EventKind | DirectorStateCueKind;
+  eventKind: Tier0EventKind | Tier1EventKind | DirectorStateCueKind | Tier3EventKind;
   x: number;
   y: number;
   z: number;
@@ -317,6 +331,7 @@ export interface DreadDirectorEngine {
   dedupeKeys: Set<string>;
   rngState: number;
   activeHaunting: ActiveHaunting | null;
+  activeStillReader: ActiveStillReader | null;
   lastHauntingKind: HauntingKind | null;
   hauntingSeq: number;
   hasCurrentChunk: boolean;
@@ -345,6 +360,7 @@ export interface DreadDirectorEngine {
   tier0Count: number;
   tier1Count: number;
   tier2Count: number;
+  tier3Count: number;
   fakeoutCount: number;
   reliefCueCount: number;
   hellActive: boolean;
@@ -407,6 +423,7 @@ export function createDreadDirector(
     dedupeKeys: new Set<string>(),
     rngState: normalizedSeed,
     activeHaunting: null,
+    activeStillReader: null,
     lastHauntingKind: null,
     hauntingSeq: 0,
     hasCurrentChunk: false,
@@ -449,6 +466,7 @@ export function createDreadDirector(
     tier0Count: 0,
     tier1Count: 0,
     tier2Count: 0,
+    tier3Count: 0,
     fakeoutCount: 0,
     reliefCueCount: 0,
     hellActive: false,
@@ -566,6 +584,7 @@ function transitionState(
   }
   if (nextState === 'Calm' || nextState === 'Relief') {
     engine.activeHaunting = null;
+    engine.activeStillReader = null;
     engine.activeFollowingFootsteps = null;
     engine.hellActive = false;
     engine.hellElapsedSec = 0;
@@ -772,13 +791,15 @@ export function stepDreadDirector(
   updateAmbienceDuckState(engine);
 
   // Track room residency for the 4 s entry grace & previous-room exclusion rules.
+  const floor = Math.trunc(input.floor ?? 0);
+  const baseY = floorToBaseY(floor);
   const px = input.playerX ?? 0;
   const pz = input.playerZ ?? 0;
   const playerYaw = input.playerYaw ?? 0;
   const derivedChunk =
     input.chunkX !== undefined && input.chunkZ !== undefined
       ? null
-      : getChunkCoords(px, 0, pz);
+      : getChunkCoords(px, baseY, pz);
   const cx = input.chunkX ?? derivedChunk!.cx;
   const cz = input.chunkZ ?? derivedChunk!.cz;
 
@@ -824,14 +845,67 @@ export function stepDreadDirector(
     }
   }
 
+  if (engine.activeStillReader !== null) {
+    const reader = engine.activeStillReader;
+    if (
+      !allowActiveEvents ||
+      engine.state === 'Calm' ||
+      engine.state === 'Relief' ||
+      reader.floor !== floor
+    ) {
+      engine.activeStillReader = null;
+    } else {
+      const fx = Math.sin(playerYaw);
+      const fz = Math.cos(playerYaw);
+      const hasLos = hasLineOfSightXZ(px, pz, reader.x, reader.z, baseY + 1.6);
+      const isSeen = isPlayerLookingAtTarget(
+        px,
+        pz,
+        fx,
+        fz,
+        reader.x,
+        reader.z,
+        STILL_READER_LOOK_DOT_THRESHOLD,
+        hasLos
+      );
+      const nextReader = stepStillReaderApproach(reader, {
+        playerX: px,
+        playerZ: pz,
+        dt,
+        isSeen,
+        minStopDistM: STILL_READER_MIN_DIST_M,
+        canMoveTo: (nx, nz) => !isWorldBlocked(nx, nz, PLAYER_STAND_HEIGHT, baseY),
+      });
+      if (shouldDismissStillReader(nextReader) !== null) {
+        engine.activeStillReader = null;
+      } else {
+        engine.activeStillReader = nextReader;
+      }
+    }
+  }
+
   let scareFiredThisTick = false;
   if (allowActiveEvents) {
+    const floorProfile = getFloorProfile(floor);
+    const allowStillReaders = floor !== 0 && floorProfile.scareProfile.allowStillReaders;
     if (
+      allowStillReaders &&
+      engine.activeStillReader === null &&
       engine.activeHaunting === null &&
+      engine.timeInRoomSec + TIME_EPSILON >= HAUNTING_ROOM_GRACE_SEC &&
+      canTriggerScare(engine, 'tier3')
+    ) {
+      scareFiredThisTick = trySpawnTier3StillReader(engine, px, pz, playerYaw, floor);
+    }
+
+    if (
+      !scareFiredThisTick &&
+      engine.activeHaunting === null &&
+      engine.activeStillReader === null &&
       engine.timeInRoomSec + TIME_EPSILON >= HAUNTING_ROOM_GRACE_SEC &&
       canTriggerScare(engine, 'tier2')
     ) {
-      scareFiredThisTick = trySpawnHauntingForTier(engine, 2, px, pz, playerYaw);
+      scareFiredThisTick = trySpawnHauntingForTier(engine, 2, px, pz, playerYaw, floor);
     }
 
     if (
@@ -848,6 +922,7 @@ export function stepDreadDirector(
         playerYaw,
         cx,
         cz,
+        floor,
         input.openDrawers
       );
     }
@@ -942,6 +1017,7 @@ export function forceDirectorState(
 
   if (targetState === 'Calm' || targetState === 'Relief') {
     engine.activeHaunting = null;
+    engine.activeStillReader = null;
     engine.activeFollowingFootsteps = null;
     engine.hellActive = false;
     engine.hellElapsedSec = 0;
@@ -1026,6 +1102,7 @@ function tryTriggerHellEvent(
   engine.hellElapsedSec = 0;
   engine.hellCount += 1;
   engine.activeHaunting = null;
+  engine.activeStillReader = null;
   engine.activeFollowingFootsteps = null;
   engine.tokens = Math.max(0, engine.tokens - SCARE_COSTS.hell);
   engine.cooldowns.hell = SCARE_COOLDOWN_SEC.hell * engine.knobs.cooldownMultiplier;
@@ -1056,18 +1133,20 @@ function isHauntingCandidateValid(
   px: number,
   pz: number,
   sx: number,
-  sz: number
+  sz: number,
+  floor = 0
 ): boolean {
+  const baseY = floorToBaseY(floor);
   if (engine.hasPreviousChunk) {
-    const chunk = getChunkCoords(sx, 0, sz);
+    const chunk = getChunkCoords(sx, baseY, sz);
     if (chunk.cx === engine.previousChunkX && chunk.cz === engine.previousChunkZ) {
       return false;
     }
   }
-  if (isWorldBlocked(sx, sz, PLAYER_STAND_HEIGHT, 0)) {
+  if (isWorldBlocked(sx, sz, PLAYER_STAND_HEIGHT, baseY)) {
     return false;
   }
-  if (!hasLineOfSightXZ(px, pz, sx, sz, 1.6)) {
+  if (!hasLineOfSightXZ(px, pz, sx, sz, baseY + 1.6)) {
     return false;
   }
   return true;
@@ -1077,7 +1156,8 @@ function findHauntingSpawnPosition(
   engine: DreadDirectorEngine,
   px: number,
   pz: number,
-  playerYaw: number
+  playerYaw: number,
+  floor = 0
 ): boolean {
   const startSide = nextDirectorRandom(engine) >= 0.5 ? 1 : -1;
 
@@ -1091,7 +1171,7 @@ function findHauntingSpawnPosition(
       HAUNTING_MIN_DIST_M + nextDirectorRandom(engine) * (HAUNTING_MAX_DIST_M - HAUNTING_MIN_DIST_M);
     const sx = px + Math.sin(angle) * dist;
     const sz = pz + Math.cos(angle) * dist;
-    if (isHauntingCandidateValid(engine, px, pz, sx, sz)) {
+    if (isHauntingCandidateValid(engine, px, pz, sx, sz, floor)) {
       spawnPointOut.x = sx;
       spawnPointOut.z = sz;
       return true;
@@ -1108,7 +1188,53 @@ function findHauntingSpawnPosition(
       HAUNTING_MIN_DIST_M + nextDirectorRandom(engine) * (HAUNTING_MAX_DIST_M - HAUNTING_MIN_DIST_M);
     const sx = px + Math.sin(angle) * dist;
     const sz = pz + Math.cos(angle) * dist;
-    if (isHauntingCandidateValid(engine, px, pz, sx, sz)) {
+    if (isHauntingCandidateValid(engine, px, pz, sx, sz, floor)) {
+      spawnPointOut.x = sx;
+      spawnPointOut.z = sz;
+      return true;
+    }
+  }
+
+  return false;
+}
+
+function findStillReaderSpawnPosition(
+  engine: DreadDirectorEngine,
+  px: number,
+  pz: number,
+  playerYaw: number,
+  floor = 0
+): boolean {
+  const startSide = nextDirectorRandom(engine) >= 0.5 ? 1 : -1;
+  const behindMin = (105 * Math.PI) / 180;
+  const behindMax = (170 * Math.PI) / 180;
+
+  for (let i = 0; i < 10; i++) {
+    const side = i % 2 === 0 ? startSide : -startSide;
+    const angleMag = behindMin + nextDirectorRandom(engine) * (behindMax - behindMin);
+    const angle = playerYaw + side * angleMag;
+    const dist =
+      HAUNTING_MIN_DIST_M + nextDirectorRandom(engine) * (HAUNTING_MAX_DIST_M - HAUNTING_MIN_DIST_M);
+    const sx = px + Math.sin(angle) * dist;
+    const sz = pz + Math.cos(angle) * dist;
+    if (isHauntingCandidateValid(engine, px, pz, sx, sz, floor)) {
+      spawnPointOut.x = sx;
+      spawnPointOut.z = sz;
+      return true;
+    }
+  }
+
+  const flankMin = (65 * Math.PI) / 180;
+  const flankMax = (105 * Math.PI) / 180;
+  for (let i = 0; i < 6; i++) {
+    const side = i % 2 === 0 ? startSide : -startSide;
+    const angleMag = flankMin + nextDirectorRandom(engine) * (flankMax - flankMin);
+    const angle = playerYaw + side * angleMag;
+    const dist =
+      HAUNTING_MIN_DIST_M + nextDirectorRandom(engine) * (HAUNTING_MAX_DIST_M - HAUNTING_MIN_DIST_M);
+    const sx = px + Math.sin(angle) * dist;
+    const sz = pz + Math.cos(angle) * dist;
+    if (isHauntingCandidateValid(engine, px, pz, sx, sz, floor)) {
       spawnPointOut.x = sx;
       spawnPointOut.z = sz;
       return true;
@@ -1144,9 +1270,9 @@ const drawerTargetOut = {
 
 function emitCue(
   engine: DreadDirectorEngine,
-  tier: 0 | 1 | 2,
+  tier: 0 | 1 | 2 | 3,
   kind: DirectorCueKind,
-  eventKind: Tier0EventKind | Tier1EventKind | DirectorStateCueKind,
+  eventKind: Tier0EventKind | Tier1EventKind | DirectorStateCueKind | Tier3EventKind,
   x: number,
   y: number,
   z: number,
@@ -1202,14 +1328,74 @@ function findSoundPosition(
   soundPointOut.z = pz + Math.cos(fallbackAngle) * fallbackDist;
 }
 
+function trySpawnTier3StillReader(
+  engine: DreadDirectorEngine,
+  px: number,
+  pz: number,
+  playerYaw: number,
+  floor = 0
+): boolean {
+  if (!findStillReaderSpawnPosition(engine, px, pz, playerYaw, floor)) return false;
+
+  const seed = Math.floor(nextDirectorRandom(engine) * 0xffffffff) >>> 0;
+  const ok = consumeScareBudget(
+    engine,
+    'tier3',
+    `T3 still_reader (standing) (-${SCARE_COSTS.tier3} tok)`
+  );
+  if (!ok) return false;
+
+  const baseY = floorToBaseY(floor);
+  const fpsRoll = 9 + Math.floor(nextDirectorRandom(engine) * 3); // 9..11 fps (within 8-12 fps)
+  const groupSize = 1 + Math.floor(nextDirectorRandom(engine) * 3); // 1..3 silhouettes
+  const dist = Math.hypot(px - spawnPointOut.x, pz - spawnPointOut.z);
+
+  engine.hauntingSeq += 1;
+  engine.tier3Count += 1;
+  engine.lastEventSummary = 'T3 still_reader (standing)';
+  engine.activeStillReader = {
+    id: `still_${engine.hauntingSeq}_${seed}`,
+    variant: 'standing',
+    floor,
+    x: spawnPointOut.x,
+    y: baseY,
+    z: spawnPointOut.z,
+    spawnedAt: engine.sessionTimeSec,
+    ageSec: 0,
+    poseIndex: seed % 6,
+    poseAccumSec: 0,
+    stopMotionFps: fpsRoll || STILL_READER_STOP_MOTION_FPS,
+    frozen: false,
+    seenSec: 0,
+    seenCount: 0,
+    stepsTaken: 0,
+    distanceM: dist,
+    seed,
+    groupSize,
+  };
+
+  emitCue(
+    engine,
+    3,
+    'tier3_still_reader',
+    'still_reader',
+    spawnPointOut.x,
+    baseY + 1.5,
+    spawnPointOut.z
+  );
+  return true;
+}
+
 function trySpawnHauntingForTier(
   engine: DreadDirectorEngine,
   targetTier: HauntingTier,
   px: number,
   pz: number,
-  playerYaw: number
+  playerYaw: number,
+  floor = 0
 ): boolean {
-  if (!findHauntingSpawnPosition(engine, px, pz, playerYaw)) return false;
+  if (!findHauntingSpawnPosition(engine, px, pz, playerYaw, floor)) return false;
+  const baseY = floorToBaseY(floor);
 
   const scareTier: ScareTier = targetTier === 1 ? 'tier1' : 'tier2';
   if (targetTier === 2 && nextDirectorRandom(engine) < TIER2_FAKEOUT_PROBABILITY) {
@@ -1245,7 +1431,7 @@ function trySpawnHauntingForTier(
 
   engine.hauntingSeq += 1;
   engine.lastHauntingKind = kind;
-  const y = kind === 'eyes' ? 2.05 : 0;
+  const y = baseY + (kind === 'eyes' ? 2.05 : 0);
   engine.activeHaunting = {
     id: `haunt_${engine.hauntingSeq}_${seed}`,
     tier: targetTier,
@@ -1455,6 +1641,7 @@ function tryTriggerTier1Event(
   playerYaw: number,
   cx: number,
   cz: number,
+  floor = 0,
   openDrawers?: Record<string, boolean>
 ): boolean {
   sortTier1CandidatesLru(engine);
@@ -1466,11 +1653,12 @@ function tryTriggerTier1Event(
       case 'peripheral_glimpse': {
         if (
           engine.activeHaunting !== null ||
+          engine.activeStillReader !== null ||
           engine.timeInRoomSec + TIME_EPSILON < HAUNTING_ROOM_GRACE_SEC
         ) {
           continue;
         }
-        if (trySpawnHauntingForTier(engine, 1, px, pz, playerYaw)) {
+        if (trySpawnHauntingForTier(engine, 1, px, pz, playerYaw, floor)) {
           recordTier1Usage(engine, 'peripheral_glimpse');
           return true;
         }
@@ -1703,6 +1891,12 @@ export function dismissActiveHaunting(
 ): boolean {
   if (!engine.activeHaunting) return false;
   engine.activeHaunting = null;
+  return true;
+}
+
+export function dismissActiveStillReader(engine: DreadDirectorEngine): boolean {
+  if (!engine.activeStillReader) return false;
+  engine.activeStillReader = null;
   return true;
 }
 

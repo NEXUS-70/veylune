@@ -6,6 +6,7 @@ import {
   type ActiveFallingBook,
   type HauntingDismissReason,
 } from '../lib/dreadDirector';
+import { StillReaders } from './StillReaders';
 import { useVeyluneStore } from '../store/useVeyluneStore';
 
 const FALLING_BOOK_GEO = new THREE.BoxGeometry(0.26, 0.052, 0.19);
@@ -279,6 +280,8 @@ export function Hauntings() {
         receiveShadow
         userData={{ placeable: true }}
       />
+
+      <StillReaders />
     </group>
   );
 }

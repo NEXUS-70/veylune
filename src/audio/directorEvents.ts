@@ -253,6 +253,13 @@ export function createDirectorEventsController(host: DirectorEventsHost) {
         addOsc(0.05, 0.56, 'sine', 218 * jitter, 196 * jitter, 0.045, 440, 3.0);
         break;
       }
+      case 'tier3_still_reader': {
+        // Dry fabric rustle + hollow mannequin joint click + faint cold exhalation.
+        addNoise(0, 0.42, 'bandpass', 1650 * jitter, 980, 2.4, 0.13, 0.14);
+        addOsc(0.06, 0.14, 'triangle', 340 * jitter, 145, 0.11, 780, 3.2);
+        primaryEndNode = addNoise(0.18, 0.72, 'bandpass', 540 * jitter, 320, 1.9, 0.08, 0.25);
+        break;
+      }
       case 'tier2_fakeout': {
         // Rising cold draft + tense sub swell that cuts off cleanly, followed by a soft wood creak breather.
         addNoise(0, 1.06, 'bandpass', 380 * jitter, 1460, 2.6, 0.135, 0.72);

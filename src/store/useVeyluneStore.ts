@@ -11,6 +11,7 @@ import {
   computeDepthMinDread,
   createDreadDirector,
   dismissActiveHaunting,
+  dismissActiveStillReader,
   forceDirectorState as forceDirectorEngineState,
   getKnobsForScareIntensity,
   markHauntingLookedAt as markDirectorHauntingLookedAt,
@@ -28,6 +29,7 @@ import {
   type HauntingDismissReason,
   type ScareIntensity,
 } from '../lib/dreadDirector';
+import type { ActiveStillReader } from '../lib/stillReaders';
 import type { HintStrength } from '../lib/ledger';
 import type { QualityPreset } from '../lib/fireQuality';
 import {
@@ -327,6 +329,7 @@ interface VeyluneState {
   directorSessionTimeSec: number;
   directorStateTimeSec: number;
   activeHaunting: ActiveHaunting | null;
+  activeStillReader: ActiveStillReader | null;
   fallingBooks: ActiveFallingBook[];
   lastDirectorEvent: string | null;
   directorHushActive: boolean;
@@ -460,6 +463,7 @@ const CUE_SUBTITLES: Partial<Record<DirectorCueKind, string>> = {
   tier1_peripheral_glimpse: '[something shifts at the edge of the light]',
   shadow_footstep: '[soft step behind you]',
   tier2_fakeout: '[a sharp exhale fades into creaking wood]',
+  tier3_still_reader: '[something stands still in the aisle]',
   peak_hush: '[the library falls dead silent]',
   relief_warm: '[warmth returns to the aisle]',
 };
@@ -515,6 +519,11 @@ function syncAmbienceDuckFromDirector(prevDuck: number, prevState: DirectorState
         ? 0.45
         : 0.35;
   setAmbienceDuck(directorEngine.ambienceDuckTarget, rampSec);
+}
+
+function dismissBlockedEntities(): void {
+  dismissActiveHaunting(directorEngine, 'blocked');
+  dismissActiveStillReader(directorEngine);
 }
 
 function round1(value: number): number {
@@ -592,6 +601,7 @@ export const useVeyluneStore = create<VeyluneState>((set, get) => ({
   directorSessionTimeSec: 0,
   directorStateTimeSec: 0,
   activeHaunting: directorEngine.activeHaunting,
+  activeStillReader: directorEngine.activeStillReader,
   fallingBooks: directorEngine.activeFallingBooks,
   lastDirectorEvent: directorEngine.lastEventSummary,
   directorHushActive: directorEngine.prePeakHushActive || directorEngine.state === 'Peak',
@@ -739,7 +749,7 @@ export const useVeyluneStore = create<VeyluneState>((set, get) => ({
         : { playerCoords: [x, z] }
     ),
   requestTeleport: (teleportRequest) => {
-    dismissActiveHaunting(directorEngine, 'blocked');
+    dismissBlockedEntities();
     set({
       teleportRequest,
       seatedChair: null,
@@ -751,6 +761,7 @@ export const useVeyluneStore = create<VeyluneState>((set, get) => ({
       openBook: null,
       placementDraft: null,
       activeHaunting: null,
+      activeStillReader: null,
     });
   },
   clearTeleport: () => set({ teleportRequest: null }),
@@ -804,6 +815,7 @@ export const useVeyluneStore = create<VeyluneState>((set, get) => ({
     const signalsChanged = !signalsEqual(s.directorSignals, directorEngine.lastSignals);
     const cooldownsChanged = !cooldownsEqual(s.directorCooldowns, nextCooldowns);
     const hauntingChanged = directorEngine.activeHaunting !== s.activeHaunting;
+    const stillReaderChanged = directorEngine.activeStillReader !== s.activeStillReader;
     const fallingBooksChanged = directorEngine.activeFallingBooks !== s.fallingBooks;
     const hellChanged = directorEngine.hellActive !== s.hellActive;
     const lastEventChanged = directorEngine.lastEventSummary !== s.lastDirectorEvent;
@@ -824,6 +836,7 @@ export const useVeyluneStore = create<VeyluneState>((set, get) => ({
       !cooldownsChanged &&
       !signalsChanged &&
       !hauntingChanged &&
+      !stillReaderChanged &&
       !fallingBooksChanged &&
       !hellChanged &&
       !lastEventChanged &&
@@ -867,6 +880,7 @@ export const useVeyluneStore = create<VeyluneState>((set, get) => ({
           }
         : {}),
       ...(hauntingChanged ? { activeHaunting: directorEngine.activeHaunting } : {}),
+      ...(stillReaderChanged ? { activeStillReader: directorEngine.activeStillReader } : {}),
       ...(fallingBooksChanged ? { fallingBooks: directorEngine.activeFallingBooks } : {}),
       ...(hellChanged ? { hellActive: directorEngine.hellActive } : {}),
       ...(lastEventChanged ? { lastDirectorEvent: directorEngine.lastEventSummary } : {}),
@@ -905,6 +919,7 @@ export const useVeyluneStore = create<VeyluneState>((set, get) => ({
       directorEvents: [...directorEngine.events],
       directorStateTimeSec: Math.floor(directorEngine.stateTimeSec),
       activeHaunting: directorEngine.activeHaunting,
+      activeStillReader: directorEngine.activeStillReader,
       hellActive: directorEngine.hellActive,
       lastDirectorEvent: directorEngine.lastEventSummary,
       directorHushActive: directorEngine.prePeakHushActive || directorEngine.state === 'Peak',
@@ -931,6 +946,7 @@ export const useVeyluneStore = create<VeyluneState>((set, get) => ({
       directorEvents: [...directorEngine.events],
       directorStateTimeSec: Math.floor(directorEngine.stateTimeSec),
       activeHaunting: directorEngine.activeHaunting,
+      activeStillReader: directorEngine.activeStillReader,
       hellActive: directorEngine.hellActive,
       lastDirectorEvent: directorEngine.lastEventSummary,
       directorHushActive: directorEngine.prePeakHushActive || directorEngine.state === 'Peak',
@@ -958,6 +974,7 @@ export const useVeyluneStore = create<VeyluneState>((set, get) => ({
       directorSessionTimeSec: 0,
       directorStateTimeSec: 0,
       activeHaunting: null,
+      activeStillReader: null,
       hellActive: false,
       fallingBooks: [],
       lastDirectorEvent: null,
@@ -979,8 +996,14 @@ export const useVeyluneStore = create<VeyluneState>((set, get) => ({
     }
   },
   sitOnChair: (seatedChair) => {
-    dismissActiveHaunting(directorEngine, 'blocked');
-    set({ seatedChair, isCrouching: false, isSprinting: false, activeHaunting: null });
+    dismissBlockedEntities();
+    set({
+      seatedChair,
+      isCrouching: false,
+      isSprinting: false,
+      activeHaunting: null,
+      activeStillReader: null,
+    });
     const { cx, cz } = getChunkCoords(
       seatedChair.seatPos[0],
       seatedChair.seatPos[1],
@@ -1064,7 +1087,7 @@ export const useVeyluneStore = create<VeyluneState>((set, get) => ({
   },
 
   openBookModal: (openBook) => {
-    dismissActiveHaunting(directorEngine, 'blocked');
+    dismissBlockedEntities();
     set({
       openBook,
       readingLetter: null,
@@ -1073,6 +1096,7 @@ export const useVeyluneStore = create<VeyluneState>((set, get) => ({
       settingsOpen: false,
       ledgerOpen: false,
       activeHaunting: null,
+      activeStillReader: null,
     });
     if (openBook.bookKey === FORBIDDEN_BOOK_KEY) {
       get().triggerDreadSignal('rule_broken', 'Forbidden book opened', 'forbidden_book');
@@ -1088,7 +1112,7 @@ export const useVeyluneStore = create<VeyluneState>((set, get) => ({
   closeBook: () => set({ openBook: null }),
 
   openLetter: (readingLetter) => {
-    dismissActiveHaunting(directorEngine, 'blocked');
+    dismissBlockedEntities();
     set((s) => {
       const nextCount = (s.readLetterCounts[readingLetter.id] ?? 0) + 1;
       const anchorId = readingLetter.meta?.anchorId;
@@ -1106,6 +1130,7 @@ export const useVeyluneStore = create<VeyluneState>((set, get) => ({
         settingsOpen: false,
         ledgerOpen: false,
         activeHaunting: null,
+        activeStillReader: null,
       };
     });
     if (readingLetter.meta?.mood === 'eerie' || (readingLetter.meta?.intensity ?? 0) >= 2) {
@@ -1129,7 +1154,7 @@ export const useVeyluneStore = create<VeyluneState>((set, get) => ({
   },
   closeLetter: () => set({ readingLetter: null }),
   startWriting: (placementDraft) => {
-    dismissActiveHaunting(directorEngine, 'blocked');
+    dismissBlockedEntities();
     set({
       placementDraft,
       readingLetter: null,
@@ -1138,12 +1163,13 @@ export const useVeyluneStore = create<VeyluneState>((set, get) => ({
       settingsOpen: false,
       ledgerOpen: false,
       activeHaunting: null,
+      activeStillReader: null,
     });
   },
   cancelWriting: () => set({ placementDraft: null }),
   setNavigatorOpen: (navigatorOpen) => {
     if (navigatorOpen) {
-      dismissActiveHaunting(directorEngine, 'blocked');
+      dismissBlockedEntities();
     }
     set({
       navigatorOpen,
@@ -1155,13 +1181,14 @@ export const useVeyluneStore = create<VeyluneState>((set, get) => ({
             settingsOpen: false,
             ledgerOpen: false,
             activeHaunting: null,
+            activeStillReader: null,
           }
         : {}),
     });
   },
   setSettingsOpen: (settingsOpen) => {
     if (settingsOpen) {
-      dismissActiveHaunting(directorEngine, 'blocked');
+      dismissBlockedEntities();
     }
     set({
       settingsOpen,
@@ -1173,13 +1200,14 @@ export const useVeyluneStore = create<VeyluneState>((set, get) => ({
             navigatorOpen: false,
             ledgerOpen: false,
             activeHaunting: null,
+            activeStillReader: null,
           }
         : {}),
     });
   },
   setLedgerOpen: (ledgerOpen) => {
     if (ledgerOpen) {
-      dismissActiveHaunting(directorEngine, 'blocked');
+      dismissBlockedEntities();
     }
     set({
       ledgerOpen,
@@ -1191,6 +1219,7 @@ export const useVeyluneStore = create<VeyluneState>((set, get) => ({
             navigatorOpen: false,
             settingsOpen: false,
             activeHaunting: null,
+            activeStillReader: null,
           }
         : {}),
     });
@@ -1422,6 +1451,7 @@ export const useVeyluneStore = create<VeyluneState>((set, get) => ({
       directorState: directorEngine.state,
       directorTokens: directorEngine.tokens,
       activeHaunting: directorEngine.activeHaunting,
+      activeStillReader: directorEngine.activeStillReader,
       hellActive: directorEngine.hellActive,
       directorHushActive: directorEngine.prePeakHushActive || directorEngine.state === 'Peak',
       directorAmbienceDuck: directorEngine.ambienceDuckTarget,
