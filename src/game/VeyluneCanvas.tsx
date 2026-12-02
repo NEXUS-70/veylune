@@ -8,6 +8,8 @@ import { FireV2 } from './FireV2';
 import { Jonakis } from './Jonakis';
 import { HandCandle } from './HandCandle';
 import { Hauntings } from './Hauntings';
+import { HornedOnes } from './HornedOnes';
+import { InkThings } from './InkThings';
 import { HellEvent } from './HellEvent';
 import { GlobalFlameClock } from './FlameShader';
 import { FloatingLetter } from './FloatingLetter';
@@ -131,6 +133,8 @@ export default function VeyluneCanvas() {
       <Jonakis />
       <HandCandle />
       <Hauntings />
+      <HornedOnes />
+      <InkThings />
       <HellEvent />
 
       {allVisibleLetters.map((letter) => (

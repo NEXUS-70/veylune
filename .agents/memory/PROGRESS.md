@@ -59,7 +59,7 @@ Format: `- [ ] id title | skill: <name> | done-when: <test>`. Tags: USER = needs
 - [x] 4.2 Fire sound and burning shelves (emissive spread, char swap). | skill: veylune-realism | done-when: fire audible with distance falloff
 - [x] 4.3 Still Readers: silhouette figures, backlit, stop-motion 8-12 fps, look-away rule, Standing variant. | skill: veylune-realism | done-when: Tier 3 approach works only while unseen
 - [x] 4.4 Seated and Hanging variants; Watchers upgraded (out-of-sync blink + sound). | skill: veylune-realism | done-when: all three variants spawn per floor scare profile
-- [ ] 4.5 Horned Ones (seen only against fire) and Ink-things (from wet-ink books). | skill: veylune-realism | done-when: used only on Burn floors / wet-ink book
+- [x] 4.5 Horned Ones (seen only against fire) and Ink-things (from wet-ink books). | skill: veylune-realism | done-when: used only on Burn floors / wet-ink book
 - [ ] 4.6 Tier 3 and Tier 4 scares: contact rules, pity timer, cooldowns, wire `resolveContact()` from wards. | skill: veylune-dread-director | done-when: contact scare rate matches the rules in a simulated 60 minute run
 - [ ] 4.7 Hell event rebuilt as a story set piece on Burn floors (Brother Tomas thread). | skill: veylune-realism | done-when: photosensitivity mode removes rapid flicker
 - [ ] 4.8 Materials: normal/roughness for near surfaces, decals, light shafts, dust motes, grain/aberration scaling with dread, per-theme colour grade. | skill: veylune-realism | done-when: frame target still holds

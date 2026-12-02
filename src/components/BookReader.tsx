@@ -13,6 +13,7 @@ export function BookReader() {
   const book = useVeyluneStore((s) => s.openBook);
   const closeBook = useVeyluneStore((s) => s.closeBook);
   const upsertLocalBook = useVeyluneStore((s) => s.upsertLocalBook);
+  const triggerInkThingFromBook = useVeyluneStore((s) => s.triggerInkThingFromBook);
 
   const [editing, setEditing] = useState(false);
   const [title, setTitle] = useState('');
@@ -68,6 +69,7 @@ export function BookReader() {
     }
 
     upsertLocalBook(res.book);
+    triggerInkThingFromBook(book.bookKey, true, 'written');
     closeBook();
     relockCanvas();
   }

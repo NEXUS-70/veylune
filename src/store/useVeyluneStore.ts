@@ -31,6 +31,12 @@ import {
   type ScareIntensity,
 } from '../lib/dreadDirector';
 import type { ActiveStillReader } from '../lib/stillReaders';
+import {
+  canSpawnInkThingFromBook,
+  createActiveInkThing,
+  stepActiveInkThing,
+  type ActiveInkThing,
+} from '../lib/floorCreatures';
 import type { HintStrength } from '../lib/ledger';
 import type { QualityPreset } from '../lib/fireQuality';
 import {
@@ -331,6 +337,7 @@ interface VeyluneState {
   directorStateTimeSec: number;
   activeHaunting: ActiveHaunting | null;
   activeStillReader: ActiveStillReader | null;
+  activeInkThing: ActiveInkThing | null;
   fallingBooks: ActiveFallingBook[];
   lastDirectorEvent: string | null;
   directorHushActive: boolean;
@@ -399,6 +406,12 @@ interface VeyluneState {
   markHauntingLookedAt: () => void;
   dismissHaunting: (reason: HauntingDismissReason) => void;
   emitWatcherBlinkCue: (x: number, y: number, z: number) => void;
+  triggerInkThingFromBook: (
+    bookKey: string,
+    isEdited: boolean,
+    source: 'opened' | 'written'
+  ) => void;
+  stepInkThing: (dt: number) => void;
   sitOnChair: (chair: SeatedState) => void;
   standUp: () => void;
   setHoveredInteractable: (item: HoveredInteractable | null) => void;
@@ -613,6 +626,7 @@ export const useVeyluneStore = create<VeyluneState>((set, get) => ({
   directorStateTimeSec: 0,
   activeHaunting: directorEngine.activeHaunting,
   activeStillReader: directorEngine.activeStillReader,
+  activeInkThing: null,
   fallingBooks: directorEngine.activeFallingBooks,
   lastDirectorEvent: directorEngine.lastEventSummary,
   directorHushActive: directorEngine.prePeakHushActive || directorEngine.state === 'Peak',
@@ -751,6 +765,7 @@ export const useVeyluneStore = create<VeyluneState>((set, get) => ({
         currentFloor: nextFloor,
         dread: round2(directorEngine.dread),
         directorSignals: { ...directorEngine.lastSignals },
+        activeInkThing: state.currentFloor !== nextFloor ? null : state.activeInkThing,
       };
     }),
   setPlayerCoords: (x, z) =>
@@ -773,6 +788,7 @@ export const useVeyluneStore = create<VeyluneState>((set, get) => ({
       placementDraft: null,
       activeHaunting: null,
       activeStillReader: null,
+      activeInkThing: null,
     });
   },
   clearTeleport: () => set({ teleportRequest: null }),
@@ -1030,6 +1046,33 @@ export const useVeyluneStore = create<VeyluneState>((set, get) => ({
       }
     }
   },
+  triggerInkThingFromBook: (bookKey, isEdited, source) => {
+    const s = get();
+    if (!canSpawnInkThingFromBook({ bookKey, isEdited }, s.currentFloor)) return;
+    if (s.scareIntensity === 'off') return;
+    const ink = createActiveInkThing({
+      bookKey,
+      floor: s.currentFloor,
+      x: s.playerCoords[0],
+      z: s.playerCoords[1],
+      source,
+    });
+    set({
+      activeInkThing: ink,
+      activeSubtitle: s.whisperSubtitles
+        ? {
+            text: '[wet ink beads upward from the page]',
+            expiresAt: directorEngine.sessionTimeSec + 3.2,
+          }
+        : s.activeSubtitle,
+    });
+  },
+  stepInkThing: (dt) =>
+    set((state) => {
+      if (!state.activeInkThing) return state;
+      const next = stepActiveInkThing(state.activeInkThing, dt);
+      return next === state.activeInkThing ? state : { activeInkThing: next };
+    }),
   sitOnChair: (seatedChair) => {
     dismissBlockedEntities();
     set({
@@ -1136,6 +1179,7 @@ export const useVeyluneStore = create<VeyluneState>((set, get) => ({
     if (openBook.bookKey === FORBIDDEN_BOOK_KEY) {
       get().triggerDreadSignal('rule_broken', 'Forbidden book opened', 'forbidden_book');
     }
+    get().triggerInkThingFromBook(openBook.bookKey, openBook.isEdited, 'opened');
     get().dispatchTaskEvent({
       kind: 'book_opened',
       bookKey: openBook.bookKey,
