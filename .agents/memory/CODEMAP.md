@@ -1,0 +1,38 @@
+# CODEMAP (filled by step 0.1; one line per file: path — role — key exports)
+
+## Game / 3D
+- `src/game/VeyluneCanvas.tsx` — Three.js Canvas root, lighting, post-processing (Bloom, Vignette, Noise), scene composition — `VeyluneCanvas`
+- `src/game/PlayerController.tsx` — First-person pointer-lock movement, sprint/jump, collision, raycast interaction, seating — `PlayerController`
+- `src/game/InfiniteLibrary.tsx` — 3x3 chunk room renderer (shelves, books, desks, chairs, candles, rubble, interactables) — `InfiniteLibrary`
+- `src/game/StarterHall.tsx` — Unused/starter hall scene with bookshelves and sparkles — `StarterHall`
+- `src/game/HandCandle.tsx` — First-person held candle mesh, sway, dynamic candle light — `HandCandle`
+- `src/game/FlameShader.tsx` — Shared flame plane geometry, custom GLSL shader materials, flicker clock/sampler — `getSharedFlameGeometry`, `getSharedWorldFlameMaterial`, `createHandFlameMaterial`, `GlobalFlameClock`, `sampleCandleFlicker`, `AnimatedCandleFlame`
+- `src/game/FloatingLetter.tsx` — Floating glowing parchment letter mesh and hover highlight — `FloatingLetter`
+- `src/game/Hauntings.tsx` — Timer/look-based shadow figure and watching-eyes scares — `Hauntings`
+- `src/game/HellEvent.tsx` — Timed hell/fire hallucination event overlay in 3D scene — `HellEvent`
+- `src/game/Jonakis.tsx` — Floating firefly/wisp particles around player — `Jonakis`
+- `src/game/textures.ts` — Procedural canvas textures for stone, wood, paper, cloth — `DreamTextures`, `getDreamTextures`
+
+## Core Logic, Lore & Data
+- `src/lib/world.ts` — Deterministic seeded room generator, chunk coords, colliders, book passages, drifting placement — `WORLD_SEED`, `CHUNK_SIZE`, `WALL_HEIGHT`, `getChunkCoords`, `hash2D`, `getChunkLayout`, `isWorldBlocked`, `findSafeSpawnNear`, `pickRandomDriftingPlacement`, `getBookPassage`
+- `src/lib/lore.ts` — Procedural lore letter templates, darkness vigil & silent seat special letters, forbidden book — `getLoreLettersForChunk`, `createDarknessVigilLetter`, `createSilentSeatLetter`, `FORBIDDEN_BOOK_KEY`, `FORBIDDEN_BOOK_DATA`
+- `src/lib/supabase.ts` — Supabase client and CRUD helpers for letters, world states (lights/drawers), and books — `isSupabaseConfigured`, `supabase`, `Letter`, `WorldStateRecord`, `BookRecord`, `fetchLettersNearChunk`, `saveLetter`, `fetchWorldStatesNearChunk`, `upsertWorldState`, `fetchBooksNearChunk`, `saveBookEdit`
+- `src/store/useVeyluneStore.ts` — Zustand global game state (player, candle, seated, hovered/open letter/book, navigator, teleport) — `useVeyluneStore`
+
+## UI & Routes
+- `src/routes/index.tsx` — Main `/` route mounting lazy `VeyluneCanvas`, HUD overlays, modals — `Route`
+- `src/routes/__root.tsx` — TanStack Router root shell, head metadata, CSS import — `Route`
+- `src/routes/about.tsx` — Static `/about` route — `Route`
+- `src/router.tsx` — TanStack Router setup — `getRouter`
+- `src/routeTree.gen.ts` — Auto-generated TanStack route tree — `routeTree`
+- `src/components/LetterReader.tsx` — Modal to read selected/lore/player letter — `LetterReader`
+- `src/components/LetterWriter.tsx` — Modal to compose and save a new letter (at spot or drifting) — `LetterWriter`
+- `src/components/BookReader.tsx` — Modal to read and rewrite shelf/floor books — `BookReader`
+- `src/components/CoordinateNavigator.tsx` — Teleport UI modal by `(x, y, z)` coordinates — `CoordinateNavigator`
+- `src/components/Header.tsx` — Template navigation header — `Header`
+- `src/components/Footer.tsx` — Template footer — `Footer`
+- `src/components/ThemeToggle.tsx` — Template light/dark/auto theme toggle — `ThemeToggle`
+- `src/styles.css` — Tailwind CSS v4 entry and typography fonts — (CSS)
+
+## Audio
+- (none yet; planned in Phase 1)
