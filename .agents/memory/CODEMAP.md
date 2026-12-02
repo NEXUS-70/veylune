@@ -2,6 +2,7 @@
 
 ## Game / 3D
 - `src/game/VeyluneCanvas.tsx` — Three.js Canvas root, lighting, post-processing (Bloom, Vignette, Noise), scene composition — `VeyluneCanvas`
+- `src/game/DebugProbe.tsx` — R3F WebGL stats, light count, and cache size sampler for F3 overlay — `DebugProbe`
 - `src/game/PlayerController.tsx` — First-person pointer-lock movement, sprint/jump, collision, raycast interaction, seating — `PlayerController`
 - `src/game/InfiniteLibrary.tsx` — 3x3 chunk room renderer (shelves, books, desks, chairs, candles, rubble, interactables) — `InfiniteLibrary`
 - `src/game/StarterHall.tsx` — Unused/starter hall scene with bookshelves and sparkles — `StarterHall`
@@ -14,8 +15,9 @@
 - `src/game/textures.ts` — Procedural canvas textures for stone, wood, paper, cloth — `DreamTextures`, `getDreamTextures`
 
 ## Core Logic, Lore & Data
-- `src/lib/world.ts` — Deterministic seeded room generator, chunk coords, colliders, book passages, drifting placement — `WORLD_SEED`, `CHUNK_SIZE`, `WALL_HEIGHT`, `getChunkCoords`, `hash2D`, `getChunkLayout`, `isWorldBlocked`, `findSafeSpawnNear`, `pickRandomDriftingPlacement`, `getBookPassage`
-- `src/lib/lore.ts` — Procedural lore letter templates, darkness vigil & silent seat special letters, forbidden book — `getLoreLettersForChunk`, `createDarknessVigilLetter`, `createSilentSeatLetter`, `FORBIDDEN_BOOK_KEY`, `FORBIDDEN_BOOK_DATA`
+- `src/lib/world.ts` — Deterministic seeded room generator, chunk coords, colliders, book passages, drifting placement — `WORLD_SEED`, `CHUNK_SIZE`, `WALL_HEIGHT`, `getChunkCoords`, `hash2D`, `getChunkLayout`, `getLayoutCacheSize`, `isWorldBlocked`, `findSafeSpawnNear`, `pickRandomDriftingPlacement`, `getBookPassage`
+- `src/lib/lore.ts` — Procedural lore letter templates, darkness vigil & silent seat special letters, forbidden book — `getLoreLettersForChunk`, `getLoreChunkCacheSize`, `createDarknessVigilLetter`, `createSilentSeatLetter`, `FORBIDDEN_BOOK_KEY`, `FORBIDDEN_BOOK_DATA`
+- `src/lib/perfMetrics.ts` — Mutable per-frame telemetry buffer read by DebugOverlay — `PerfMetrics`, `perfMetrics`
 - `src/lib/supabase.ts` — Supabase client and CRUD helpers for letters, world states (lights/drawers), and books — `isSupabaseConfigured`, `supabase`, `Letter`, `WorldStateRecord`, `BookRecord`, `fetchLettersNearChunk`, `saveLetter`, `fetchWorldStatesNearChunk`, `upsertWorldState`, `fetchBooksNearChunk`, `saveBookEdit`
 - `src/store/useVeyluneStore.ts` — Zustand global game state (player, candle, seated, hovered/open letter/book, navigator, teleport) — `useVeyluneStore`
 
@@ -29,6 +31,7 @@
 - `src/components/LetterWriter.tsx` — Modal to compose and save a new letter (at spot or drifting) — `LetterWriter`
 - `src/components/BookReader.tsx` — Modal to read and rewrite shelf/floor books — `BookReader`
 - `src/components/CoordinateNavigator.tsx` — Teleport UI modal by `(x, y, z)` coordinates — `CoordinateNavigator`
+- `src/components/DebugOverlay.tsx` — Toggleable F3 performance, light, and cache HUD overlay — `DebugOverlay`
 - `src/components/Header.tsx` — Template navigation header — `Header`
 - `src/components/Footer.tsx` — Template footer — `Footer`
 - `src/components/ThemeToggle.tsx` — Template light/dark/auto theme toggle — `ThemeToggle`

@@ -1,0 +1,604 @@
+export const WORLD_SEED = 'VEYLUNE_NOCTURNE_V6';
+export const CHUNK_SIZE = 18;
+export const WALL_HEIGHT = 9.2;
+
+export type RoomArchetype =
+  | 'grand_nave'
+  | 'rotunda_parlor'
+  | 'labyrinth_stacks'
+  | 'whisper_gallery'
+  | 'twilight_study';
+
+export type DrawerItemKind =
+  | 'empty'
+  | 'scroll'
+  | 'key'
+  | 'watch'
+  | 'ink_bottle'
+  | 'candle_stub'
+  | 'journal'
+  | 'spectacles'
+  | 'mini_skull';
+
+export interface ColliderBox {
+  minX: number;
+  maxX: number;
+  minZ: number;
+  maxZ: number;
+}
+
+export interface ChairPlacement {
+  id: string;
+  localX: number;
+  localZ: number;
+  rotY: number;
+  worldX: number;
+  worldZ: number;
+  lookX: number;
+  lookZ: number;
+  broken: boolean;
+}
+
+export interface ShelfPlacement {
+  id: string;
+  localX: number;
+  localZ: number;
+  rotY: number;
+  tiltZ: number;
+}
+
+export interface DeskPlacement {
+  id: string;
+  localX: number;
+  localZ: number;
+  rotY: number;
+  drawerItems: DrawerItemKind[];
+  hasSkullCandle: boolean;
+}
+
+export interface LooseFloorBook {
+  id: string;
+  x: number;
+  z: number;
+  rotY: number;
+  color: string;
+}
+
+export interface RubbleChunk {
+  x: number;
+  z: number;
+  scale: number;
+  rotY: number;
+}
+
+export interface HangingChain {
+  start: [number, number, number];
+  end: [number, number, number];
+  sag: number;
+  links: number;
+}
+
+export interface SkullPlacement {
+  x: number;
+  y: number;
+  z: number;
+  rotY: number;
+  scale: number;
+  withCandle: boolean;
+  lightId?: string;
+}
+
+export interface ChunkLayout {
+  cx: number;
+  cz: number;
+  worldX: number;
+  worldZ: number;
+  archetype: RoomArchetype;
+  hasNorthArch: boolean;
+  hasWestArch: boolean;
+  hasChandelier: boolean;
+  hasBalcony: boolean;
+  hasCobwebs: boolean;
+  northPaintingIdx: number;
+  westPaintingIdx: number;
+  desks: DeskPlacement[];
+  chairs: ChairPlacement[];
+  shelves: ShelfPlacement[];
+  candelabras: Array<{ id: string; x: number; z: number }>;
+  bookStacks: Array<{ x: number; z: number; rotY: number; count: number }>;
+  looseBooks: LooseFloorBook[];
+  rubble: RubbleChunk[];
+  chains: HangingChain[];
+  skulls: SkullPlacement[];
+  colliders: ColliderBox[];
+  roomLightIds: string[];
+}
+
+export function getChunkCoords(x: number, y: number, z: number) {
+  return {
+    cx: Math.floor((x + CHUNK_SIZE / 2) / CHUNK_SIZE),
+    cy: Math.floor(y / WALL_HEIGHT),
+    cz: Math.floor((z + CHUNK_SIZE / 2) / CHUNK_SIZE),
+  };
+}
+
+export function hash2D(cx: number, cz: number, salt = 0): number {
+  let h = 2166136261 ^ (cx * 374761393) ^ (cz * 668265263) ^ (salt * 1442695041);
+  for (let i = 0; i < WORLD_SEED.length; i++) {
+    h ^= WORLD_SEED.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return (h >>> 0) / 4294967295;
+}
+
+const DRAWER_LOOT_POOL: DrawerItemKind[] = [
+  'empty',
+  'scroll',
+  'key',
+  'watch',
+  'ink_bottle',
+  'candle_stub',
+  'journal',
+  'spectacles',
+  'mini_skull',
+];
+
+const LOOSE_BOOK_COLORS = ['#18151d', '#2b1c38', '#8a713c', '#cfc4ae', '#1f1826'];
+
+const layoutCache = new Map<string, ChunkLayout>();
+
+/** Returns the number of cached room layouts (used by F3 debug overlay). */
+export function getLayoutCacheSize(): number {
+  return layoutCache.size;
+}
+
+export function getChunkLayout(cx: number, cz: number): ChunkLayout {
+  const key = `${cx}_${cz}`;
+  const cached = layoutCache.get(key);
+  if (cached) return cached;
+
+  const worldX = cx * CHUNK_SIZE;
+  const worldZ = cz * CHUNK_SIZE;
+
+  const r1 = hash2D(cx, cz, 1);
+  const r2 = hash2D(cx, cz, 2);
+  const r3 = hash2D(cx, cz, 3);
+  const r4 = hash2D(cx, cz, 4);
+
+  let archetype: RoomArchetype;
+  if (cx === 0 && cz === 0) {
+    archetype = 'grand_nave';
+  } else if (r1 < 0.24) {
+    archetype = 'grand_nave';
+  } else if (r1 < 0.44) {
+    archetype = 'rotunda_parlor';
+  } else if (r1 < 0.66) {
+    archetype = 'labyrinth_stacks';
+  } else if (r1 < 0.84) {
+    archetype = 'whisper_gallery';
+  } else {
+    archetype = 'twilight_study';
+  }
+
+  const hasNorthArch = (cx === 0 && cz === 0) || r3 > 0.3;
+  const hasWestArch = (cx === 0 && cz === 0) || r4 > 0.3;
+  const hasChandelier =
+    archetype === 'grand_nave' ||
+    archetype === 'rotunda_parlor' ||
+    (archetype === 'twilight_study' && r2 > 0.22) ||
+    r2 > 0.55;
+  const hasBalcony =
+    archetype === 'grand_nave' || archetype === 'whisper_gallery' || (cx === 0 && cz === 0);
+  const hasCobwebs = hash2D(cx, cz, 9) > 0.18;
+
+  const northPaintingIdx = Math.floor(hash2D(cx, cz, 91) * 6);
+  const westPaintingIdx = Math.floor(hash2D(cx, cz, 92) * 6);
+
+  const desks: DeskPlacement[] = [];
+  const chairs: ChairPlacement[] = [];
+  const shelves: ShelfPlacement[] = [];
+  const candelabras: Array<{ id: string; x: number; z: number }> = [];
+  const colliders: ColliderBox[] = [];
+  const roomLightIds: string[] = [];
+  const pad = 0.44;
+
+  if (hasChandelier) roomLightIds.push(`${key}_chandelier`);
+  if (hasNorthArch) roomLightIds.push(`${key}_sconce_n`);
+  if (hasWestArch) roomLightIds.push(`${key}_sconce_w`);
+
+  const addChair = (idx: number, lx: number, lz: number, rotY: number, allowBroken = true) => {
+    const wx = worldX + lx;
+    const wz = worldZ + lz;
+    const broken =
+      allowBroken && !(cx === 0 && cz === 0 && idx === 0) && hash2D(cx, cz, 200 + idx) > 0.8;
+    chairs.push({
+      id: `${key}_chair_${idx}`,
+      localX: lx,
+      localZ: lz,
+      rotY,
+      worldX: wx,
+      worldZ: wz,
+      lookX: wx + Math.sin(rotY) * 2.5,
+      lookZ: wz + Math.cos(rotY) * 2.5,
+      broken,
+    });
+  };
+
+  const addShelf = (idx: number, lx: number, lz: number, rotY: number) => {
+    const tiltSeed = hash2D(cx, cz, 300 + idx);
+    const tiltZ = tiltSeed > 0.86 ? (tiltSeed > 0.93 ? 0.028 : -0.025) : 0;
+    shelves.push({ id: `${key}_shelf_${idx}`, localX: lx, localZ: lz, rotY, tiltZ });
+    const isRotated = Math.abs(Math.sin(rotY)) > 0.5;
+    const hw = isRotated ? 1.38 : 0.4;
+    const hd = isRotated ? 0.4 : 1.38;
+    colliders.push({
+      minX: worldX + lx - hw - pad,
+      maxX: worldX + lx + hw + pad,
+      minZ: worldZ + lz - hd - pad,
+      maxZ: worldZ + lz + hd + pad,
+    });
+  };
+
+  const addDesk = (idx: number, lx: number, lz: number, rotY: number) => {
+    const drawerItems: DrawerItemKind[] = [];
+    for (let d = 0; d < 6; d++) {
+      const h = hash2D(cx, cz, 400 + idx * 10 + d);
+      if (cx === 0 && cz === 0 && idx === 0) {
+        drawerItems.push(DRAWER_LOOT_POOL[1 + (d % (DRAWER_LOOT_POOL.length - 1))]);
+      } else if (h < 0.2) {
+        drawerItems.push('empty');
+      } else {
+        const pick = 1 + Math.floor(((h - 0.2) / 0.8) * (DRAWER_LOOT_POOL.length - 1));
+        drawerItems.push(DRAWER_LOOT_POOL[Math.min(DRAWER_LOOT_POOL.length - 1, pick)]);
+      }
+    }
+    const deskId = `${key}_desk_${idx}`;
+    const hasSkullCandle = (cx === 0 && cz === 0 && idx === 0) || hash2D(cx, cz, 450 + idx) > 0.52;
+    desks.push({ id: deskId, localX: lx, localZ: lz, rotY, drawerItems, hasSkullCandle });
+    roomLightIds.push(`${deskId}_candles`);
+
+    const isRotated = Math.abs(Math.sin(rotY)) > 0.5;
+    const hw = isRotated ? 0.66 : 1.26;
+    const hd = isRotated ? 1.26 : 0.66;
+    colliders.push({
+      minX: worldX + lx - hw - pad,
+      maxX: worldX + lx + hw + pad,
+      minZ: worldZ + lz - hd - pad,
+      maxZ: worldZ + lz + hd + pad,
+    });
+  };
+
+  const addCandelabra = (idx: number, x: number, z: number) => {
+    const id = `${key}_cand_${idx}`;
+    candelabras.push({ id, x, z });
+    roomLightIds.push(id);
+  };
+
+  // Structural corner piers
+  const corner = 7.45;
+  for (const sx of [-1, 1]) {
+    for (const sz of [-1, 1]) {
+      const px = worldX + sx * corner;
+      const pz = worldZ + sz * corner;
+      colliders.push({
+        minX: px - 0.72 - pad,
+        maxX: px + 0.72 + pad,
+        minZ: pz - 0.72 - pad,
+        maxZ: pz + 0.72 + pad,
+      });
+    }
+  }
+
+  // Arched dividing walls
+  const half = CHUNK_SIZE / 2;
+  if (hasNorthArch) {
+    const wz = worldZ - half;
+    colliders.push(
+      { minX: worldX - half, maxX: worldX - 2.6 + pad, minZ: wz - 0.3 - pad, maxZ: wz + 0.3 + pad },
+      { minX: worldX + 2.6 - pad, maxX: worldX + half, minZ: wz - 0.3 - pad, maxZ: wz + 0.3 + pad }
+    );
+  }
+  if (hasWestArch) {
+    const wx = worldX - half;
+    colliders.push(
+      { minX: wx - 0.3 - pad, maxX: wx + 0.3 + pad, minZ: worldZ - half, maxZ: worldZ - 2.6 + pad },
+      { minX: wx - 0.3 - pad, maxX: wx + 0.3 + pad, minZ: worldZ + 2.6 - pad, maxZ: worldZ + half }
+    );
+  }
+
+  // Richer, fuller room layouts so no room feels bare
+  if (archetype === 'grand_nave') {
+    addDesk(0, 0, -0.4, 0);
+    addChair(0, 0, 1.05, Math.PI, false);
+    addChair(1, -4.4, -4.4, 0.75, true);
+    addChair(2, 4.4, 4.4, -2.35, true);
+    addShelf(0, -6.0, -3.5, 0);
+    addShelf(1, -6.0, 3.5, 0);
+    addShelf(2, 6.0, -3.5, 0);
+    addShelf(3, 6.0, 3.5, 0);
+    addCandelabra(0, -5.0, -5.6);
+    addCandelabra(1, 5.0, 5.6);
+  } else if (archetype === 'rotunda_parlor') {
+    addDesk(0, 0, 0, Math.PI / 4);
+    addChair(0, -2.3, -2.3, 0.78, false);
+    addChair(1, 2.3, -2.3, -0.78);
+    addChair(2, 2.3, 2.3, -2.35);
+    addChair(3, -2.3, 2.3, 2.35);
+    addShelf(0, -5.6, -5.0, Math.PI / 4);
+    addShelf(1, 5.6, -5.0, -Math.PI / 4);
+    addShelf(2, 5.6, 5.0, Math.PI / 4);
+    addShelf(3, -5.6, 5.0, -Math.PI / 4);
+    addCandelabra(0, 0, -4.4);
+    addCandelabra(1, 0, 4.4);
+  } else if (archetype === 'labyrinth_stacks') {
+    addShelf(0, -4.5, -4.0, 0);
+    addShelf(1, -4.5, 4.0, 0);
+    addShelf(2, 4.5, -4.0, 0);
+    addShelf(3, 4.5, 4.0, 0);
+    addShelf(4, -3.8, -5.8, Math.PI / 2);
+    addShelf(5, 3.8, 5.8, Math.PI / 2);
+    addDesk(0, 0, 0, r2 > 0.5 ? Math.PI / 2 : 0);
+    addChair(0, r2 > 0.5 ? 1.45 : 0, r2 > 0.5 ? 0 : 1.45, r2 > 0.5 ? -Math.PI / 2 : Math.PI, false);
+    addCandelabra(0, -2.2, -2.5);
+  } else if (archetype === 'whisper_gallery') {
+    addShelf(0, -6.1, -3.2, 0);
+    addShelf(1, -6.1, 3.2, 0);
+    addShelf(2, 6.1, -3.2, 0);
+    addShelf(3, 6.1, 3.2, 0);
+    addDesk(0, -3.5, -4.0, Math.PI / 2);
+    addChair(0, -2.1, -4.0, -Math.PI / 2, false);
+    addChair(1, 4.0, 4.0, -2.35, true);
+    addCandelabra(0, -4.6, 4.6);
+    addCandelabra(1, 4.6, -4.6);
+  } else {
+    addDesk(0, -3.2, -2.6, 0.2);
+    addChair(0, -3.0, -1.2, Math.PI + 0.2, false);
+    addDesk(1, 3.4, 2.8, -2.9);
+    addChair(1, 3.2, 1.4, 0.2, true);
+    addShelf(0, -6.0, 3.4, 0);
+    addShelf(1, 6.0, -3.4, 0);
+    addShelf(2, 3.8, -6.0, Math.PI / 2);
+    addShelf(3, -3.8, 6.0, Math.PI / 2);
+    addCandelabra(0, 0, 0);
+  }
+
+  // Book stacks
+  const bookStacks: Array<{ x: number; z: number; rotY: number; count: number }> = [];
+  const stackAnchors: Array<[number, number]> = [
+    [-5.5, -5.7],
+    [5.6, -5.5],
+    [-5.4, 5.6],
+    [5.5, 5.4],
+    [-2.5, 3.3],
+    [2.6, -3.2],
+  ];
+  const stackCount = 3 + Math.floor(hash2D(cx, cz, 33) * 3);
+  for (let i = 0; i < stackCount; i++) {
+    const [ax, az] = stackAnchors[i % stackAnchors.length];
+    bookStacks.push({
+      x: ax + (hash2D(cx, cz, 40 + i) - 0.5) * 0.55,
+      z: az + (hash2D(cx, cz, 50 + i) - 0.5) * 0.55,
+      rotY: hash2D(cx, cz, 60 + i) * Math.PI * 2,
+      count: 3 + Math.floor(hash2D(cx, cz, 70 + i) * 5),
+    });
+  }
+
+  // Physical kickable floor books
+  const looseBooks: LooseFloorBook[] = [];
+  const looseCount = 4 + Math.floor(hash2D(cx, cz, 88) * 3);
+  for (let i = 0; i < looseCount; i++) {
+    looseBooks.push({
+      id: `${key}_lb_${i}`,
+      x: (hash2D(cx, cz, 510 + i) - 0.5) * 9.5,
+      z: (hash2D(cx, cz, 530 + i) - 0.5) * 9.5,
+      rotY: hash2D(cx, cz, 550 + i) * Math.PI * 2,
+      color: LOOSE_BOOK_COLORS[i % LOOSE_BOOK_COLORS.length],
+    });
+  }
+
+  // Weathered rubble
+  const rubble: RubbleChunk[] = [];
+  const rubbleCount = 3 + Math.floor(hash2D(cx, cz, 600) * 4);
+  for (let i = 0; i < rubbleCount; i++) {
+    const sx = i % 2 === 0 ? -1 : 1;
+    const sz = i % 4 < 2 ? -1 : 1;
+    rubble.push({
+      x: sx * (5.8 + hash2D(cx, cz, 610 + i) * 1.1),
+      z: sz * (5.8 + hash2D(cx, cz, 620 + i) * 1.1),
+      scale: 0.08 + hash2D(cx, cz, 630 + i) * 0.14,
+      rotY: hash2D(cx, cz, 640 + i) * Math.PI * 2,
+    });
+  }
+
+  // Hanging iron chains draped across pillars & ceilings throughout the library
+  const chains: HangingChain[] = [];
+  if ((cx === 0 && cz === 0) || hash2D(cx, cz, 801) > 0.25) {
+    chains.push({
+      start: [-6.8, 6.4, -6.8],
+      end: [6.8, 6.4, -6.8],
+      sag: 1.35,
+      links: 24,
+    });
+  }
+  if ((cx === 0 && cz === 0) || hash2D(cx, cz, 802) > 0.35) {
+    chains.push({
+      start: [-6.8, 6.2, 6.8],
+      end: [-6.8, 6.2, -6.8],
+      sag: 1.25,
+      links: 22,
+    });
+  }
+  if (hash2D(cx, cz, 803) > 0.45) {
+    // Vertical hanging ceiling chain dangling in shadowed corner
+    const sx = hash2D(cx, cz, 804) > 0.5 ? 5.2 : -5.2;
+    const sz = hash2D(cx, cz, 805) > 0.5 ? 5.2 : -5.2;
+    chains.push({
+      start: [sx, WALL_HEIGHT - 0.1, sz],
+      end: [sx, 3.6 + hash2D(cx, cz, 806) * 1.8, sz],
+      sag: 0,
+      links: 14,
+    });
+  }
+
+  // Scattered skulls resting on pillar ledges, book stacks, and shadowed corners
+  const skulls: SkullPlacement[] = [];
+  if (cx === 0 && cz === 0) {
+    skulls.push({
+      x: -5.5,
+      y: 0.28,
+      z: -5.6,
+      rotY: 0.72,
+      scale: 1.0,
+      withCandle: true,
+      lightId: `${key}_skull_0`,
+    });
+    roomLightIds.push(`${key}_skull_0`);
+  } else if (hash2D(cx, cz, 850) > 0.42) {
+    const sx = hash2D(cx, cz, 851) > 0.5 ? 5.6 : -5.6;
+    const sz = hash2D(cx, cz, 852) > 0.5 ? -5.5 : 5.5;
+    const withCandle = hash2D(cx, cz, 853) > 0.5;
+    const lightId = withCandle ? `${key}_skull_0` : undefined;
+    if (lightId) roomLightIds.push(lightId);
+    skulls.push({
+      x: sx,
+      y: 0.14,
+      z: sz,
+      rotY: hash2D(cx, cz, 854) * Math.PI * 2,
+      scale: 0.92 + hash2D(cx, cz, 855) * 0.22,
+      withCandle,
+      lightId,
+    });
+  }
+
+  const layout: ChunkLayout = {
+    cx,
+    cz,
+    worldX,
+    worldZ,
+    archetype,
+    hasNorthArch,
+    hasWestArch,
+    hasChandelier,
+    hasBalcony,
+    hasCobwebs,
+    northPaintingIdx,
+    westPaintingIdx,
+    desks,
+    chairs,
+    shelves,
+    candelabras,
+    bookStacks,
+    looseBooks,
+    rubble,
+    chains,
+    skulls,
+    colliders,
+    roomLightIds,
+  };
+
+  layoutCache.set(key, layout);
+  return layout;
+}
+
+export function isWorldBlocked(x: number, z: number): boolean {
+  const { cx, cz } = getChunkCoords(x, 0, z);
+  for (let dx = -1; dx <= 1; dx++) {
+    for (let dz = -1; dz <= 1; dz++) {
+      const layout = getChunkLayout(cx + dx, cz + dz);
+      for (const b of layout.colliders) {
+        if (x > b.minX && x < b.maxX && z > b.minZ && z < b.maxZ) {
+          return true;
+        }
+      }
+    }
+  }
+  return false;
+}
+
+export function findSafeSpawnNear(targetX: number, targetZ: number): [number, number] {
+  if (!isWorldBlocked(targetX, targetZ)) return [targetX, targetZ];
+  for (let r = 1.4; r <= 7; r += 0.7) {
+    for (let a = 0; a < 12; a++) {
+      const angle = (a / 12) * Math.PI * 2;
+      const sx = targetX + Math.cos(angle) * r;
+      const sz = targetZ + Math.sin(angle) * r;
+      if (!isWorldBlocked(sx, sz)) return [sx, sz];
+    }
+  }
+  return [0, 4.4];
+}
+
+export function pickRandomDriftingPlacement(excludeCx: number, excludeCz: number): {
+  position: [number, number, number];
+  rotation: [number, number, number];
+  placementType: 'surface' | 'floating';
+} {
+  let rx = excludeCx;
+  let rz = excludeCz;
+  while (rx === excludeCx && rz === excludeCz) {
+    rx = Math.floor(Math.random() * 61) - 30;
+    rz = Math.floor(Math.random() * 61) - 30;
+  }
+
+  const layout = getChunkLayout(rx, rz);
+
+  if (layout.desks.length > 0 && Math.random() > 0.45) {
+    const d = layout.desks[0];
+    return {
+      position: [layout.worldX + d.localX, 0.94, layout.worldZ + d.localZ],
+      rotation: [-Math.PI / 2, (Math.random() - 0.5) * 0.6, 0],
+      placementType: 'surface',
+    };
+  }
+
+  const [sx, sz] = findSafeSpawnNear(
+    layout.worldX + (Math.random() - 0.5) * 8,
+    layout.worldZ + (Math.random() - 0.5) * 8
+  );
+  return {
+    position: [sx, 1.35 + Math.random() * 0.9, sz],
+    rotation: [0, Math.random() * Math.PI * 2, 0],
+    placementType: 'floating',
+  };
+}
+
+const BOOK_TITLES = [
+  'On Lanterns That Outlive Their Keepers',
+  'Margins of the Third Hall',
+  'Letters Never Posted in Winter',
+  'Index of Quiet Rooms',
+  'The Velvet Hour',
+  'A Brief Atlas of Forgotten Stairs',
+  'Notes Left Between Chapters',
+  'Of Dust, Wax, and Still Air',
+  'Seven Corridors Before Dawn',
+  'The Unfinished Ledger',
+];
+
+const BOOK_EXCERPTS = [
+  'Whoever walks far enough past the fourth arch begins to hear the silence breathe. Leave a small word behind; someone will need it long after your lantern burns low.',
+  'The pages here were never numbered. Every shelf remembers the weight of hands that paused, read a single sentence, and walked on without a sound.',
+  'Do not hurry through the dark corridors. The light you carry is small on purpose—some things are kinder when met one step at a time.',
+  'On the margin, someone wrote in faded ochre ink: "If you find this room again, know that I sat in the corner chair until the wax cooled."',
+  'Between the tall bindings of black linen lies a folded slip of ivory paper. The handwriting is steady, unhurried, and meant for whoever opened it today.',
+  'Certain chandeliers burn for decades without smoke, until a wanderer reaches up and grants them rest.',
+  'We collect rooms we have never seen before, yet recognize the moment our shadow crosses the threshold.',
+  'A library without walls does not keep secrets to hide them—it keeps them safe until the right stranger pulls the spine.',
+];
+
+export function getBookPassage(bookKey: string): { title: string; author: string; excerpt: string } {
+  let h = 2166136261;
+  for (let i = 0; i < bookKey.length; i++) {
+    h ^= bookKey.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  const idx = h >>> 0;
+  const title = BOOK_TITLES[idx % BOOK_TITLES.length];
+  const excerpt = BOOK_EXCERPTS[(idx >>> 4) % BOOK_EXCERPTS.length];
+  const volume = ((idx >>> 8) % 89) + 1;
+  return {
+    title,
+    author: `Veylune Archive · Vol. ${volume}`,
+    excerpt,
+  };
+}
