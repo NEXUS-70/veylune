@@ -27,6 +27,10 @@ export interface DreamTextures {
   floor: THREE.CanvasTexture;
   floorRoughness: THREE.CanvasTexture;
   surfaceBump: THREE.CanvasTexture;
+  stoneNormal: THREE.CanvasTexture;
+  woodNormal: THREE.CanvasTexture;
+  woodRoughness: THREE.CanvasTexture;
+  decalStain: THREE.CanvasTexture;
   wall: THREE.CanvasTexture;
   pillar: THREE.CanvasTexture;
   ceiling: THREE.CanvasTexture;
@@ -36,6 +40,53 @@ export interface DreamTextures {
   rug: THREE.CanvasTexture;
   cobweb: THREE.CanvasTexture;
   paintings: THREE.CanvasTexture[];
+}
+
+function makeNormalTextureFromHeight(
+  size: number,
+  sampleHeight: (x: number, y: number, s: number) => number,
+  strength: number,
+  repeatX: number,
+  repeatY: number
+): THREE.CanvasTexture {
+  const height = new Float32Array(size * size);
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      height[y * size + x] = sampleHeight(x, y, size);
+    }
+  }
+  const tex = makeCanvasTexture(
+    size,
+    size,
+    (ctx, w, h) => {
+      const img = ctx.createImageData(w, h);
+      const data = img.data;
+      for (let y = 0; y < h; y++) {
+        const yUp = (y - 1 + h) % h;
+        const yDn = (y + 1) % h;
+        for (let x = 0; x < w; x++) {
+          const xL = (x - 1 + w) % w;
+          const xR = (x + 1) % w;
+          const dx = (height[y * w + xR] - height[y * w + xL]) * strength;
+          const dy = (height[yDn * w + x] - height[yUp * w + x]) * strength;
+          const nx = -dx;
+          const ny = -dy;
+          const nz = 1.0;
+          const invLen = 1 / Math.hypot(nx, ny, nz);
+          const idx = (y * w + x) * 4;
+          data[idx] = Math.max(0, Math.min(255, Math.round((nx * invLen * 0.5 + 0.5) * 255)));
+          data[idx + 1] = Math.max(0, Math.min(255, Math.round((ny * invLen * 0.5 + 0.5) * 255)));
+          data[idx + 2] = Math.max(0, Math.min(255, Math.round((nz * invLen * 0.5 + 0.5) * 255)));
+          data[idx + 3] = 255;
+        }
+      }
+      ctx.putImageData(img, 0, 0);
+    },
+    repeatX,
+    repeatY,
+    false
+  );
+  return tex;
 }
 
 let cached: DreamTextures | null = null;
@@ -621,10 +672,96 @@ export function getDreamTextures(): DreamTextures {
 
   const paintings = [0, 1, 2, 3, 4, 5].map((v) => createMoodyPainting(v));
 
+  const stoneNormal = makeNormalTextureFromHeight(
+    128,
+    (x, y, s) => {
+      const tileSize = s / 4;
+      const gx = x % tileSize;
+      const gy = y % tileSize;
+      const seam = gx < 2 || gy < 2 ? -0.45 : 0;
+      const grain = Math.sin(x * 0.7 + y * 0.4) * 0.14 + Math.cos(x * 1.9 - y * 1.3) * 0.08;
+      return seam + grain;
+    },
+    2.2,
+    4,
+    4
+  );
+
+  const woodNormal = makeNormalTextureFromHeight(
+    128,
+    (x, y) => {
+      const plank = x % 32 < 2 ? -0.38 : 0;
+      const rings = Math.sin(x * 0.55 + Math.sin(y * 0.09) * 2.2) * 0.16;
+      return plank + rings;
+    },
+    1.85,
+    2,
+    2
+  );
+
+  const woodRoughness = makeCanvasTexture(
+    128,
+    128,
+    (ctx, w, h) => {
+      ctx.fillStyle = '#8d8d8d';
+      ctx.fillRect(0, 0, w, h);
+      for (let x = 0; x < w; x += 32) {
+        ctx.fillStyle = x % 64 === 0 ? '#767676' : '#a4a4a4';
+        ctx.fillRect(x + 2, 0, 28, h);
+      }
+      for (let i = 0; i < 650; i++) {
+        const y = Math.random() * h;
+        const x = Math.random() * w;
+        const v = 90 + Math.floor(Math.random() * 95);
+        ctx.fillStyle = `rgb(${v},${v},${v})`;
+        ctx.fillRect(x, y, 2, 12);
+      }
+    },
+    2,
+    2,
+    false
+  );
+
+  const decalStain = makeCanvasTexture(
+    128,
+    128,
+    (ctx, w, h) => {
+      ctx.clearRect(0, 0, w, h);
+      const grad = ctx.createRadialGradient(w / 2, h / 2, 4, w / 2, h / 2, w * 0.48);
+      grad.addColorStop(0, 'rgba(255, 255, 255, 0.72)');
+      grad.addColorStop(0.55, 'rgba(215, 215, 215, 0.34)');
+      grad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, w, h);
+      // Fine crack/drip veins
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)';
+      ctx.lineWidth = 1.4;
+      for (let b = 0; b < 5; b++) {
+        ctx.beginPath();
+        let px = w / 2;
+        let py = h / 2;
+        ctx.moveTo(px, py);
+        const baseA = (b / 5) * Math.PI * 2 + 0.4;
+        for (let s = 1; s <= 4; s++) {
+          px += Math.cos(baseA + Math.sin(s * 2.1 + b) * 0.45) * 11;
+          py += Math.sin(baseA + Math.sin(s * 2.1 + b) * 0.45) * 11;
+          ctx.lineTo(px, py);
+        }
+        ctx.stroke();
+      }
+    },
+    1,
+    1
+  );
+
   cached = {
     floor,
     floorRoughness,
     surfaceBump,
+    stoneNormal,
+    woodNormal,
+    woodRoughness,
+    decalStain,
     wall,
     pillar,
     ceiling,

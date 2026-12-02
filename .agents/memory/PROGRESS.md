@@ -62,7 +62,7 @@ Format: `- [ ] id title | skill: <name> | done-when: <test>`. Tags: USER = needs
 - [x] 4.5 Horned Ones (seen only against fire) and Ink-things (from wet-ink books). | skill: veylune-realism | done-when: used only on Burn floors / wet-ink book
 - [x] 4.6 Tier 3 and Tier 4 scares: contact rules, pity timer, cooldowns, wire `resolveContact()` from wards. | skill: veylune-dread-director | done-when: contact scare rate matches the rules in a simulated 60 minute run
 - [x] 4.7 Hell event rebuilt as a story set piece on Burn floors (Brother Tomas thread). | skill: veylune-realism | done-when: photosensitivity mode removes rapid flicker
-- [ ] 4.8 Materials: normal/roughness for near surfaces, decals, light shafts, dust motes, grain/aberration scaling with dread, per-theme colour grade. | skill: veylune-realism | done-when: frame target still holds
+- [x] 4.8 Materials: normal/roughness for near surfaces, decals, light shafts, dust motes, grain/aberration scaling with dread, per-theme colour grade. | skill: veylune-realism | done-when: frame target still holds
 - [ ] GATE 4 Reality: fire believable in a screenshot, frame target holds with fire on screen.
 
 ## Phase 5 — Community and polish

@@ -1,9 +1,18 @@
 import { useEffect, useMemo } from 'react';
 import { Canvas } from '@react-three/fiber';
-import { EffectComposer, Bloom, Vignette, Noise } from '@react-three/postprocessing';
+import {
+  Bloom,
+  BrightnessContrast,
+  ChromaticAberration,
+  EffectComposer,
+  HueSaturation,
+  Noise,
+  Vignette,
+} from '@react-three/postprocessing';
 import { BlendFunction } from 'postprocessing';
 import * as THREE from 'three';
 import { InfiniteLibrary } from './InfiniteLibrary';
+import { AtmosphereEffects } from './AtmosphereEffects';
 import { FireV2 } from './FireV2';
 import { Jonakis } from './Jonakis';
 import { HandCandle } from './HandCandle';
@@ -17,6 +26,7 @@ import { PlayerController } from './PlayerController';
 import { DreadDirectorSystem } from './DreadDirectorSystem';
 import { DebugProbe } from './DebugProbe';
 import { setRoomToneForArchetype } from '../audio/audioEngine';
+import { computeDreadPostParams, getThemeColorGrade } from '../lib/atmosphereGrade';
 import { getLoreLettersForChunk } from '../lib/lore';
 import { getChunkLayout } from '../lib/world';
 import {
@@ -38,6 +48,18 @@ export default function VeyluneCanvas() {
   const hovered = useVeyluneStore((s) => s.hoveredInteractable);
   const debugOverlayOpen = useVeyluneStore((s) => s.debugOverlayOpen);
   const qualityPreset = useVeyluneStore((s) => s.qualityPreset);
+  const photosensitivityMode = useVeyluneStore((s) => s.photosensitivityMode);
+  const dreadBucket = useVeyluneStore((s) => Math.round(s.dread / 4) * 4);
+
+  const postParams = useMemo(
+    () => computeDreadPostParams(dreadBucket, photosensitivityMode, qualityPreset),
+    [dreadBucket, photosensitivityMode, qualityPreset]
+  );
+  const aberrationOffset = useMemo(
+    () => new THREE.Vector2(postParams.aberrationX, postParams.aberrationY),
+    [postParams.aberrationX, postParams.aberrationY]
+  );
+  const colorGrade = useMemo(() => getThemeColorGrade(currentFloor), [currentFloor]);
   const mergeLetters = useVeyluneStore((s) => s.mergeLetters);
   const addLetter = useVeyluneStore((s) => s.addLetter);
   const mergeWorldStates = useVeyluneStore((s) => s.mergeWorldStates);
@@ -129,6 +151,7 @@ export default function VeyluneCanvas() {
 
       <GlobalFlameClock />
       <InfiniteLibrary />
+      <AtmosphereEffects />
       <FireV2 />
       <Jonakis />
       <HandCandle />
@@ -151,7 +174,14 @@ export default function VeyluneCanvas() {
 
       <EffectComposer multisampling={0}>
         <Bloom mipmapBlur luminanceThreshold={0.95} intensity={0.78} radius={0.68} />
-        <Noise opacity={0.042} blendFunction={BlendFunction.SOFT_LIGHT} />
+        <ChromaticAberration
+          offset={aberrationOffset}
+          radialModulation={false}
+          modulationOffset={0.15}
+        />
+        <HueSaturation hue={colorGrade.hue} saturation={colorGrade.saturation} />
+        <BrightnessContrast brightness={colorGrade.brightness} contrast={colorGrade.contrast} />
+        <Noise opacity={postParams.grainOpacity} blendFunction={BlendFunction.SOFT_LIGHT} />
         <Vignette eskil={false} offset={0.22} darkness={0.78} />
       </EffectComposer>
     </Canvas>
