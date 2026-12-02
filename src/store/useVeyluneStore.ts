@@ -28,6 +28,10 @@ import {
   type ScareIntensity,
 } from '../lib/dreadDirector';
 import type { HintStrength } from '../lib/ledger';
+import {
+  FIRST_FORK_PLAQUE,
+  createAddressedToYouLetter,
+} from '../lib/firstFifteen';
 import { composeDeterministicLetter } from '../lib/letterEngine';
 import type { LetterThread } from '../lib/letterSchema';
 import { FORBIDDEN_BOOK_KEY } from '../lib/lore';
@@ -249,7 +253,7 @@ export interface HoveredBookSlot {
 }
 
 export interface HoveredInteractable {
-  type: 'letter' | 'chair' | 'light' | 'drawer' | 'bookshelf';
+  type: 'letter' | 'chair' | 'light' | 'drawer' | 'bookshelf' | 'plaque';
   id: string;
   label: string;
   data?: Record<string, unknown>;
@@ -333,6 +337,8 @@ interface VeyluneState {
   reduceHeadBob: boolean;
   whisperSubtitles: boolean;
   activeSubtitle: SubtitleState | null;
+  shownHints: Record<string, boolean>;
+  activeHintToast: SubtitleState | null;
 
   masterVolume: number;
   sfxVolume: number;
@@ -392,6 +398,8 @@ interface VeyluneState {
   applyWardLoss: (trigger: WardLossTrigger) => void;
   warmWardsGiftCandle: (seconds?: number) => void;
   resolveContact: (scare: ContactScareInput) => ContactResolutionResult;
+  showHintOnce: (key: string, text: string, durationSec?: number) => void;
+  inspectPlaque: (plaqueId: string) => void;
   setPointerLocked: (locked: boolean) => void;
   toggleDebugOverlay: () => void;
 
@@ -571,6 +579,8 @@ export const useVeyluneStore = create<VeyluneState>((set, get) => ({
   navigatorOpen: false,
   settingsOpen: false,
   ledgerOpen: false,
+  shownHints: {},
+  activeHintToast: null,
   ledgerPageIndex: 0,
   hintStrength: initialAccess.hintStrength,
   ledgerLines: {},
@@ -713,6 +723,12 @@ export const useVeyluneStore = create<VeyluneState>((set, get) => ({
           : s.activeSubtitle;
     const subtitleChanged = nextSubtitle !== s.activeSubtitle;
 
+    const nextHintToast: SubtitleState | null =
+      s.activeHintToast && directorEngine.sessionTimeSec >= s.activeHintToast.expiresAt
+        ? null
+        : s.activeHintToast;
+    const hintToastChanged = nextHintToast !== s.activeHintToast;
+
     const nextDread = round2(directorEngine.dread);
     const nextCooldowns = snapshotCooldowns(directorEngine.cooldowns);
     const nextSessionSec = Math.floor(directorEngine.sessionTimeSec);
@@ -749,6 +765,7 @@ export const useVeyluneStore = create<VeyluneState>((set, get) => ({
       !drawerChanged &&
       !eventsChanged &&
       !subtitleChanged &&
+      !hintToastChanged &&
       nextSessionSec === s.directorSessionTimeSec &&
       nextStateSec === s.directorStateTimeSec
     ) {
@@ -757,6 +774,7 @@ export const useVeyluneStore = create<VeyluneState>((set, get) => ({
 
     set({
       ...(subtitleChanged ? { activeSubtitle: nextSubtitle } : {}),
+      ...(hintToastChanged ? { activeHintToast: nextHintToast } : {}),
       ...(nextDread !== s.dread ? { dread: nextDread } : {}),
       ...(directorEngine.state !== s.directorState ? { directorState: directorEngine.state } : {}),
       ...(directorEngine.tokens !== s.directorTokens
@@ -1038,6 +1056,9 @@ export const useVeyluneStore = create<VeyluneState>((set, get) => ({
       cz: readingLetter.chunk_z,
       sessionSec: directorEngine.sessionTimeSec,
     });
+    if (Object.keys(get().readLetterCounts).length <= 1) {
+      get().showHintOnce('controls_ledger', 'Press [L] to open your Ledger of Hours', 5.5);
+    }
   },
   closeLetter: () => set({ readingLetter: null }),
   startWriting: (placementDraft) => {
@@ -1219,6 +1240,14 @@ export const useVeyluneStore = create<VeyluneState>((set, get) => ({
           done.difficulty === 'ending' ? 3 : done.difficulty === 'long' ? 2 : 1;
         get().grantWard(done.reward.wardId as WardId, tier);
       }
+      if (done.id === 'task_return_spectacles') {
+        get().unlockSecretLetter(createAddressedToYouLetter(0, 0));
+        get().showHintOnce(
+          'first_ward_granted',
+          "Elara's Ward glows around your flame · Letter left nearby · Check Ledger [L]",
+          6.5
+        );
+      }
     }
     return res;
   },
@@ -1261,6 +1290,37 @@ export const useVeyluneStore = create<VeyluneState>((set, get) => ({
     set({ wards: res.nextWards });
     get().forceDirectorState('Relief');
     return res;
+  },
+  showHintOnce: (key, text, durationSec = 5.5) => {
+    const s = get();
+    if (s.shownHints[key]) return;
+    set({
+      shownHints: { ...s.shownHints, [key]: true },
+      activeHintToast: {
+        text,
+        expiresAt: directorEngine.sessionTimeSec + durationSec,
+      },
+    });
+  },
+  inspectPlaque: (plaqueId) => {
+    if (plaqueId !== FIRST_FORK_PLAQUE.id) return;
+    const s = get();
+    s.addLedgerLine(FIRST_FORK_PLAQUE.thread, FIRST_FORK_PLAQUE.ledgerLine);
+    set((cur) => ({
+      activeHintToast: {
+        text: 'Stair Fork: Brass steps climb to Act I · Cold iron drops to Act II (recorded in Ledger [L])',
+        expiresAt: directorEngine.sessionTimeSec + 6.0,
+      },
+      shownHints: { ...cur.shownHints, first_stair_fork: true },
+      ...(cur.whisperSubtitles
+        ? {
+            activeSubtitle: {
+              text: FIRST_FORK_PLAQUE.subtitle,
+              expiresAt: directorEngine.sessionTimeSec + 4.0,
+            },
+          }
+        : {}),
+    }));
   },
   tickActiveTasks: (dt, cx, cz) => {
     const s = get();

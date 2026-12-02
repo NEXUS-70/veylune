@@ -1274,6 +1274,33 @@ function buildChunkData(layout: ChunkLayout, paintingCount: number): BuiltChunkD
     color: lb.color,
   }));
 
+  // Scripted First Fork Stairs Up / Down placeholder at eastern wing (1, 0)
+  // Zero extra draw calls: merged into existing wood/darkWood/gold/iron/pillar geometry.
+  if (cx === 1 && cz === 0) {
+    // Rising cedar treads & brass rail toward Act I upper reading rooms (NE bay)
+    for (let s = 0; s < 6; s++) {
+      const sx = 5.75 + s * 0.34;
+      const sy = 0.14 + s * 0.24;
+      woodCol.addTRS(N_BOX, sx, sy, -5.4, 0, 0, 0, 0.36, 0.08, 1.55);
+      darkWoodCol.addTRS(N_BOX, sx, sy * 0.5, -5.4, 0, 0, 0, 0.36, sy, 1.48);
+    }
+    goldCol.addTRS(N_BOX, 6.65, 1.68, -6.12, 0, 0, 0.62, 2.3, 0.045, 0.045);
+    goldCol.addTRS(N_BOX, 6.65, 1.68, -4.68, 0, 0, 0.62, 2.3, 0.045, 0.045);
+    darkWoodCol.addTRS(N_BOX, 7.62, 2.1, -5.4, 0, 0, 0, 0.14, 4.2, 1.72);
+
+    // Descending cold stone & wet iron rail toward Act II damp stacks (SE bay)
+    for (let s = 0; s < 5; s++) {
+      const sx = 5.75 + s * 0.36;
+      const sy = -0.14 - s * 0.22;
+      pillarCol.addTRS(N_BOX, sx, sy, 5.4, 0, 0, 0, 0.38, 0.1, 1.55);
+    }
+    ironCol.addTRS(N_BOX, 6.55, 0.35, 6.12, 0, 0, -0.54, 2.1, 0.045, 0.045);
+    ironCol.addTRS(N_BOX, 6.55, 0.35, 4.68, 0, 0, -0.54, 2.1, 0.045, 0.045);
+    ironCol.addTRS(N_BOX, 7.62, 0.72, 5.4, 0, 0, 0, 0.12, 1.45, 1.72);
+    // Wayfinding brass plaque post between the forks
+    darkWoodCol.addTRS(N_BOX, 6.0, 0.5, 0, 0, 0, 0, 0.12, 1.0, 0.12);
+  }
+
   const disposables: THREE.BufferGeometry[] = [];
   const collect = (col: GeoCollector): THREE.BufferGeometry | null => {
     const geo = col.build();
@@ -1648,6 +1675,22 @@ const ChunkModule = memo(function ChunkModule({
       ))}
 
       <GlassDebrisField patches={layout.glassPatches} />
+
+      {layout.cx === 1 && layout.cz === 0 && (
+        <mesh
+          position={[6.0, 1.06, 0]}
+          material={MAT_ANTIQUE_GOLD}
+          userData={{
+            interactable: {
+              type: 'plaque',
+              id: 'first_stair_fork',
+              label: 'Inspect stair fork (Act I / II)',
+            },
+          }}
+        >
+          <boxGeometry args={[0.14, 0.24, 0.54]} />
+        </mesh>
+      )}
 
       {layout.hasChandelier && (
         <GrandChandelier lightId={`${layout.cx}_${layout.cz}_chandelier`} ironMat={mats.iron} />

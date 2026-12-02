@@ -288,6 +288,11 @@ export function PlayerController() {
         return;
       }
 
+      if (target.type === 'plaque') {
+        state.inspectPlaque(target.id);
+        return;
+      }
+
       if (target.type === 'chair') {
         if (state.seatedChair?.chairId === target.id) {
           const [rx, rz] = findSafeSpawnNear(

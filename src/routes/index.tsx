@@ -38,6 +38,7 @@ function VeylunePage() {
   const setSettingsOpen = useVeyluneStore((s) => s.setSettingsOpen);
   const ledgerOpen = useVeyluneStore((s) => s.ledgerOpen);
   const setLedgerOpen = useVeyluneStore((s) => s.setLedgerOpen);
+  const activeHintToast = useVeyluneStore((s) => s.activeHintToast);
   const [px, pz] = useVeyluneStore((s) => s.playerCoords);
 
   const modalOpen = Boolean(
@@ -164,6 +165,14 @@ function VeylunePage() {
       <SettingsModal />
       <LedgerModal />
       <SubtitleBar />
+      {isPointerLocked && !modalOpen && activeHintToast && (
+        <div
+          data-testid="first-fifteen-hint"
+          className="pointer-events-none absolute top-16 left-1/2 z-20 -translate-x-1/2 rounded-xs border border-[#9e8244]/35 bg-[#07050b]/80 px-4 py-1.5 font-serif text-xs tracking-[0.14em] text-[#e6dac3]/90 backdrop-blur-xs"
+        >
+          {activeHintToast.text}
+        </div>
+      )}
       <DebugOverlay />
     </div>
   );

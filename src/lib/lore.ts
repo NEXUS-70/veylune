@@ -1,3 +1,4 @@
+import { createControlsOrientationLetter } from './firstFifteen';
 import {
   LruLetterChunkCache,
   anchorToPickedContent,
@@ -39,7 +40,11 @@ export function getLoreLettersForChunk(cx: number, cz: number, floor = 0): Lette
     pickedList.push(anchorToPickedContent(anchors[i]));
   }
   for (let i = pickedList.length; i < count; i++) {
-    pickedList.push(composeDeterministicLetter(cx, floor, cz, i, layout.archetype));
+    if (cx === 0 && cz === 0 && floor === 0 && i === 1) {
+      pickedList.push(createControlsOrientationLetter(cx, cz));
+    } else {
+      pickedList.push(composeDeterministicLetter(cx, floor, cz, i, layout.archetype));
+    }
   }
 
   const letters: Letter[] = [];

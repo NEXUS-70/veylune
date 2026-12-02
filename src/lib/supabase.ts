@@ -2,8 +2,9 @@ import { createClient } from '@supabase/supabase-js';
 import type { LetterMeta } from './letterSchema';
 import { getChunkCoords } from './world';
 
-const supabaseUrl = (import.meta.env.VITE_SUPABASE_URL as string) || '';
-const supabaseAnonKey = (import.meta.env.VITE_SUPABASE_ANON_KEY as string) || '';
+const env = (import.meta as { env?: Record<string, string | undefined> }).env;
+const supabaseUrl = env?.VITE_SUPABASE_URL || '';
+const supabaseAnonKey = env?.VITE_SUPABASE_ANON_KEY || '';
 
 export const isSupabaseConfigured = Boolean(
   supabaseUrl && supabaseAnonKey && !supabaseUrl.includes('placeholder')

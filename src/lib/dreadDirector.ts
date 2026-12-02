@@ -61,6 +61,7 @@ export const HAUNTING_MIN_ANGLE_RAD = (40 * Math.PI) / 180;
 export const HAUNTING_MAX_ANGLE_RAD = (70 * Math.PI) / 180;
 export const HAUNTING_ROOM_GRACE_SEC = 4;
 export const HAUNTING_MAX_LIFETIME_SEC = 14;
+export const FIRST_CONTACT_MIN_SESSION_SEC = 900;
 export const TIER0_MIN_GAP_SEC = 16;
 export const TIER0_MAX_GAP_SEC = 32;
 export const TIER1_UNEASE_MIN_GAP_SEC = 25;
@@ -991,6 +992,7 @@ export function canTriggerScare(engine: DreadDirectorEngine, tier: ScareTier): b
     case 'tier4':
       return (
         engine.knobs.contactChance > 0 &&
+        engine.sessionTimeSec + TIME_EPSILON >= FIRST_CONTACT_MIN_SESSION_SEC &&
         cd.tier4 <= 0 &&
         cd.postPeakContact <= 0 &&
         (engine.state === 'Stalk' || engine.state === 'Peak')
