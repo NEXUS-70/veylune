@@ -102,6 +102,11 @@ export function DebugOverlay() {
           {snap.audio.contextState} · {snap.audio.activeVoices}/{snap.audio.maxVoices}
           {audioMuted ? ' (muted)' : ` · ${Math.round(masterVolume * 100)}%`}
         </span>
+        <span className="text-[#8e8299]">Room</span>
+        <span className="text-right" data-testid="debug-room-tone">
+          {snap.audio.roomTone} ({snap.audio.roomArchetype})
+          {snap.audio.roomToneCrossfading ? ' · xfade' : snap.audio.roomToneActive ? ' · live' : ''}
+        </span>
       </div>
       <div className="pointer-events-auto mt-2 flex items-center justify-end gap-1.5 border-t border-[#9e8244]/20 pt-1.5 text-[10px]">
         <button

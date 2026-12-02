@@ -12,7 +12,9 @@ import { GlobalFlameClock } from './FlameShader';
 import { FloatingLetter } from './FloatingLetter';
 import { PlayerController } from './PlayerController';
 import { DebugProbe } from './DebugProbe';
+import { setRoomToneForArchetype } from '../audio/audioEngine';
 import { getLoreLettersForChunk } from '../lib/lore';
+import { getChunkLayout } from '../lib/world';
 import {
   fetchBooksNearChunk,
   fetchLettersNearChunk,
@@ -46,6 +48,10 @@ export default function VeyluneCanvas() {
       }
     }
     return arr;
+  }, [cx, cz]);
+
+  useEffect(() => {
+    setRoomToneForArchetype(getChunkLayout(cx, cz).archetype);
   }, [cx, cz]);
 
   useEffect(() => {

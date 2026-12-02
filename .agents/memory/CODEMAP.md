@@ -38,4 +38,5 @@
 - `src/styles.css` — Tailwind CSS v4 entry and typography fonts — (CSS)
 
 ## Audio
-- `src/audio/audioEngine.ts` — Gesture-unlocked Web Audio graph (master/sfx/ambience/whisper buses), 16-voice cap, HRTF panner, zero-alloc listener sync, spatial test tone — `MAX_AUDIO_VOICES`, `unlockAudioOnGesture`, `attachAudioGestureListeners`, `setAudioVolumes`, `getAudioContext`, `getBusNode`, `allocateVoice`, `createHrtfPanner`, `updateAudioListener`, `playSpatialTestTone`, `getAudioDebugState`
+- `src/audio/audioEngine.ts` — Gesture-unlocked Web Audio graph (master/sfx/ambience/whisper buses), 16-voice cap, HRTF panner, zero-alloc listener sync, spatial test tone, room tone sync — `MAX_AUDIO_VOICES`, `unlockAudioOnGesture`, `attachAudioGestureListeners`, `setAudioVolumes`, `setRoomToneForArchetype`, `getAudioContext`, `getBusNode`, `allocateVoice`, `createHrtfPanner`, `updateAudioListener`, `playSpatialTestTone`, `getAudioDebugState`
+- `src/audio/roomTone.ts` — Procedural filtered-noise room tone synthesizer and 2s cross-fade controller for nave/gallery/stacks/study — `RoomToneType`, `ROOM_TONE_CROSSFADE_SEC`, `ARCHETYPE_TO_ROOM_TONE`, `ROOM_TONE_PRESETS`, `getRoomToneForArchetype`, `createRoomToneController`

@@ -1,5 +1,6 @@
 import { create } from 'zustand';
-import { setAudioVolumes } from '../audio/audioEngine';
+import { setAudioVolumes, setRoomToneForArchetype } from '../audio/audioEngine';
+import { getChunkLayout } from '../lib/world';
 import {
   upsertWorldState,
   type BookRecord,
@@ -307,11 +308,13 @@ export const useVeyluneStore = create<VeyluneState>((set, get) => ({
     })),
 
   setCurrentChunk: (cx, cz) =>
-    set((state) =>
-      state.currentChunk[0] === cx && state.currentChunk[1] === cz
-        ? state
-        : { currentChunk: [cx, cz] }
-    ),
+    set((state) => {
+      if (state.currentChunk[0] === cx && state.currentChunk[1] === cz) {
+        return state;
+      }
+      setRoomToneForArchetype(getChunkLayout(cx, cz).archetype);
+      return { currentChunk: [cx, cz] };
+    }),
   setPlayerCoords: (x, z) =>
     set((state) =>
       state.playerCoords[0] === x && state.playerCoords[1] === z

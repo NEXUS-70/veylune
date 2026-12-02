@@ -1,3 +1,13 @@
+import type { RoomArchetype } from '../lib/world';
+import {
+  ARCHETYPE_TO_ROOM_TONE,
+  createRoomToneController,
+  getRoomToneForArchetype,
+  type RoomToneType,
+} from './roomTone';
+
+export { ARCHETYPE_TO_ROOM_TONE, getRoomToneForArchetype, type RoomToneType };
+
 export type AudioBus = 'master' | 'sfx' | 'ambience' | 'whisper';
 
 export interface AudioVolumeSettings {
@@ -44,6 +54,10 @@ export interface AudioDebugState {
   activeVoices: number;
   maxVoices: number;
   lastToneSide: 'left' | 'right' | 'world' | null;
+  roomTone: RoomToneType;
+  roomArchetype: RoomArchetype;
+  roomToneActive: boolean;
+  roomToneCrossfading: boolean;
 }
 
 export const MAX_AUDIO_VOICES = 16;
@@ -141,6 +155,12 @@ function writeListenerState(nodes: EngineNodes): void {
   }
 }
 
+const roomToneController = createRoomToneController({
+  getContext: () => engine?.ctx ?? null,
+  getAmbienceBus: () => engine?.ambienceGain ?? null,
+  allocateVoice: (bus, stop) => allocateVoice(bus, stop),
+});
+
 function registerWindowDebugBridge(): void {
   if (typeof window === 'undefined') return;
   const w = window as unknown as {
@@ -148,12 +168,14 @@ function registerWindowDebugBridge(): void {
       getState: typeof getAudioDebugState;
       unlock: typeof unlockAudioOnGesture;
       playTestTone: typeof playSpatialTestTone;
+      setRoomTone: typeof setRoomToneForArchetype;
     };
   };
   w.__veyluneAudio = {
     getState: getAudioDebugState,
     unlock: unlockAudioOnGesture,
     playTestTone: playSpatialTestTone,
+    setRoomTone: setRoomToneForArchetype,
   };
 }
 
@@ -187,7 +209,14 @@ export function unlockAudioOnGesture(): AudioContext | null {
     void engine.ctx.resume().catch(() => {});
   }
 
+  roomToneController.ensureStarted();
+
   return engine.ctx;
+}
+
+/** Updates and smoothly cross-fades the procedural room tone for the current room archetype. */
+export function setRoomToneForArchetype(archetype: RoomArchetype): RoomToneType {
+  return roomToneController.setArchetype(archetype);
 }
 
 /**
@@ -461,6 +490,7 @@ export function playSpatialTestTone(options?: SpatialTestToneOptions): boolean {
 }
 
 export function getAudioDebugState(): AudioDebugState {
+  const roomState = roomToneController.getState();
   return {
     initialized: engine !== null,
     contextState: engine ? engine.ctx.state : 'uninitialized',
@@ -468,5 +498,9 @@ export function getAudioDebugState(): AudioDebugState {
     activeVoices: activeVoices.length,
     maxVoices: MAX_AUDIO_VOICES,
     lastToneSide,
+    roomTone: roomState.roomTone,
+    roomArchetype: roomState.roomArchetype,
+    roomToneActive: roomState.roomToneActive,
+    roomToneCrossfading: roomState.roomToneCrossfading,
   };
 }
