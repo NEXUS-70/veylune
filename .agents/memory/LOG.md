@@ -88,3 +88,5 @@
 2026-12-02 | GATE 2 | .agents/memory/PROGRESS.md, .agents/memory/LOG.md | GATE 2 PASSED: tsc=0, vite build ok (7.75s+1.61s), 60 anchors valid, 141/141 distinct across 100 rooms, live F3=203 draws 4/4 lights 0 console errors
 
 2026-12-02 | 3.2 | src/lib/world.ts, src/store/useVeyluneStore.ts, src/game/Hauntings.tsx, src/game/Jonakis.tsx, .agents/memory/PROGRESS.md, .agents/memory/LOG.md, .agents/memory/CODEMAP.md | Cache discipline: 64-room LRU layoutCache + 256 DB letter cap + 8-book pooled InstancedMesh & unmount disposal (300 rooms walked -> layout:64, lore:64, letters:256)
+
+2026-12-02 | 3.3 | src/lib/world.ts, src/lib/supabase.ts, supabase/migrations/20261202_02_floor_coordinates.sql, src/store/useVeyluneStore.ts, src/components/CoordinateNavigator.tsx, src/components/DebugOverlay.tsx, src/components/LedgerModal.tsx, src/routes/index.tsx, src/game/VeyluneCanvas.tsx, src/game/InfiniteLibrary.tsx, src/game/PlayerController.tsx | Extended (x, floor, z) coordinates across world, DB queries, Navigator (3 inputs), Ledger, Debug F3, and chunk streamer while keeping floor 0 identical

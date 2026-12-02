@@ -761,6 +761,7 @@ interface BuiltChunkData {
 function buildChunkData(layout: ChunkLayout, paintingCount: number): BuiltChunkData {
   const {
     cx,
+    floor,
     cz,
     archetype,
     hasNorthArch = false,
@@ -785,7 +786,7 @@ function buildChunkData(layout: ChunkLayout, paintingCount: number): BuiltChunkD
     glassPatches = [],
   } = layout;
 
-  const key = `${cx}_${cz}`;
+  const key = floor === 0 ? `${cx}_${cz}` : `${cx}_f${floor}_${cz}`;
   const dummy = new THREE.Object3D();
 
   const floorCol = new GeoCollector();
@@ -1173,7 +1174,7 @@ function buildChunkData(layout: ChunkLayout, paintingCount: number): BuiltChunkD
             id: c.id,
             label: 'Sit in chair',
             data: {
-              seatPos: [c.worldX, 1.24, c.worldZ],
+              seatPos: [c.worldX, layout.worldY + 1.24, c.worldZ],
               lookAt: [c.lookX, c.lookZ],
             },
           }
@@ -1276,7 +1277,7 @@ function buildChunkData(layout: ChunkLayout, paintingCount: number): BuiltChunkD
 
   // Scripted First Fork Stairs Up / Down placeholder at eastern wing (1, 0)
   // Zero extra draw calls: merged into existing wood/darkWood/gold/iron/pillar geometry.
-  if (cx === 1 && cz === 0) {
+  if (cx === 1 && cz === 0 && floor === 0) {
     // Rising cedar treads & brass rail toward Act I upper reading rooms (NE bay)
     for (let s = 0; s < 6; s++) {
       const sx = 5.75 + s * 0.34;
@@ -1598,12 +1599,12 @@ const ChunkModule = memo(function ChunkModule({
         if (b.vx * b.vx + b.vz * b.vz > 0.0004 || Math.abs(b.angVel) > 0.005) {
           const nextLx = b.lx + b.vx * dt;
           const nextLz = b.lz + b.vz * dt;
-          if (!isWorldBlocked(layout.worldX + nextLx, layout.worldZ + b.lz, 0.1)) {
+          if (!isWorldBlocked(layout.worldX + nextLx, layout.worldZ + b.lz, 0.1, layout.worldY)) {
             b.lx = nextLx;
           } else {
             b.vx *= -0.35;
           }
-          if (!isWorldBlocked(layout.worldX + b.lx, layout.worldZ + nextLz, 0.1)) {
+          if (!isWorldBlocked(layout.worldX + b.lx, layout.worldZ + nextLz, 0.1, layout.worldY)) {
             b.lz = nextLz;
           } else {
             b.vz *= -0.35;
@@ -1634,7 +1635,7 @@ const ChunkModule = memo(function ChunkModule({
   );
 
   return (
-    <group position={[layout.worldX, 0, layout.worldZ]}>
+    <group position={[layout.worldX, layout.worldY, layout.worldZ]}>
       {/* Static merged geometry per material */}
       {data.floorGeo && (
         <mesh geometry={data.floorGeo} material={mats.floor} userData={{ placeable: true }} />
@@ -1676,7 +1677,7 @@ const ChunkModule = memo(function ChunkModule({
 
       <GlassDebrisField patches={layout.glassPatches} />
 
-      {layout.cx === 1 && layout.cz === 0 && (
+      {layout.cx === 1 && layout.cz === 0 && layout.floor === 0 && (
         <mesh
           position={[6.0, 1.06, 0]}
           material={MAT_ANTIQUE_GOLD}
@@ -1693,7 +1694,14 @@ const ChunkModule = memo(function ChunkModule({
       )}
 
       {layout.hasChandelier && (
-        <GrandChandelier lightId={`${layout.cx}_${layout.cz}_chandelier`} ironMat={mats.iron} />
+        <GrandChandelier
+          lightId={
+            layout.floor === 0
+              ? `${layout.cx}_${layout.cz}_chandelier`
+              : `${layout.cx}_f${layout.floor}_${layout.cz}_chandelier`
+          }
+          ironMat={mats.iron}
+        />
       )}
 
       {/* Instanced bookshelves */}
@@ -1865,6 +1873,7 @@ interface RoomLightCandidate {
 function ActiveRoomLightingAndMysteries() {
   const { camera } = useThree();
   const [cx, cz] = useVeyluneStore((s) => s.currentChunk);
+  const currentFloor = useVeyluneStore((s) => s.currentFloor);
   const extinguished = useVeyluneStore((s) => s.extinguishedLights ?? {});
   const seatedChair = useVeyluneStore((s) => s.seatedChair);
   const candleLit = useVeyluneStore((s) => s.candleLit);
@@ -1874,7 +1883,7 @@ function ActiveRoomLightingAndMysteries() {
   const lightBRef = useRef<THREE.PointLight>(null);
   const quietSitSeconds = useRef(0);
 
-  const layout = useMemo(() => getChunkLayout(cx, cz), [cx, cz]);
+  const layout = useMemo(() => getChunkLayout(cx, cz, currentFloor), [cx, cz, currentFloor]);
 
   // Precompute lit room light candidates in the 3x3 chunk neighborhood (recomputed only when chunk or lights change)
   const litCandidates = useMemo<RoomLightCandidate[]>(() => {
@@ -1883,15 +1892,15 @@ function ActiveRoomLightingAndMysteries() {
       for (let dz = -1; dz <= 1; dz++) {
         const rcx = cx + dx;
         const rcz = cz + dz;
-        const rLayout = dx === 0 && dz === 0 ? layout : getChunkLayout(rcx, rcz);
-        const rKey = `${rcx}_${rcz}`;
+        const rLayout = dx === 0 && dz === 0 ? layout : getChunkLayout(rcx, rcz, currentFloor);
+        const rKey = currentFloor === 0 ? `${rcx}_${rcz}` : `${rcx}_f${currentFloor}_${rcz}`;
         const isCurrentChunk = dx === 0 && dz === 0;
 
         if (rLayout.hasChandelier && !extinguished[`${rKey}_chandelier`]) {
           out.push({
             id: `${rKey}_chandelier`,
             x: rLayout.worldX,
-            y: WALL_HEIGHT - 3.2,
+            y: rLayout.worldY + WALL_HEIGHT - 3.2,
             z: rLayout.worldZ,
             intensity: 14.0,
             distance: 22,
@@ -1904,7 +1913,7 @@ function ActiveRoomLightingAndMysteries() {
           out.push({
             id: `${firstDesk.id}_candles`,
             x: rLayout.worldX + firstDesk.localX + 0.65,
-            y: 1.42,
+            y: rLayout.worldY + 1.42,
             z: rLayout.worldZ + firstDesk.localZ - 0.15,
             intensity: 4.4,
             distance: 13,
@@ -1917,7 +1926,7 @@ function ActiveRoomLightingAndMysteries() {
           out.push({
             id: firstCand.id,
             x: rLayout.worldX + firstCand.x,
-            y: 2.25,
+            y: rLayout.worldY + 2.25,
             z: rLayout.worldZ + firstCand.z,
             intensity: 3.8,
             distance: 13,
@@ -1928,7 +1937,7 @@ function ActiveRoomLightingAndMysteries() {
       }
     }
     return out;
-  }, [cx, cz, layout, extinguished]);
+  }, [cx, cz, currentFloor, layout, extinguished]);
 
   // Secret Task 1 (Unguided): Snuff out every flame in a room
   useEffect(() => {
@@ -2034,6 +2043,7 @@ function ActiveRoomLightingAndMysteries() {
 
 export function InfiniteLibrary() {
   const [playerCx, playerCz] = useVeyluneStore((s) => s.currentChunk);
+  const playerFloor = useVeyluneStore((s) => s.currentFloor);
   const hellActive = useVeyluneStore((s) => s.hellActive);
   const textures = useMemo(() => getDreamTextures(), []);
 
@@ -2101,14 +2111,14 @@ export function InfiniteLibrary() {
     [textures]
   );
 
-  const [loadedKeys, setLoadedKeys] = useState<string[]>(() => ['0_0']);
+  const [loadedKeys, setLoadedKeys] = useState<string[]>(() => ['0_0_0']);
 
   useEffect(() => {
     const desired: Array<{ key: string; dist: number }> = [];
     for (let dx = -RENDER_RADIUS; dx <= RENDER_RADIUS; dx++) {
       for (let dz = -RENDER_RADIUS; dz <= RENDER_RADIUS; dz++) {
         desired.push({
-          key: `${playerCx + dx}_${playerCz + dz}`,
+          key: `${playerCx + dx}_${playerFloor}_${playerCz + dz}`,
           dist: Math.abs(dx) + Math.abs(dz),
         });
       }
@@ -2116,7 +2126,7 @@ export function InfiniteLibrary() {
     desired.sort((a, b) => a.dist - b.dist);
     const desiredSet = new Set(desired.map((d) => d.key));
 
-    const centerKey = `${playerCx}_${playerCz}`;
+    const centerKey = `${playerCx}_${playerFloor}_${playerCz}`;
     setLoadedKeys((prev) => {
       const kept = prev.filter((k) => desiredSet.has(k));
       if (!kept.includes(centerKey)) kept.unshift(centerKey);
@@ -2135,13 +2145,13 @@ export function InfiniteLibrary() {
     }, 125);
 
     return () => window.clearInterval(timer);
-  }, [playerCx, playerCz]);
+  }, [playerCx, playerFloor, playerCz]);
 
   const layouts = useMemo(
     () =>
       loadedKeys.map((k) => {
-        const [cx, cz] = k.split('_').map(Number);
-        return getChunkLayout(cx, cz);
+        const [cx, floor, cz] = k.split('_').map(Number);
+        return getChunkLayout(cx, cz, floor);
       }),
     [loadedKeys]
   );
@@ -2155,7 +2165,7 @@ export function InfiniteLibrary() {
       <ActiveRoomLightingAndMysteries />
 
       {layouts.map((layout) => (
-        <ChunkModule key={`${layout.cx}_${layout.cz}`} layout={layout} mats={mats} />
+        <ChunkModule key={`${layout.cx}_${layout.floor}_${layout.cz}`} layout={layout} mats={mats} />
       ))}
     </group>
   );

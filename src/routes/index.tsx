@@ -42,6 +42,7 @@ function VeylunePage() {
   const ledgerOpen = useVeyluneStore((s) => s.ledgerOpen);
   const setLedgerOpen = useVeyluneStore((s) => s.setLedgerOpen);
   const activeHintToast = useVeyluneStore((s) => s.activeHintToast);
+  const currentFloor = useVeyluneStore((s) => s.currentFloor);
   const [px, pz] = useVeyluneStore((s) => s.playerCoords);
 
   const modalOpen = Boolean(
@@ -86,6 +87,8 @@ function VeylunePage() {
           <span className="h-3 w-px bg-[#9e8244]/35" />
           <span className="font-mono text-xs tracking-wider text-[#ebe2cf]">
             X <strong className="font-semibold text-[#c9aa63]">{px}</strong>
+            <span className="mx-2 text-[#5c5166]">·</span>
+            F <strong className="font-semibold text-[#c9aa63]">{currentFloor}</strong>
             <span className="mx-2 text-[#5c5166]">·</span>
             Z <strong className="font-semibold text-[#c9aa63]">{pz}</strong>
           </span>

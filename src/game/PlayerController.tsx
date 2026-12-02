@@ -175,22 +175,28 @@ export function PlayerController() {
     const params = new URLSearchParams(window.location.search);
     const xRaw = params.get('x');
     const zRaw = params.get('z');
+    const floorRaw = params.get('floor') ?? params.get('y');
     if (xRaw !== null && zRaw !== null) {
       const tx = Number(xRaw);
       const tz = Number(zRaw);
-      if (Number.isFinite(tx) && Number.isFinite(tz)) {
-        useVeyluneStore.getState().requestTeleport({ x: tx, z: tz, lookAt: [tx, tz] });
+      const tFloor = floorRaw !== null ? Number(floorRaw) : 0;
+      if (Number.isFinite(tx) && Number.isFinite(tz) && Number.isInteger(tFloor)) {
+        useVeyluneStore
+          .getState()
+          .requestTeleport({ x: tx, floor: tFloor, z: tz, lookAt: [tx, tz] });
       }
     }
   }, []);
 
   useEffect(() => {
     if (!teleportRequest) return;
-    const [sx, sz] = findSafeSpawnNear(teleportRequest.x, teleportRequest.z);
-    camera.position.set(sx, EYE_HEIGHT, sz);
+    const targetFloor = Math.trunc(teleportRequest.floor ?? 0);
+    const baseY = targetFloor * WALL_HEIGHT;
+    const [sx, sz] = findSafeSpawnNear(teleportRequest.x, teleportRequest.z, baseY);
+    camera.position.set(sx, baseY + EYE_HEIGHT, sz);
     velocityXZ.current.set(0, 0);
     velocityY.current = 0;
-    footY.current = 0;
+    footY.current = baseY;
     wasAirborneRef.current = false;
     staminaRef.current.stamina = MAX_STAMINA;
     staminaRef.current.exhausted = false;
@@ -203,14 +209,14 @@ export function PlayerController() {
     if (teleportRequest.lookAt) {
       const [lx, lz] = teleportRequest.lookAt;
       if (Math.hypot(lx - sx, lz - sz) > 0.25) {
-        camera.lookAt(lx, 1.2, lz);
+        camera.lookAt(lx, baseY + 1.2, lz);
       }
     }
-    const { cx, cz } = getChunkCoords(sx, EYE_HEIGHT, sz);
+    const { cx, cy, cz } = getChunkCoords(sx, baseY + EYE_HEIGHT, sz);
     const state = useVeyluneStore.getState();
     state.setCrouching(false);
     state.setNoise(0);
-    state.setCurrentChunk(cx, cz);
+    state.setCurrentChunk(cx, cz, cy);
     state.setPlayerCoords(Math.round(sx), Math.round(sz));
     clearTeleport();
   }, [teleportRequest, camera, clearTeleport]);
@@ -263,9 +269,11 @@ export function PlayerController() {
           const [pcx, pcz] = state.currentChunk;
           for (let dx = -1; dx <= 1 && !letter; dx++) {
             for (let dz = -1; dz <= 1 && !letter; dz++) {
-              const foundLore = getLoreLettersForChunk(pcx + dx, pcz + dz).find(
-                (l) => l.id === target.id
-              );
+              const foundLore = getLoreLettersForChunk(
+                pcx + dx,
+                pcz + dz,
+                state.currentFloor
+              ).find((l) => l.id === target.id);
               if (foundLore) letter = foundLore;
             }
           }
@@ -315,7 +323,7 @@ export function PlayerController() {
             returnPos: [camera.position.x, camera.position.z],
           });
           camera.position.set(seatPos[0], seatPos[1], seatPos[2]);
-          camera.lookAt(lookAt[0], 1.12, lookAt[1]);
+          camera.lookAt(lookAt[0], seatPos[1] - 0.12, lookAt[1]);
         }
         return;
       }
@@ -412,14 +420,17 @@ export function PlayerController() {
 
       if (code === 'Space') {
         if (state.seatedChair) {
+          const baseY = state.currentFloor * WALL_HEIGHT;
           const [rx, rz] = findSafeSpawnNear(
             state.seatedChair.returnPos[0],
-            state.seatedChair.returnPos[1]
+            state.seatedChair.returnPos[1],
+            baseY
           );
-          camera.position.set(rx, EYE_HEIGHT, rz);
+          camera.position.set(rx, baseY + EYE_HEIGHT, rz);
+          footY.current = baseY;
           state.setCrouching(false);
           state.standUp();
-        } else if (footY.current <= 0.01) {
+        } else if (footY.current <= state.currentFloor * WALL_HEIGHT + 0.01) {
           const keys = keysRef.current;
           const ceilingY = getCeilingClearanceAt(
             camera.position.x,
@@ -650,11 +661,12 @@ export function PlayerController() {
         velocityXZ.current.y = 0;
       }
 
+      const floorBaseY = state.currentFloor * WALL_HEIGHT;
       velocityY.current -= GRAVITY * dt;
       footY.current += velocityY.current * dt;
       const preImpactVelY = velocityY.current;
-      if (footY.current < 0) {
-        footY.current = 0;
+      if (footY.current < floorBaseY) {
+        footY.current = floorBaseY;
         velocityY.current = 0;
       } else {
         const ceilingAfter = getCeilingClearanceAt(
@@ -669,13 +681,13 @@ export function PlayerController() {
         }
       }
 
-      const grounded = footY.current <= 0.01;
+      const grounded = footY.current <= floorBaseY + 0.01;
       const gait: FootstepGait = mode.gait;
 
       if (wasAirborneRef.current && grounded) {
         const impactSpeed = Math.max(0, -preImpactVelY);
         const landingKind = classifyLanding(impactSpeed);
-        const surface = getSurfaceAt(camera.position.x, camera.position.z);
+        const surface = getSurfaceAt(camera.position.x, camera.position.z, state.currentFloor);
         if (landingKind === 'hard') {
           playHardLanding(surface);
           triggerLandingNoise(noiseStateRef.current, 'hard', mode.crouching);
@@ -712,7 +724,7 @@ export function PlayerController() {
         const stepIdx = Math.floor(walkCycleRef.current / Math.PI);
         if (stepIdx > lastStepIndexRef.current) {
           lastStepIndexRef.current = stepIdx;
-          playFootstep(getSurfaceAt(camera.position.x, camera.position.z), gait);
+          playFootstep(getSurfaceAt(camera.position.x, camera.position.z, state.currentFloor), gait);
         }
       } else {
         lastStepIndexRef.current = Math.floor(walkCycleRef.current / Math.PI);
@@ -735,9 +747,13 @@ export function PlayerController() {
         state.setPlayerCoords(rx, rz);
       }
 
-      const { cx, cz } = getChunkCoords(camera.position.x, camera.position.y, camera.position.z);
-      if (cx !== state.currentChunk[0] || cz !== state.currentChunk[1]) {
-        state.setCurrentChunk(cx, cz);
+      const { cx, cy, cz } = getChunkCoords(camera.position.x, footY.current + 0.5, camera.position.z);
+      if (
+        cx !== state.currentChunk[0] ||
+        cz !== state.currentChunk[1] ||
+        cy !== state.currentFloor
+      ) {
+        state.setCurrentChunk(cx, cz, cy);
       }
     }
 

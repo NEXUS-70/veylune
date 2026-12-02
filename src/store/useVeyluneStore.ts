@@ -286,6 +286,7 @@ export interface OpenBookState {
 export interface TeleportRequest {
   x: number;
   z: number;
+  floor?: number;
   lookAt?: [number, number];
 }
 
@@ -293,6 +294,7 @@ interface VeyluneState {
   letters: Letter[];
   secretLetters: Letter[];
   currentChunk: [number, number];
+  currentFloor: number;
   playerCoords: [number, number];
   teleportRequest: TeleportRequest | null;
 
@@ -365,7 +367,7 @@ interface VeyluneState {
   mergeBooks: (records: BookRecord[]) => void;
   upsertLocalBook: (record: BookRecord) => void;
 
-  setCurrentChunk: (cx: number, cz: number) => void;
+  setCurrentChunk: (cx: number, cz: number, floor?: number) => void;
   setPlayerCoords: (x: number, z: number) => void;
   requestTeleport: (req: TeleportRequest) => void;
   clearTeleport: () => void;
@@ -554,6 +556,7 @@ export const useVeyluneStore = create<VeyluneState>((set, get) => ({
   letters: [],
   secretLetters: initialProgress?.secretLetters ?? [],
   currentChunk: [0, 0],
+  currentFloor: 0,
   playerCoords: [0, 4],
   teleportRequest: null,
 
@@ -691,13 +694,18 @@ export const useVeyluneStore = create<VeyluneState>((set, get) => ({
           : state.openBook,
     })),
 
-  setCurrentChunk: (cx, cz) =>
+  setCurrentChunk: (cx, cz, floor) =>
     set((state) => {
-      if (state.currentChunk[0] === cx && state.currentChunk[1] === cz) {
+      const nextFloor = floor ?? state.currentFloor;
+      if (
+        state.currentChunk[0] === cx &&
+        state.currentChunk[1] === cz &&
+        state.currentFloor === nextFloor
+      ) {
         return state;
       }
-      setRoomToneForArchetype(getChunkLayout(cx, cz).archetype);
-      return { currentChunk: [cx, cz] };
+      setRoomToneForArchetype(getChunkLayout(cx, cz, nextFloor).archetype);
+      return { currentChunk: [cx, cz], currentFloor: nextFloor };
     }),
   setPlayerCoords: (x, z) =>
     set((state) =>

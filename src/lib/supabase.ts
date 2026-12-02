@@ -45,6 +45,7 @@ export interface NewLetterInput {
 export interface WorldStateRecord {
   object_id: string;
   chunk_x: number;
+  chunk_y?: number;
   chunk_z: number;
   kind: 'light' | 'drawer';
   state: boolean;
@@ -54,6 +55,7 @@ export interface WorldStateRecord {
 export interface BookRecord {
   book_key: string;
   chunk_x: number;
+  chunk_y?: number;
   chunk_z: number;
   shelf_id: string;
   side: number;
@@ -65,13 +67,20 @@ export interface BookRecord {
   updated_at?: string;
 }
 
-export async function fetchLettersNearChunk(cx: number, cz: number, radius = 1): Promise<Letter[]> {
+export async function fetchLettersNearChunk(
+  cx: number,
+  cz: number,
+  radius = 1,
+  floor = 0
+): Promise<Letter[]> {
   if (!isSupabaseConfigured) return [];
   const { data, error } = await supabase
     .from('letters')
     .select('*')
     .gte('chunk_x', cx - radius)
     .lte('chunk_x', cx + radius)
+    .gte('chunk_y', floor - 1)
+    .lte('chunk_y', floor + 1)
     .gte('chunk_z', cz - radius)
     .lte('chunk_z', cz + radius);
 

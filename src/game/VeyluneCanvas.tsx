@@ -31,6 +31,7 @@ export default function VeyluneCanvas() {
   const letters = useVeyluneStore((s) => s.letters);
   const secretLetters = useVeyluneStore((s) => s.secretLetters);
   const [cx, cz] = useVeyluneStore((s) => s.currentChunk);
+  const currentFloor = useVeyluneStore((s) => s.currentFloor);
   const hovered = useVeyluneStore((s) => s.hoveredInteractable);
   const debugOverlayOpen = useVeyluneStore((s) => s.debugOverlayOpen);
   const mergeLetters = useVeyluneStore((s) => s.mergeLetters);
@@ -40,25 +41,25 @@ export default function VeyluneCanvas() {
   const mergeBooks = useVeyluneStore((s) => s.mergeBooks);
   const upsertLocalBook = useVeyluneStore((s) => s.upsertLocalBook);
 
-  // Scattered atmospheric lore letters in the 3x3 nearby rooms
+  // Scattered atmospheric lore letters in the 3x3 nearby rooms on current floor
   const nearbyLoreLetters = useMemo(() => {
     const arr: Letter[] = [];
     for (let dx = -1; dx <= 1; dx++) {
       for (let dz = -1; dz <= 1; dz++) {
-        arr.push(...getLoreLettersForChunk(cx + dx, cz + dz));
+        arr.push(...getLoreLettersForChunk(cx + dx, cz + dz, currentFloor));
       }
     }
     return arr;
-  }, [cx, cz]);
+  }, [cx, cz, currentFloor]);
 
   useEffect(() => {
-    setRoomToneForArchetype(getChunkLayout(cx, cz).archetype);
-  }, [cx, cz]);
+    setRoomToneForArchetype(getChunkLayout(cx, cz, currentFloor).archetype);
+  }, [cx, cz, currentFloor]);
 
   useEffect(() => {
     let active = true;
     Promise.all([
-      fetchLettersNearChunk(cx, cz, 1),
+      fetchLettersNearChunk(cx, cz, 1, currentFloor),
       fetchWorldStatesNearChunk(cx, cz, 1),
       fetchBooksNearChunk(cx, cz, 1),
     ]).then(([loadedLetters, loadedStates, loadedBooks]) => {
@@ -70,7 +71,7 @@ export default function VeyluneCanvas() {
     return () => {
       active = false;
     };
-  }, [cx, cz, mergeLetters, mergeWorldStates, mergeBooks]);
+  }, [cx, cz, currentFloor, mergeLetters, mergeWorldStates, mergeBooks]);
 
   useEffect(() => {
     const channel = supabase

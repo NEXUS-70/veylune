@@ -30,6 +30,7 @@ export function LedgerModal() {
   const wards = useVeyluneStore((s) => s.wards);
   const [px, pz] = useVeyluneStore((s) => s.playerCoords);
   const [cx, cz] = useVeyluneStore((s) => s.currentChunk);
+  const currentFloor = useVeyluneStore((s) => s.currentFloor);
 
   useEffect(() => {
     if (!open) return;
@@ -183,7 +184,7 @@ export function LedgerModal() {
                 </div>
               )}
               <div>
-                Bookmark: X {px} · Z {pz} · Room C({cx}, {cz}) · Pages {taskState.pages}
+                Bookmark: X {px} · Floor {currentFloor} · Z {pz} · Room C({cx}, {currentFloor}, {cz}) · Pages {taskState.pages}
               </div>
             </div>
           </div>

@@ -119,8 +119,10 @@ export interface SkullPlacement {
 
 export interface ChunkLayout {
   cx: number;
+  floor: number;
   cz: number;
   worldX: number;
+  worldY: number;
   worldZ: number;
   archetype: RoomArchetype;
   hasNorthArch: boolean;
@@ -147,22 +149,36 @@ export interface ChunkLayout {
   roomLightIds: string[];
 }
 
+export function floorToBaseY(floor: number): number {
+  return floor * WALL_HEIGHT;
+}
+
+export function yToFloor(y: number): number {
+  return Math.floor((y + 0.01) / WALL_HEIGHT);
+}
+
 export function getChunkCoords(x: number, y: number, z: number) {
   return {
     cx: Math.floor((x + CHUNK_SIZE / 2) / CHUNK_SIZE),
-    cy: Math.floor(y / WALL_HEIGHT),
+    cy: yToFloor(y),
     cz: Math.floor((z + CHUNK_SIZE / 2) / CHUNK_SIZE),
   };
 }
 
-export function hash2D(cx: number, cz: number, salt = 0): number {
-  let h = 2166136261 ^ (cx * 374761393) ^ (cz * 668265263) ^ (salt * 1442695041);
+export function hash2D(cx: number, cz: number, salt = 0, floor = 0): number {
+  let h =
+    2166136261 ^
+    (cx * 374761393) ^
+    (cz * 668265263) ^
+    (salt * 1442695041) ^
+    (floor * 1640531527);
   for (let i = 0; i < WORLD_SEED.length; i++) {
     h ^= WORLD_SEED.charCodeAt(i);
     h = Math.imul(h, 16777619);
   }
   return (h >>> 0) / 4294967295;
 }
+const hash2DAtFloor = hash2D;
 
 const DRAWER_LOOT_POOL: DrawerItemKind[] = [
   'empty',
@@ -191,8 +207,8 @@ export function clearLayoutCache(): void {
   layoutCache.clear();
 }
 
-export function getChunkLayout(cx: number, cz: number): ChunkLayout {
-  const key = `${cx}_${cz}`;
+export function getChunkLayout(cx: number, cz: number, floor = 0): ChunkLayout {
+  const key = floor === 0 ? `${cx}_${cz}` : `${cx}_f${floor}_${cz}`;
   const cached = layoutCache.get(key);
   if (cached) {
     layoutCache.delete(key);
@@ -200,7 +216,9 @@ export function getChunkLayout(cx: number, cz: number): ChunkLayout {
     return cached;
   }
 
+  const hash2D = (hx: number, hz: number, salt = 0) => hash2DAtFloor(hx, hz, salt, floor);
   const worldX = cx * CHUNK_SIZE;
+  const worldY = floor * WALL_HEIGHT;
   const worldZ = cz * CHUNK_SIZE;
 
   const r1 = hash2D(cx, cz, 1);
@@ -588,10 +606,21 @@ export function getChunkLayout(cx: number, cz: number): ChunkLayout {
     addGlassPatch(px, pz, 0.95 + hash2D(cx, cz, 715) * 0.3, 720);
   }
 
+  const shiftedColliders =
+    worldY === 0
+      ? colliders
+      : colliders.map((b) => ({
+          ...b,
+          minY: (b.minY ?? 0) + worldY,
+          maxY: (b.maxY ?? WALL_HEIGHT) + worldY,
+        }));
+
   const layout: ChunkLayout = {
     cx,
+    floor,
     cz,
     worldX,
+    worldY,
     worldZ,
     archetype,
     hasNorthArch,
@@ -614,7 +643,7 @@ export function getChunkLayout(cx: number, cz: number): ChunkLayout {
     skulls,
     woodZones,
     glassPatches,
-    colliders,
+    colliders: shiftedColliders,
     roomLightIds,
   };
 
@@ -635,10 +664,11 @@ export function isWorldBlocked(
   playerBaseY = 0
 ): boolean {
   const playerTopY = playerBaseY + playerHeight;
-  const { cx, cz } = getChunkCoords(x, 0, z);
+  const floor = yToFloor(playerBaseY);
+  const { cx, cz } = getChunkCoords(x, playerBaseY, z);
   for (let dx = -1; dx <= 1; dx++) {
     for (let dz = -1; dz <= 1; dz++) {
-      const layout = getChunkLayout(cx + dx, cz + dz);
+      const layout = getChunkLayout(cx + dx, cz + dz, floor);
       for (const b of layout.colliders) {
         const bMinY = b.minY ?? 0;
         const bMaxY = b.maxY ?? WALL_HEIGHT;
@@ -718,11 +748,12 @@ export function hasLineOfSightXZ(
   const dzSeg = z1 - z0;
   const midX = (x0 + x1) * 0.5;
   const midZ = (z0 + z1) * 0.5;
-  const { cx, cz } = getChunkCoords(midX, 0, midZ);
+  const floor = yToFloor(testY);
+  const { cx, cz } = getChunkCoords(midX, testY, midZ);
 
   for (let ox = -1; ox <= 1; ox++) {
     for (let oz = -1; oz <= 1; oz++) {
-      const layout = getChunkLayout(cx + ox, cz + oz);
+      const layout = getChunkLayout(cx + ox, cz + oz, floor);
       for (let i = 0; i < layout.colliders.length; i++) {
         const b = layout.colliders[i];
         const bMinY = b.minY ?? 0;
@@ -739,14 +770,15 @@ export function hasLineOfSightXZ(
 
 /**
  * Returns the lowest collider underside above `minClearBaseY` at `(x, z)`,
- * or `WALL_HEIGHT` when there is no overhead obstruction.
+ * or the floor ceiling when there is no overhead obstruction.
  */
 export function getCeilingClearanceAt(x: number, z: number, minClearBaseY = 0.5): number {
-  let lowestCeiling = WALL_HEIGHT;
-  const { cx, cz } = getChunkCoords(x, 0, z);
+  const floor = yToFloor(minClearBaseY);
+  let lowestCeiling = floorToBaseY(floor) + WALL_HEIGHT;
+  const { cx, cz } = getChunkCoords(x, minClearBaseY, z);
   for (let dx = -1; dx <= 1; dx++) {
     for (let dz = -1; dz <= 1; dz++) {
-      const layout = getChunkLayout(cx + dx, cz + dz);
+      const layout = getChunkLayout(cx + dx, cz + dz, floor);
       for (const b of layout.colliders) {
         const bMinY = b.minY ?? 0;
         const bMaxY = b.maxY ?? WALL_HEIGHT;
@@ -775,9 +807,9 @@ export function canStandAt(x: number, z: number, playerBaseY = 0): boolean {
  * Returns the floor surface material under world coordinates `(x, z)` matching
  * the rendered stone floor, wooden inlays, carpets/rugs, and shattered glass zones.
  */
-export function getSurfaceAt(x: number, z: number): SurfaceKind {
-  const { cx, cz } = getChunkCoords(x, 0, z);
-  const layout = getChunkLayout(cx, cz);
+export function getSurfaceAt(x: number, z: number, floor = 0): SurfaceKind {
+  const { cx, cz } = getChunkCoords(x, floorToBaseY(floor), z);
+  const layout = getChunkLayout(cx, cz, floor);
   const lx = x - layout.worldX;
   const lz = z - layout.worldZ;
 
@@ -824,14 +856,20 @@ export function getSurfaceAt(x: number, z: number): SurfaceKind {
   return 'stone';
 }
 
-export function findSafeSpawnNear(targetX: number, targetZ: number): [number, number] {
-  if (!isWorldBlocked(targetX, targetZ)) return [targetX, targetZ];
+export function findSafeSpawnNear(
+  targetX: number,
+  targetZ: number,
+  playerBaseY = 0
+): [number, number] {
+  if (!isWorldBlocked(targetX, targetZ, PLAYER_STAND_HEIGHT, playerBaseY)) {
+    return [targetX, targetZ];
+  }
   for (let r = 1.4; r <= 7; r += 0.7) {
     for (let a = 0; a < 12; a++) {
       const angle = (a / 12) * Math.PI * 2;
       const sx = targetX + Math.cos(angle) * r;
       const sz = targetZ + Math.sin(angle) * r;
-      if (!isWorldBlocked(sx, sz)) return [sx, sz];
+      if (!isWorldBlocked(sx, sz, PLAYER_STAND_HEIGHT, playerBaseY)) return [sx, sz];
     }
   }
   return [0, 4.4];

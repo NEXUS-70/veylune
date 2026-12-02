@@ -25,6 +25,7 @@ interface OverlaySnapshot extends PerfMetrics {
   editedBooks: number;
   worldStates: number;
   chunkX: number;
+  floor: number;
   chunkZ: number;
   surface: SurfaceKind;
   noise: number;
@@ -87,8 +88,9 @@ function readSnapshot(): OverlaySnapshot {
     editedBooks: Object.keys(s.editedBooks).length,
     worldStates: Object.keys(s.extinguishedLights).length + Object.keys(s.openDrawers).length,
     chunkX: s.currentChunk[0],
+    floor: s.currentFloor,
     chunkZ: s.currentChunk[1],
-    surface: getSurfaceAt(s.playerCoords[0], s.playerCoords[1]),
+    surface: getSurfaceAt(s.playerCoords[0], s.playerCoords[1], s.currentFloor),
     noise: s.noise,
     audio: getAudioDebugState(),
     dread: s.dread,
@@ -152,7 +154,7 @@ export function DebugOverlay() {
       <div className="mb-1 flex items-center justify-between border-b border-[#9e8244]/25 pb-1 text-[10px] tracking-[0.2em] text-[#b39552] uppercase">
         <span>Debug [F3]</span>
         <span>
-          C({snap.chunkX}, {snap.chunkZ})
+          C({snap.chunkX}, {snap.floor}, {snap.chunkZ})
         </span>
       </div>
       <div className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 tabular-nums">
