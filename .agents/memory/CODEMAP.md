@@ -50,3 +50,7 @@
 - `src/audio/candleDrone.ts` — Quiet warm candle hum/crackle drone on ambience bus that stops when candle is extinguished — `CANDLE_DRONE_LEVEL`, `CANDLE_DRONE_FADE_IN_SEC`, `CANDLE_DRONE_FADE_OUT_SEC`, `createCandleDroneController`
 - `src/audio/breath.ts` — Non-overlapping filtered-noise heavy breath synthesizer on sfx bus for tired/recovering stamina — `BreathPhase`, `BreathVoiceHandle`, `BreathHost`, `BreathStateSnapshot`, `createBreathController`
 - `src/audio/directorEvents.ts` — Spatialized HRTF Web Audio synthesizer for Tier 0/1/2 Dread Director cues (creaks, wind, settle, paper rustle, book fall, door/drawer open, following footsteps, glimpse draft, fake-out breather, peak hush, relief warm) — `DirectorVoiceHandle`, `DirectorPannerOptions`, `DirectorEventsHost`, `DirectorEventsStateSnapshot`, `createDirectorEventsController`
+
+
+## Docs & Data
+- `docs/story/bible.md` — Concise Veylune story bible (mystery, 13 cast voices, 6 threads, Acts 0-4, delivery/writing rules) — (markdown)

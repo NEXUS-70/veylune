@@ -22,7 +22,7 @@ Format: `- [ ] id title | skill: <name> | done-when: <test>`. Tags: USER = needs
 - [x] 1.12 Fix GATE 1 director pacing: tune starting tokens and Tier 1/2 gating in `dreadDirector.ts` so a 10 min mixed run yields 6-10 Tier 1 and 2-4 Tier 2 events. | skill: veylune-dread-director | done-when: 10 min sim shows 6-10 Tier 1 and 2-4 Tier 2
 
 ## Phase 2 — Meaning (story, letters, tasks, wards)
-- [ ] 2.1 Write `docs/story/bible.md` from the veylune-story skill (mystery, cast voices, threads, acts). Short; no new plot. | skill: veylune-story | done-when: file exists, under 2 pages
+- [x] 2.1 Write `docs/story/bible.md` from the veylune-story skill (mystery, cast voices, threads, acts). Short; no new plot. | skill: veylune-story | done-when: file exists, under 2 pages
 - [ ] 2.2 Letter data schema + tags (thread, voice, mood, intensity, floor range, prereqs, paper, length). Create `data/letters/anchors.json` with 10 letters: M. and Elara. | skill: veylune-letters | done-when: schema validated by a small script
 - [ ] 2.3 Anchors batch B (10): Archivist IV hints and the Keeper's numbered logs. USER: curate wording later. | skill: veylune-letters | done-when: 20 anchors total
 - [ ] 2.4 Anchors batch C (10): Brother Tomas and the Wanderer. | skill: veylune-letters | done-when: 30 anchors total
