@@ -398,6 +398,7 @@ interface VeyluneState {
   unlockSecretLetter: (letter: Letter) => void;
   mergeWorldStates: (records: WorldStateRecord[]) => void;
   applyWorldState: (record: WorldStateRecord) => void;
+  hideLetterById: (letterId: string) => void;
   mergeBooks: (records: BookRecord[]) => void;
   upsertLocalBook: (record: BookRecord) => void;
 
@@ -738,6 +739,11 @@ export const useVeyluneStore = create<VeyluneState>((set, get) => ({
             : next,
       };
     }),
+  hideLetterById: (letterId) =>
+    set((state) => ({
+      letters: state.letters.filter((l) => l.id !== letterId),
+      readingLetter: state.readingLetter?.id === letterId ? null : state.readingLetter,
+    })),
   unlockSecretLetter: (letter) =>
     set((state) =>
       state.secretLetters.some((l) => l.id === letter.id)

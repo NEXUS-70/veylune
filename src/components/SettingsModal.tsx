@@ -1,6 +1,12 @@
+import { useEffect, useState } from 'react';
 import type { ScareIntensity } from '../lib/dreadDirector';
 import type { QualityPreset } from '../lib/fireQuality';
 import type { HintStrength } from '../lib/ledger';
+import {
+  fetchFlaggedModerationItems,
+  reviewFlaggedContent,
+  type ModerationQueueItem,
+} from '../lib/supabase';
 import { useVeyluneStore } from '../store/useVeyluneStore';
 
 function relockCanvas() {
@@ -42,6 +48,23 @@ export function SettingsModal() {
   const setAmbienceVolume = useVeyluneStore((s) => s.setAmbienceVolume);
   const audioMuted = useVeyluneStore((s) => s.audioMuted);
   const toggleAudioMuted = useVeyluneStore((s) => s.toggleAudioMuted);
+  const letters = useVeyluneStore((s) => s.letters);
+  const hideLetterById = useVeyluneStore((s) => s.hideLetterById);
+
+  const [reviewOpen, setReviewOpen] = useState(false);
+  const [queue, setQueue] = useState<ModerationQueueItem[]>([]);
+  const [reviewMsg, setReviewMsg] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!settingsOpen || !reviewOpen) return;
+    let active = true;
+    fetchFlaggedModerationItems(letters).then((items) => {
+      if (active) setQueue(items);
+    });
+    return () => {
+      active = false;
+    };
+  }, [settingsOpen, reviewOpen, letters]);
 
   if (!settingsOpen) return null;
 
@@ -57,7 +80,7 @@ export function SettingsModal() {
       onClick={() => handleClose(false)}
     >
       <div
-        className="w-full max-w-md rounded-xs border border-[#9e8244]/50 bg-[#0b0812] p-6 text-[#ebe2cf] shadow-[0_24px_80px_rgba(0,0,0,0.95)]"
+        className="max-h-[88vh] w-full max-w-md overflow-y-auto rounded-xs border border-[#9e8244]/50 bg-[#0b0812] p-6 text-[#ebe2cf] shadow-[0_24px_80px_rgba(0,0,0,0.95)]"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="mb-4 flex items-center justify-between border-b border-[#9e8244]/30 pb-3">
@@ -261,6 +284,88 @@ export function SettingsModal() {
                 {Math.round(ambienceVolume * 100)}%
               </span>
             </label>
+          </div>
+
+          <div className="space-y-2 border-t border-[#9e8244]/20 pt-3">
+            <div className="flex items-center justify-between gap-2">
+              <div>
+                <span className="font-serif tracking-[0.18em] text-[#c9aa63] uppercase">
+                  Moderation
+                </span>
+                <p className="text-[11px] text-[#8e8299]">
+                  Anonymous session storage only; reports auto-hide at 3 flags.
+                </p>
+              </div>
+              <button
+                type="button"
+                data-testid="toggle-moderation-queue"
+                onClick={() => setReviewOpen((o) => !o)}
+                className="rounded-xs border border-[#9e8244]/35 px-2.5 py-1 font-mono text-[11px] text-[#d6c8ad] hover:bg-[#9e8244]/15"
+              >
+                {reviewOpen ? 'Hide list' : 'Review list'}
+              </button>
+            </div>
+
+            {reviewOpen && (
+              <div
+                data-testid="moderation-review-list"
+                className="max-h-44 space-y-2 overflow-y-auto rounded-xs border border-[#9e8244]/25 bg-[#07050c] p-2.5 text-xs"
+              >
+                {queue.length === 0 ? (
+                  <p className="text-[#8e8299]">No reported inscriptions in queue.</p>
+                ) : (
+                  queue.map((item) => (
+                    <div
+                      key={item.targetId}
+                      className="flex flex-col gap-1.5 border-b border-[#9e8244]/15 pb-2 last:border-b-0 last:pb-0"
+                    >
+                      <div className="flex items-center justify-between font-mono text-[10px] text-[#a79c86]">
+                        <span>
+                          {item.targetKind} · {item.reportCount} reports ·{' '}
+                          {item.isHidden ? 'HIDDEN' : item.reviewStatus}
+                        </span>
+                        <span>— {item.signatureOrAuthor}</span>
+                      </div>
+                      <p className="line-clamp-2 font-serif text-[#dcd2be]">{item.excerpt}</p>
+                      <div className="flex gap-2">
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            const res = await reviewFlaggedContent({
+                              targetKind: item.targetKind,
+                              targetId: item.targetId,
+                              decision: 'approve',
+                            });
+                            setReviewMsg(res.ok ? 'Approved / restored locally.' : res.error);
+                            setQueue(await fetchFlaggedModerationItems(letters));
+                          }}
+                          className="rounded-xs border border-[#9e8244]/40 px-2 py-0.5 font-mono text-[10px] uppercase text-[#c9aa63] hover:bg-[#9e8244]/20"
+                        >
+                          Approve
+                        </button>
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            const res = await reviewFlaggedContent({
+                              targetKind: item.targetKind,
+                              targetId: item.targetId,
+                              decision: 'remove',
+                            });
+                            hideLetterById(item.targetId);
+                            setReviewMsg(res.ok ? 'Hidden from library.' : res.error);
+                            setQueue(await fetchFlaggedModerationItems(letters));
+                          }}
+                          className="rounded-xs border border-[#9e8244]/40 px-2 py-0.5 font-mono text-[10px] uppercase text-[#d87d68] hover:bg-[#d87d68]/15"
+                        >
+                          Hide
+                        </button>
+                      </div>
+                    </div>
+                  ))
+                )}
+                {reviewMsg && <p className="text-[11px] text-[#c9aa63]">{reviewMsg}</p>}
+              </div>
+            )}
           </div>
         </div>
 

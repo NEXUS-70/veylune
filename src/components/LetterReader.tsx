@@ -1,4 +1,6 @@
+import { useEffect, useState } from 'react';
 import { resolveLetterLook } from '../lib/letterStyle';
+import { reportLibraryContent } from '../lib/supabase';
 import { useVeyluneStore } from '../store/useVeyluneStore';
 
 function relockCanvas() {
@@ -15,8 +17,22 @@ export function LetterReader() {
   );
   const reduceHeadBob = useVeyluneStore((s) => s.reduceHeadBob);
   const closeLetter = useVeyluneStore((s) => s.closeLetter);
+  const hideLetterById = useVeyluneStore((s) => s.hideLetterById);
+
+  const [reporting, setReporting] = useState(false);
+  const [reportReason, setReportReason] = useState('Abusive / harassment');
+  const [reportNote, setReportNote] = useState<string | null>(null);
+  const [submittingReport, setSubmittingReport] = useState(false);
+
+  useEffect(() => {
+    setReporting(false);
+    setReportNote(null);
+    setSubmittingReport(false);
+  }, [letter?.id]);
 
   if (!letter) return null;
+
+  const isReportable = !letter.meta?.isAnchor && !letter.id.startsWith('lore_');
 
   const look = resolveLetterLook(letter);
   const secondReadMargin = readCount >= 2 ? letter.meta?.secondReadMargin : undefined;
@@ -101,19 +117,83 @@ export function LetterReader() {
         )}
 
         <div
-          className="mt-8 flex items-center justify-between border-t pt-4 text-sm"
+          className="mt-8 flex flex-wrap items-center justify-between gap-3 border-t pt-4 text-sm"
           style={{ borderColor: `${look.paper.borderColor}66` }}
         >
           <span className="italic opacity-85">— {letter.signature || 'Anonymous'}</span>
-          <button
-            type="button"
-            onClick={handleClose}
-            className="cursor-pointer rounded-xs border px-4 py-1.5 font-sans text-xs tracking-wider uppercase transition hover:bg-black/10"
-            style={{ borderColor: look.paper.borderColor, color: look.inkColor }}
-          >
-            Return
-          </button>
+          <div className="flex items-center gap-2">
+            {isReportable && (
+              <button
+                type="button"
+                data-testid="letter-report-toggle"
+                onClick={() => setReporting((r) => !r)}
+                className="cursor-pointer rounded-xs border px-3 py-1.5 font-sans text-xs tracking-wider uppercase opacity-75 transition hover:opacity-100"
+                style={{ borderColor: `${look.paper.borderColor}88`, color: look.inkColor }}
+              >
+                Report
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={handleClose}
+              className="cursor-pointer rounded-xs border px-4 py-1.5 font-sans text-xs tracking-wider uppercase transition hover:bg-black/10"
+              style={{ borderColor: look.paper.borderColor, color: look.inkColor }}
+            >
+              Return
+            </button>
+          </div>
         </div>
+
+        {isReportable && reporting && (
+          <div
+            className="mt-4 rounded-xs border p-3 font-sans text-xs"
+            style={{ borderColor: `${look.paper.borderColor}66` }}
+          >
+            <div className="flex flex-wrap items-center gap-2">
+              <select
+                value={reportReason}
+                onChange={(e) => setReportReason(e.target.value)}
+                aria-label="Report reason"
+                className="rounded-xs border bg-black/10 px-2 py-1 text-xs"
+                style={{ borderColor: `${look.paper.borderColor}88`, color: look.inkColor }}
+              >
+                <option value="Abusive / harassment">Abusive / harassment</option>
+                <option value="External link / spam">External link / spam</option>
+                <option value="Harmful or inappropriate content">Harmful content</option>
+              </select>
+              <button
+                type="button"
+                data-testid="letter-report-submit"
+                disabled={submittingReport}
+                onClick={async () => {
+                  if (submittingReport) return;
+                  setSubmittingReport(true);
+                  const res = await reportLibraryContent({
+                    targetKind: 'letter',
+                    targetId: letter.id,
+                    reason: reportReason,
+                  });
+                  setSubmittingReport(false);
+                  if (res.autoHidden) {
+                    hideLetterById(letter.id);
+                    relockCanvas();
+                    return;
+                  }
+                  setReportNote(
+                    res.ok
+                      ? `Reported (${res.reportCount}/3 until auto-hide).`
+                      : res.error || 'Could not record report.'
+                  );
+                }}
+                className="cursor-pointer rounded-xs border px-3 py-1 uppercase tracking-wider hover:bg-black/10 disabled:opacity-40"
+                style={{ borderColor: look.paper.borderColor, color: look.inkColor }}
+              >
+                {submittingReport ? 'Sending...' : 'Submit report'}
+              </button>
+            </div>
+            {reportNote && <p className="mt-2 opacity-80">{reportNote}</p>}
+          </div>
+        )}
       </div>
     </div>
   );

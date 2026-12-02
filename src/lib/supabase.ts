@@ -1,5 +1,15 @@
 import { createClient } from '@supabase/supabase-js';
 import type { LetterMeta } from './letterSchema';
+import {
+  checkAndRecordSubmissionRate,
+  getOrCreateAnonymousDeviceId,
+  loadLocalReports,
+  recordLocalReport,
+  setLocalModerationVisibility,
+  shouldHideModeratedContent,
+  validateBookSubmission,
+  validateLetterSubmission,
+} from './moderation';
 import { getChunkCoords } from './world';
 
 const env = (import.meta as { env?: Record<string, string | undefined> }).env;
@@ -31,6 +41,9 @@ export interface Letter {
   signature: string | null;
   created_at: string;
   expires_at: string | null;
+  report_count?: number;
+  is_hidden?: boolean;
+  review_status?: string;
   meta?: LetterMeta;
 }
 
@@ -65,6 +78,9 @@ export interface BookRecord {
   author: string | null;
   content: string;
   updated_at?: string;
+  report_count?: number;
+  is_hidden?: boolean;
+  review_status?: string;
 }
 
 export async function fetchLettersNearChunk(
@@ -88,12 +104,30 @@ export async function fetchLettersNearChunk(
     console.error('Failed to load letters:', error.message);
     return [];
   }
-  return data ?? [];
+  const localHidden = new Set(loadLocalReports().hiddenIds);
+  return ((data ?? []) as Letter[]).filter(
+    (l) => !localHidden.has(l.id) && !shouldHideModeratedContent(l.report_count ?? 0, l.is_hidden)
+  );
 }
 
 export async function saveLetter(
   input: NewLetterInput
 ): Promise<{ letter: Letter | null; error: string | null }> {
+  const modCheck = validateLetterSubmission({ body: input.body, signature: input.signature });
+  if (!modCheck.ok) {
+    return { letter: null, error: modCheck.reason || 'Blocked by moderation.' };
+  }
+
+  let accountId: string | null = null;
+  if (isSupabaseConfigured) {
+    const authRes = await supabase.auth.getUser().catch(() => ({ data: { user: null } }));
+    accountId = authRes.data.user?.id ?? null;
+  }
+  const rateCheck = checkAndRecordSubmissionRate({ accountId });
+  if (!rateCheck.ok) {
+    return { letter: null, error: rateCheck.reason || 'Rate limit reached.' };
+  }
+
   if (!isSupabaseConfigured) {
     return { letter: null, error: 'Missing Supabase .env configuration.' };
   }
@@ -101,8 +135,9 @@ export async function saveLetter(
   const [pos_x, pos_y, pos_z] = input.position;
   const [rot_x, rot_y, rot_z] = input.rotation;
   const { cx, cy, cz } = getChunkCoords(pos_x, pos_y, pos_z);
+  const deviceId = getOrCreateAnonymousDeviceId();
 
-  const { data, error } = await supabase
+  let { data, error } = await supabase
     .from('letters')
     .insert({
       chunk_x: cx,
@@ -117,9 +152,33 @@ export async function saveLetter(
       placement_type: input.placementType,
       body: input.body.trim(),
       signature: input.signature?.trim() || null,
+      device_hash: deviceId,
     })
     .select()
     .single();
+
+  if (error && /device_hash/i.test(error.message)) {
+    const fallback = await supabase
+      .from('letters')
+      .insert({
+        chunk_x: cx,
+        chunk_y: cy,
+        chunk_z: cz,
+        pos_x,
+        pos_y,
+        pos_z,
+        rot_x,
+        rot_y,
+        rot_z,
+        placement_type: input.placementType,
+        body: input.body.trim(),
+        signature: input.signature?.trim() || null,
+      })
+      .select()
+      .single();
+    data = fallback.data;
+    error = fallback.error;
+  }
 
   if (error) {
     return { letter: null, error: `${error.message} (${error.code || 'check RLS'})` };
@@ -184,6 +243,25 @@ export async function fetchBooksNearChunk(cx: number, cz: number, radius = 1): P
 export async function saveBookEdit(
   record: BookRecord
 ): Promise<{ book: BookRecord | null; error: string | null }> {
+  const modCheck = validateBookSubmission({
+    title: record.title,
+    author: record.author,
+    content: record.content,
+  });
+  if (!modCheck.ok) {
+    return { book: null, error: modCheck.reason || 'Blocked by moderation.' };
+  }
+
+  let accountId: string | null = null;
+  if (isSupabaseConfigured) {
+    const authRes = await supabase.auth.getUser().catch(() => ({ data: { user: null } }));
+    accountId = authRes.data.user?.id ?? null;
+  }
+  const rateCheck = checkAndRecordSubmissionRate({ accountId });
+  if (!rateCheck.ok) {
+    return { book: null, error: rateCheck.reason || 'Rate limit reached.' };
+  }
+
   if (!isSupabaseConfigured) {
     return { book: null, error: 'Missing Supabase .env configuration.' };
   }
@@ -213,4 +291,136 @@ export async function saveBookEdit(
     return { book: null, error: `${error.message} (${error.code || 'check books table'})` };
   }
   return { book: data as BookRecord, error: null };
+}
+
+export interface ModerationQueueItem {
+  targetKind: 'letter' | 'book';
+  targetId: string;
+  excerpt: string;
+  signatureOrAuthor: string;
+  reportCount: number;
+  isHidden: boolean;
+  reviewStatus: string;
+  reasons: string[];
+}
+
+export async function reportLibraryContent(params: {
+  targetKind: 'letter' | 'book';
+  targetId: string;
+  reason: string;
+}): Promise<{ ok: boolean; autoHidden: boolean; reportCount: number; error: string | null }> {
+  const local = recordLocalReport(params.targetId, params.reason);
+  const localCount = local.state.counts[params.targetId] ?? 1;
+
+  if (!isSupabaseConfigured || params.targetId.startsWith('local_')) {
+    return { ok: true, autoHidden: local.autoHidden, reportCount: localCount, error: null };
+  }
+
+  const deviceId = getOrCreateAnonymousDeviceId();
+  const { error } = await supabase.from('content_reports').insert({
+    target_kind: params.targetKind,
+    target_id: params.targetId,
+    reporter_device: deviceId,
+    reason: params.reason.trim().slice(0, 240),
+  });
+
+  if (error) {
+    return {
+      ok: !local.alreadyReported,
+      autoHidden: local.autoHidden,
+      reportCount: localCount,
+      error: local.alreadyReported ? 'Already reported from this session.' : error.message,
+    };
+  }
+
+  return { ok: true, autoHidden: local.autoHidden, reportCount: localCount, error: null };
+}
+
+export async function fetchFlaggedModerationItems(
+  loadedLetters: Letter[] = []
+): Promise<ModerationQueueItem[]> {
+  const local = loadLocalReports();
+  const byId = new Map<string, ModerationQueueItem>();
+
+  for (const id of Object.keys(local.counts)) {
+    const count = local.counts[id] ?? 0;
+    const isHidden = local.hiddenIds.includes(id);
+    if (count === 0 && !isHidden) continue;
+    const match = loadedLetters.find((l) => l.id === id);
+    byId.set(id, {
+      targetKind: 'letter',
+      targetId: id,
+      excerpt: match ? match.body.slice(0, 120) : '(Reported inscription)',
+      signatureOrAuthor: match?.signature || 'Anonymous',
+      reportCount: count,
+      isHidden,
+      reviewStatus: isHidden ? 'pending_review' : 'active',
+      reasons: local.reasons[id] ?? [],
+    });
+  }
+
+  if (isSupabaseConfigured) {
+    const { data } = await supabase
+      .from('letters')
+      .select('id, body, signature, report_count, is_hidden, review_status')
+      .or('report_count.gt.0,is_hidden.eq.true')
+      .order('report_count', { ascending: false })
+      .limit(50);
+
+    if (Array.isArray(data)) {
+      for (const row of data as Array<{
+        id: string;
+        body: string;
+        signature: string | null;
+        report_count?: number;
+        is_hidden?: boolean;
+        review_status?: string;
+      }>) {
+        const count = row.report_count ?? 0;
+        const hidden = shouldHideModeratedContent(count, row.is_hidden);
+        byId.set(row.id, {
+          targetKind: 'letter',
+          targetId: row.id,
+          excerpt: row.body.slice(0, 120),
+          signatureOrAuthor: row.signature || 'Anonymous',
+          reportCount: Math.max(count, byId.get(row.id)?.reportCount ?? 0),
+          isHidden: hidden,
+          reviewStatus: row.review_status || (hidden ? 'pending_review' : 'active'),
+          reasons: byId.get(row.id)?.reasons ?? [],
+        });
+      }
+    }
+  }
+
+  return Array.from(byId.values()).sort((a, b) => b.reportCount - a.reportCount);
+}
+
+export async function reviewFlaggedContent(params: {
+  targetKind: 'letter' | 'book';
+  targetId: string;
+  decision: 'approve' | 'remove';
+}): Promise<{ ok: boolean; error: string | null }> {
+  const hidden = params.decision === 'remove';
+  setLocalModerationVisibility(params.targetId, hidden);
+
+  if (!isSupabaseConfigured || params.targetId.startsWith('local_')) {
+    return { ok: true, error: null };
+  }
+
+  const table = params.targetKind === 'letter' ? 'letters' : 'books';
+  const idCol = params.targetKind === 'letter' ? 'id' : 'book_key';
+  const { error } = await supabase
+    .from(table)
+    .update({
+      is_hidden: hidden,
+      report_count: hidden ? undefined : 0,
+      review_status: hidden ? 'removed' : 'approved',
+      reviewed_at: new Date().toISOString(),
+    })
+    .eq(idCol, params.targetId);
+
+  if (error) {
+    return { ok: false, error: `${error.message} (Admin JWT required server-side)` };
+  }
+  return { ok: true, error: null };
 }

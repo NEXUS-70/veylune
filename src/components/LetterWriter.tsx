@@ -1,4 +1,10 @@
 import { useEffect, useState } from 'react';
+import {
+  LETTER_BODY_MAX_LEN,
+  LETTER_SIGNATURE_MAX_LEN,
+  checkAndRecordSubmissionRate,
+  validateLetterSubmission,
+} from '../lib/moderation';
 import { isSupabaseConfigured, saveLetter, type Letter } from '../lib/supabase';
 import { getChunkCoords, pickRandomDriftingPlacement } from '../lib/world';
 import { useVeyluneStore } from '../store/useVeyluneStore';
@@ -58,6 +64,19 @@ export function LetterWriter() {
         };
 
     if (!isSupabaseConfigured) {
+      const modCheck = validateLetterSubmission({ body, signature });
+      if (!modCheck.ok) {
+        setSaving(false);
+        setError(modCheck.reason || 'Blocked by moderation.');
+        return;
+      }
+      const rateCheck = checkAndRecordSubmissionRate({ accountId: null });
+      if (!rateCheck.ok) {
+        setSaving(false);
+        setError(rateCheck.reason || 'Rate limit reached.');
+        return;
+      }
+
       const [px, py, pz] = target.position;
       const coords = getChunkCoords(px, py, pz);
       const localLetter: Letter = {
@@ -137,7 +156,7 @@ export function LetterWriter() {
         <textarea
           autoFocus
           rows={10}
-          maxLength={20000}
+          maxLength={LETTER_BODY_MAX_LEN}
           value={body}
           onChange={(e) => setBody(e.target.value)}
           placeholder={
@@ -148,10 +167,17 @@ export function LetterWriter() {
           className="w-full resize-y rounded border border-[#9e8244]/25 bg-[#09070d] p-4 font-serif text-base leading-relaxed text-[#ece3d0] placeholder-[#786d80] outline-none focus:border-[#b89752]"
         />
 
+        <div className="mt-1.5 flex items-center justify-between text-[11px] text-[#8e8299]">
+          <span>Anonymous archive · No links or abusive words</span>
+          <span className="font-mono">
+            {body.trim().length} / {LETTER_BODY_MAX_LEN}
+          </span>
+        </div>
+
         <div className="mt-4 flex flex-wrap items-center justify-between gap-4">
           <input
             type="text"
-            maxLength={60}
+            maxLength={LETTER_SIGNATURE_MAX_LEN}
             value={signature}
             onChange={(e) => setSignature(e.target.value)}
             placeholder="Sign your name (optional)"

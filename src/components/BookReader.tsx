@@ -1,4 +1,9 @@
 import { useEffect, useState } from 'react';
+import {
+  BOOK_AUTHOR_MAX_LEN,
+  BOOK_CONTENT_MAX_LEN,
+  BOOK_TITLE_MAX_LEN,
+} from '../lib/moderation';
 import { saveBookEdit } from '../lib/supabase';
 import { useVeyluneStore } from '../store/useVeyluneStore';
 
@@ -130,7 +135,7 @@ export function BookReader() {
 
             <input
               type="text"
-              maxLength={160}
+              maxLength={BOOK_TITLE_MAX_LEN}
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               placeholder="Book title"
@@ -140,7 +145,7 @@ export function BookReader() {
             <textarea
               autoFocus
               rows={9}
-              maxLength={20000}
+              maxLength={BOOK_CONTENT_MAX_LEN}
               value={content}
               onChange={(e) => setContent(e.target.value)}
               placeholder="Write whatever you wish inside these pages..."
@@ -150,7 +155,7 @@ export function BookReader() {
             <div className="mt-4 flex flex-wrap items-center justify-between gap-4">
               <input
                 type="text"
-                maxLength={80}
+                maxLength={BOOK_AUTHOR_MAX_LEN}
                 value={author}
                 onChange={(e) => setAuthor(e.target.value)}
                 placeholder="Author / signature (optional)"
