@@ -19,7 +19,7 @@
 - `src/lib/lore.ts` — Procedural lore letter templates, darkness vigil & silent seat special letters, forbidden book — `getLoreLettersForChunk`, `getLoreChunkCacheSize`, `createDarknessVigilLetter`, `createSilentSeatLetter`, `FORBIDDEN_BOOK_KEY`, `FORBIDDEN_BOOK_DATA`
 - `src/lib/perfMetrics.ts` — Mutable per-frame telemetry buffer read by DebugOverlay — `PerfMetrics`, `perfMetrics`
 - `src/lib/supabase.ts` — Supabase client and CRUD helpers for letters, world states (lights/drawers), and books — `isSupabaseConfigured`, `supabase`, `Letter`, `WorldStateRecord`, `BookRecord`, `fetchLettersNearChunk`, `saveLetter`, `fetchWorldStatesNearChunk`, `upsertWorldState`, `fetchBooksNearChunk`, `saveBookEdit`
-- `src/store/useVeyluneStore.ts` — Zustand global game state (player, candle, seated, hovered/open letter/book, navigator, teleport) — `useVeyluneStore`
+- `src/store/useVeyluneStore.ts` — Zustand global game state (player, candle, seated, hovered/open letter/book, navigator, teleport, audio volume/mute settings) — `useVeyluneStore`
 
 ## UI & Routes
 - `src/routes/index.tsx` — Main `/` route mounting lazy `VeyluneCanvas`, HUD overlays, modals — `Route`
@@ -38,4 +38,4 @@
 - `src/styles.css` — Tailwind CSS v4 entry and typography fonts — (CSS)
 
 ## Audio
-- (none yet; planned in Phase 1)
+- `src/audio/audioEngine.ts` — Gesture-unlocked Web Audio graph (master/sfx/ambience/whisper buses), 16-voice cap, HRTF panner, zero-alloc listener sync, spatial test tone — `MAX_AUDIO_VOICES`, `unlockAudioOnGesture`, `attachAudioGestureListeners`, `setAudioVolumes`, `getAudioContext`, `getBusNode`, `allocateVoice`, `createHrtfPanner`, `updateAudioListener`, `playSpatialTestTone`, `getAudioDebugState`

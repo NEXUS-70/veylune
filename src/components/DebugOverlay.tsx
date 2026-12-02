@@ -1,4 +1,9 @@
 import { useEffect, useState } from 'react';
+import {
+  getAudioDebugState,
+  playSpatialTestTone,
+  type AudioDebugState,
+} from '../audio/audioEngine';
 import { perfMetrics, type PerfMetrics } from '../lib/perfMetrics';
 import { useVeyluneStore } from '../store/useVeyluneStore';
 
@@ -8,6 +13,7 @@ interface OverlaySnapshot extends PerfMetrics {
   worldStates: number;
   chunkX: number;
   chunkZ: number;
+  audio: AudioDebugState;
 }
 
 function readSnapshot(): OverlaySnapshot {
@@ -19,6 +25,7 @@ function readSnapshot(): OverlaySnapshot {
     worldStates: Object.keys(s.extinguishedLights).length + Object.keys(s.openDrawers).length,
     chunkX: s.currentChunk[0],
     chunkZ: s.currentChunk[1],
+    audio: getAudioDebugState(),
   };
 }
 
@@ -26,6 +33,9 @@ function readSnapshot(): OverlaySnapshot {
 export function DebugOverlay() {
   const open = useVeyluneStore((s) => s.debugOverlayOpen);
   const toggleDebugOverlay = useVeyluneStore((s) => s.toggleDebugOverlay);
+  const audioMuted = useVeyluneStore((s) => s.audioMuted);
+  const masterVolume = useVeyluneStore((s) => s.masterVolume);
+  const toggleAudioMuted = useVeyluneStore((s) => s.toggleAudioMuted);
   const [snap, setSnap] = useState<OverlaySnapshot>(readSnapshot);
 
   useEffect(() => {
@@ -87,6 +97,43 @@ export function DebugOverlay() {
         <span className="text-right">
           geo:{snap.geometries} tex:{snap.textures}
         </span>
+        <span className="text-[#8e8299]">Audio</span>
+        <span className="text-right">
+          {snap.audio.contextState} · {snap.audio.activeVoices}/{snap.audio.maxVoices}
+          {audioMuted ? ' (muted)' : ` · ${Math.round(masterVolume * 100)}%`}
+        </span>
+      </div>
+      <div className="pointer-events-auto mt-2 flex items-center justify-end gap-1.5 border-t border-[#9e8244]/20 pt-1.5 text-[10px]">
+        <button
+          type="button"
+          data-testid="audio-tone-left"
+          onClick={() => {
+            playSpatialTestTone({ sideOffset: -2.4, frequency: 392 });
+            setSnap(readSnapshot());
+          }}
+          className="cursor-pointer rounded-xs border border-[#9e8244]/40 bg-[#14101d] px-1.5 py-0.5 text-[#d8c8a2] hover:border-[#c9aa63] hover:text-[#fff3d6]"
+        >
+          Tone L
+        </button>
+        <button
+          type="button"
+          data-testid="audio-tone-right"
+          onClick={() => {
+            playSpatialTestTone({ sideOffset: 2.4, frequency: 493.88 });
+            setSnap(readSnapshot());
+          }}
+          className="cursor-pointer rounded-xs border border-[#9e8244]/40 bg-[#14101d] px-1.5 py-0.5 text-[#d8c8a2] hover:border-[#c9aa63] hover:text-[#fff3d6]"
+        >
+          Tone R
+        </button>
+        <button
+          type="button"
+          data-testid="audio-mute-toggle"
+          onClick={() => toggleAudioMuted()}
+          className="cursor-pointer rounded-xs border border-[#9e8244]/40 bg-[#14101d] px-1.5 py-0.5 text-[#d8c8a2] hover:border-[#c9aa63] hover:text-[#fff3d6]"
+        >
+          {audioMuted ? 'Unmute' : 'Mute'}
+        </button>
       </div>
     </aside>
   );

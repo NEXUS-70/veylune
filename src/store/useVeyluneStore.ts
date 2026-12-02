@@ -1,10 +1,102 @@
 import { create } from 'zustand';
+import { setAudioVolumes } from '../audio/audioEngine';
 import {
   upsertWorldState,
   type BookRecord,
   type Letter,
   type WorldStateRecord,
 } from '../lib/supabase';
+
+const AUDIO_STORAGE_KEY = 'veylune.audio.v1';
+
+interface PersistedAudioSettings {
+  masterVolume: number;
+  sfxVolume: number;
+  ambienceVolume: number;
+  audioMuted: boolean;
+}
+
+const DEFAULT_AUDIO_SETTINGS: PersistedAudioSettings = {
+  masterVolume: 0.85,
+  sfxVolume: 0.9,
+  ambienceVolume: 0.75,
+  audioMuted: false,
+};
+
+function clampVolume(value: number): number {
+  if (!Number.isFinite(value)) return 0;
+  return Math.max(0, Math.min(1, value));
+}
+
+function loadAudioSettings(): PersistedAudioSettings {
+  if (typeof window === 'undefined') return DEFAULT_AUDIO_SETTINGS;
+  try {
+    const raw = window.localStorage.getItem(AUDIO_STORAGE_KEY);
+    if (!raw) return DEFAULT_AUDIO_SETTINGS;
+    const parsed = JSON.parse(raw) as Partial<PersistedAudioSettings>;
+    return {
+      masterVolume:
+        typeof parsed.masterVolume === 'number'
+          ? clampVolume(parsed.masterVolume)
+          : DEFAULT_AUDIO_SETTINGS.masterVolume,
+      sfxVolume:
+        typeof parsed.sfxVolume === 'number'
+          ? clampVolume(parsed.sfxVolume)
+          : DEFAULT_AUDIO_SETTINGS.sfxVolume,
+      ambienceVolume:
+        typeof parsed.ambienceVolume === 'number'
+          ? clampVolume(parsed.ambienceVolume)
+          : DEFAULT_AUDIO_SETTINGS.ambienceVolume,
+      audioMuted:
+        typeof parsed.audioMuted === 'boolean'
+          ? parsed.audioMuted
+          : DEFAULT_AUDIO_SETTINGS.audioMuted,
+    };
+  } catch {
+    return DEFAULT_AUDIO_SETTINGS;
+  }
+}
+
+function persistAudioSettings(next: PersistedAudioSettings): void {
+  setAudioVolumes({
+    masterVolume: next.masterVolume,
+    sfxVolume: next.sfxVolume,
+    ambienceVolume: next.ambienceVolume,
+    muted: next.audioMuted,
+  });
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(AUDIO_STORAGE_KEY, JSON.stringify(next));
+  } catch {
+    // Ignore storage quota/private mode errors.
+  }
+}
+
+function updateAudioFields(
+  state: VeyluneState,
+  patch: Partial<PersistedAudioSettings>
+): PersistedAudioSettings {
+  const next: PersistedAudioSettings = {
+    masterVolume:
+      patch.masterVolume !== undefined ? clampVolume(patch.masterVolume) : state.masterVolume,
+    sfxVolume: patch.sfxVolume !== undefined ? clampVolume(patch.sfxVolume) : state.sfxVolume,
+    ambienceVolume:
+      patch.ambienceVolume !== undefined
+        ? clampVolume(patch.ambienceVolume)
+        : state.ambienceVolume,
+    audioMuted: patch.audioMuted !== undefined ? patch.audioMuted : state.audioMuted,
+  };
+  persistAudioSettings(next);
+  return next;
+}
+
+const initialAudio = loadAudioSettings();
+setAudioVolumes({
+  masterVolume: initialAudio.masterVolume,
+  sfxVolume: initialAudio.sfxVolume,
+  ambienceVolume: initialAudio.ambienceVolume,
+  muted: initialAudio.audioMuted,
+});
 
 export interface PlacementDraft {
   mode: 'placed' | 'drifting';
@@ -81,6 +173,11 @@ interface VeyluneState {
   isPointerLocked: boolean;
   debugOverlayOpen: boolean;
 
+  masterVolume: number;
+  sfxVolume: number;
+  ambienceVolume: number;
+  audioMuted: boolean;
+
   mergeLetters: (incoming: Letter[]) => void;
   addLetter: (letter: Letter) => void;
   unlockSecretLetter: (letter: Letter) => void;
@@ -114,6 +211,12 @@ interface VeyluneState {
   setNavigatorOpen: (open: boolean) => void;
   setPointerLocked: (locked: boolean) => void;
   toggleDebugOverlay: () => void;
+
+  setMasterVolume: (volume: number) => void;
+  setSfxVolume: (volume: number) => void;
+  setAmbienceVolume: (volume: number) => void;
+  setAudioMuted: (muted: boolean) => void;
+  toggleAudioMuted: () => void;
 }
 
 export const useVeyluneStore = create<VeyluneState>((set, get) => ({
@@ -139,6 +242,11 @@ export const useVeyluneStore = create<VeyluneState>((set, get) => ({
   navigatorOpen: false,
   isPointerLocked: false,
   debugOverlayOpen: false,
+
+  masterVolume: initialAudio.masterVolume,
+  sfxVolume: initialAudio.sfxVolume,
+  ambienceVolume: initialAudio.ambienceVolume,
+  audioMuted: initialAudio.audioMuted,
 
   mergeLetters: (incoming) =>
     set((state) => {
@@ -284,4 +392,10 @@ export const useVeyluneStore = create<VeyluneState>((set, get) => ({
     }),
   setPointerLocked: (isPointerLocked) => set({ isPointerLocked }),
   toggleDebugOverlay: () => set((s) => ({ debugOverlayOpen: !s.debugOverlayOpen })),
+
+  setMasterVolume: (volume) => set((s) => updateAudioFields(s, { masterVolume: volume })),
+  setSfxVolume: (volume) => set((s) => updateAudioFields(s, { sfxVolume: volume })),
+  setAmbienceVolume: (volume) => set((s) => updateAudioFields(s, { ambienceVolume: volume })),
+  setAudioMuted: (audioMuted) => set((s) => updateAudioFields(s, { audioMuted })),
+  toggleAudioMuted: () => set((s) => updateAudioFields(s, { audioMuted: !s.audioMuted })),
 }));

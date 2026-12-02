@@ -7,7 +7,7 @@ Format: `- [ ] id title | skill: <name> | done-when: <test>`. Tags: USER = needs
 - [x] 0.3 Add a toggleable debug overlay (key F3): fps, draw calls, triangles, lights, cache sizes. Reuse for every gate. | skill: veylune-performance | done-when: overlay shows real numbers; baseline written to LOG
 
 ## Phase 1 — Feel (sound, movement, director)
-- [ ] 1.1 Audio engine: AudioContext started on first user gesture, master/sfx/ambience buses, voice cap 16, HRTF panner helper, volume settings. | skill: veylune-audio | done-when: a test tone plays spatialized; no errors on load
+- [x] 1.1 Audio engine: AudioContext started on first user gesture, master/sfx/ambience buses, voice cap 16, HRTF panner helper, volume settings. | skill: veylune-audio | done-when: a test tone plays spatialized; no errors on load
 - [ ] 1.2 Room tone per room type (nave, gallery, stacks, study) synthesized from filtered noise, cross-fade between rooms. | skill: veylune-audio | done-when: walking between room types changes the tone
 - [ ] 1.3 Footsteps by surface (stone, wood, rug, glass) with walk/sprint/crouch variants, plus a very quiet candle drone that stops when the candle is off. | skill: veylune-audio | done-when: all four surfaces audible; drone stops when candle is out
 - [ ] 1.4 Crouch: lower camera, half speed, near-silent steps, candle shielded, pass under low gaps. | skill: veylune-movement | done-when: crouch works with existing collisions and jump/sprint

@@ -1,5 +1,6 @@
-import { lazy, Suspense } from 'react';
+import { lazy, Suspense, useEffect } from 'react';
 import { ClientOnly, createFileRoute } from '@tanstack/react-router';
+import { attachAudioGestureListeners, unlockAudioOnGesture } from '../audio/audioEngine';
 import { LetterReader } from '../components/LetterReader';
 import { LetterWriter } from '../components/LetterWriter';
 import { BookReader } from '../components/BookReader';
@@ -15,6 +16,7 @@ export const Route = createFileRoute('/')({
 });
 
 function enterLibrary() {
+  unlockAudioOnGesture();
   const canvas = document.querySelector('canvas');
   if (canvas && typeof canvas.requestPointerLock === 'function') {
     Promise.resolve(canvas.requestPointerLock()).catch(() => {});
@@ -22,6 +24,7 @@ function enterLibrary() {
 }
 
 function VeylunePage() {
+  useEffect(() => attachAudioGestureListeners(), []);
   const isPointerLocked = useVeyluneStore((s) => s.isPointerLocked);
   const hovered = useVeyluneStore((s) => s.hoveredInteractable);
   const readingLetter = useVeyluneStore((s) => s.readingLetter);

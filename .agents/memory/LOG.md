@@ -5,3 +5,5 @@
 2026-12-02 | 0.2 | .agents/memory/PROGRESS.md, .agents/memory/LOG.md | .env gitignored (.gitignore:6); 0 SQL migration files; tables in supabase.ts: letters, world_states, books (RLS unverified in repo; USER: rotate keys if .env ever shared)
 
 2026-12-02 | 0.3 | src/lib/perfMetrics.ts, src/game/DebugProbe.tsx, src/components/DebugOverlay.tsx, src/lib/world.ts, src/lib/lore.ts, src/store/useVeyluneStore.ts, src/game/VeyluneCanvas.tsx, src/routes/index.tsx | Baseline C(0,0) headless: 15-35 fps, 1466-1978 draw calls, 41599-60033 tris, 7/7 lights, caches room:9 lore:9 geo:1698 tex:37
+
+2026-12-02 | 1.1 | src/audio/audioEngine.ts, src/store/useVeyluneStore.ts, src/game/PlayerController.tsx, src/routes/index.tsx, src/components/DebugOverlay.tsx | Web Audio lazy gesture start, master/sfx/ambience/whisper buses, voice cap 16, HRTF panner + camera listener sync, persisted volumes (0.85/0.9/0.75)
