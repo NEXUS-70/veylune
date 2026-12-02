@@ -6,6 +6,7 @@ import {
 } from '../audio/audioEngine';
 import {
   DIRECTOR_MAX_TOKENS,
+  type ActiveHaunting,
   type DirectorCooldowns,
   type DirectorEventLogEntry,
   type DirectorSignalSummary,
@@ -33,6 +34,7 @@ interface OverlaySnapshot extends PerfMetrics {
   directorSignals: DirectorSignalSummary;
   directorEvents: DirectorEventLogEntry[];
   directorStateTimeSec: number;
+  activeHaunting: ActiveHaunting | null;
 }
 
 function formatCooldowns(cd: DirectorCooldowns): string {
@@ -75,6 +77,7 @@ function readSnapshot(): OverlaySnapshot {
     directorSignals: s.directorSignals,
     directorEvents: s.directorEvents,
     directorStateTimeSec: s.directorStateTimeSec,
+    activeHaunting: s.activeHaunting,
   };
 }
 
@@ -188,6 +191,12 @@ export function DebugOverlay() {
         <span className="text-[#8e8299]">Signals</span>
         <span className="text-right" data-testid="debug-director-signals">
           {formatSignalFlags(snap.directorSignals)}
+        </span>
+        <span className="text-[#8e8299]">Haunt</span>
+        <span className="text-right" data-testid="debug-haunting">
+          {snap.activeHaunting
+            ? `T${snap.activeHaunting.tier} ${snap.activeHaunting.kind}${snap.activeHaunting.lookedAt ? ' (seen)' : ''}`
+            : 'none'}
         </span>
       </div>
       {snap.directorEvents.length > 0 && (

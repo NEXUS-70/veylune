@@ -1,5 +1,6 @@
 import { useFrame } from '@react-three/fiber';
 import { useRef } from 'react';
+import * as THREE from 'three';
 import {
   DIRECTOR_TICK_SEC,
   sampleRoomLightingStatus,
@@ -14,6 +15,7 @@ import { useVeyluneStore } from '../store/useVeyluneStore';
  */
 export function DreadDirectorSystem() {
   const accumRef = useRef(0);
+  const forwardRef = useRef(new THREE.Vector3());
   const lightingRef = useRef<RoomLightingStatus>({
     roomHasLights: false,
     roomLitCount: 0,
@@ -33,6 +35,12 @@ export function DreadDirectorSystem() {
     activeWards: 0,
     markedObjectDist: Infinity,
     markedObjectLineOfSight: false,
+    playerX: 0,
+    playerZ: 4,
+    playerYaw: 0,
+    chunkX: 0,
+    chunkZ: 0,
+    canSpawnHaunting: true,
   });
 
   useFrame(({ camera }, delta) => {
@@ -60,6 +68,13 @@ export function DreadDirectorSystem() {
       lightingRef.current
     );
 
+    camera.getWorldDirection(forwardRef.current);
+    forwardRef.current.y = 0;
+    const yaw =
+      forwardRef.current.lengthSq() > 0.001
+        ? Math.atan2(forwardRef.current.x, forwardRef.current.z)
+        : 0;
+
     const sig = signalsRef.current;
     sig.candleLit = state.candleLit;
     sig.flameLevel = state.candleLit ? 1 : 0;
@@ -73,6 +88,12 @@ export function DreadDirectorSystem() {
     sig.activeWards = 0;
     sig.markedObjectDist = Infinity;
     sig.markedObjectLineOfSight = false;
+    sig.playerX = camera.position.x;
+    sig.playerZ = camera.position.z;
+    sig.playerYaw = yaw;
+    sig.chunkX = cx;
+    sig.chunkZ = cz;
+    sig.canSpawnHaunting = !state.seatedChair && !state.hellActive;
 
     let steps = 0;
     while (accumRef.current >= DIRECTOR_TICK_SEC && steps < 5) {

@@ -642,6 +642,85 @@ export function isWorldBlocked(
   return false;
 }
 
+function segmentIntersectsColliderXZ(
+  x0: number,
+  z0: number,
+  dx: number,
+  dz: number,
+  b: ColliderBox
+): boolean {
+  let tmin = 0;
+  let tmax = 1;
+
+  if (Math.abs(dx) < 1e-8) {
+    if (x0 <= b.minX || x0 >= b.maxX) return false;
+  } else {
+    const invDx = 1 / dx;
+    let t1 = (b.minX - x0) * invDx;
+    let t2 = (b.maxX - x0) * invDx;
+    if (t1 > t2) {
+      const tmp = t1;
+      t1 = t2;
+      t2 = tmp;
+    }
+    if (t1 > tmin) tmin = t1;
+    if (t2 < tmax) tmax = t2;
+    if (tmin > tmax) return false;
+  }
+
+  if (Math.abs(dz) < 1e-8) {
+    if (z0 <= b.minZ || z0 >= b.maxZ) return false;
+  } else {
+    const invDz = 1 / dz;
+    let t1 = (b.minZ - z0) * invDz;
+    let t2 = (b.maxZ - z0) * invDz;
+    if (t1 > t2) {
+      const tmp = t1;
+      t1 = t2;
+      t2 = tmp;
+    }
+    if (t1 > tmin) tmin = t1;
+    if (t2 < tmax) tmax = t2;
+    if (tmin > tmax) return false;
+  }
+
+  return tmin <= tmax;
+}
+
+/**
+ * Returns true if the horizontal segment from `(x0, z0)` to `(x1, z1)` at height `testY`
+ * is unobstructed by walls, pillars, shelves, or beams. Zero per-call allocations.
+ */
+export function hasLineOfSightXZ(
+  x0: number,
+  z0: number,
+  x1: number,
+  z1: number,
+  testY = 1.6
+): boolean {
+  const dxSeg = x1 - x0;
+  const dzSeg = z1 - z0;
+  const midX = (x0 + x1) * 0.5;
+  const midZ = (z0 + z1) * 0.5;
+  const { cx, cz } = getChunkCoords(midX, 0, midZ);
+
+  for (let ox = -1; ox <= 1; ox++) {
+    for (let oz = -1; oz <= 1; oz++) {
+      const layout = getChunkLayout(cx + ox, cz + oz);
+      for (let i = 0; i < layout.colliders.length; i++) {
+        const b = layout.colliders[i];
+        const bMinY = b.minY ?? 0;
+        const bMaxY = b.maxY ?? WALL_HEIGHT;
+        if (testY < bMinY || testY > bMaxY) continue;
+        if (segmentIntersectsColliderXZ(x0, z0, dxSeg, dzSeg, b)) {
+          return false;
+        }
+      }
+    }
+  }
+  return true;
+}
+
 /**
  * Returns the lowest collider underside above `minClearBaseY` at `(x, z)`,
  * or `WALL_HEIGHT` when there is no overhead obstruction.

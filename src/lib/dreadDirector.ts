@@ -1,11 +1,33 @@
-import { CHUNK_SIZE, getChunkLayout } from './world';
+import {
+  CHUNK_SIZE,
+  PLAYER_STAND_HEIGHT,
+  getChunkCoords,
+  getChunkLayout,
+  hasLineOfSightXZ,
+  isWorldBlocked,
+} from './world';
 
 export type DirectorState = 'Calm' | 'Unease' | 'Stalk' | 'Peak' | 'Relief';
 export type ScareTier = 'tier1' | 'tier2' | 'tier3' | 'tier4' | 'hell';
+export type HauntingKind = 'shadow' | 'eyes';
+export type HauntingTier = 1 | 2;
+export type HauntingDismissReason =
+  | 'looked_away'
+  | 'direct_view'
+  | 'too_close'
+  | 'expired'
+  | 'blocked';
 
 export const DIRECTOR_TICK_SEC = 0.1;
 export const DIRECTOR_MAX_TOKENS = 12;
 export const DIRECTOR_EVENT_LOG_LIMIT = 10;
+export const DEFAULT_DIRECTOR_SEED = 0x5645594c;
+export const HAUNTING_MIN_DIST_M = 8;
+export const HAUNTING_MAX_DIST_M = 14;
+export const HAUNTING_MIN_ANGLE_RAD = (40 * Math.PI) / 180;
+export const HAUNTING_MAX_ANGLE_RAD = (70 * Math.PI) / 180;
+export const HAUNTING_ROOM_GRACE_SEC = 4;
+export const HAUNTING_MAX_LIFETIME_SEC = 14;
 const TIME_EPSILON = 1e-6;
 
 export const STATE_MIN_DURATION_SEC = {
@@ -91,6 +113,24 @@ export interface DreadSignalsInput {
   activeWards?: number;
   markedObjectDist?: number;
   markedObjectLineOfSight?: boolean;
+  playerX?: number;
+  playerZ?: number;
+  playerYaw?: number;
+  chunkX?: number;
+  chunkZ?: number;
+  canSpawnHaunting?: boolean;
+}
+
+export interface ActiveHaunting {
+  id: string;
+  tier: HauntingTier;
+  kind: HauntingKind;
+  x: number;
+  y: number;
+  z: number;
+  spawnedAt: number;
+  lookedAt: boolean;
+  seed: number;
 }
 
 export interface DirectorSignalSummary {
@@ -139,6 +179,17 @@ export interface DreadDirectorEngine {
   lastSignals: DirectorSignalSummary;
   events: DirectorEventLogEntry[];
   dedupeKeys: Set<string>;
+  rngState: number;
+  activeHaunting: ActiveHaunting | null;
+  lastHauntingKind: HauntingKind | null;
+  hauntingSeq: number;
+  hasCurrentChunk: boolean;
+  currentChunkX: number;
+  currentChunkZ: number;
+  hasPreviousChunk: boolean;
+  previousChunkX: number;
+  previousChunkZ: number;
+  timeInRoomSec: number;
 }
 
 export function createDefaultCooldowns(): DirectorCooldowns {
@@ -172,12 +223,14 @@ export function createEmptySignalSummary(): DirectorSignalSummary {
 }
 
 export function createDreadDirector(
-  knobs: Partial<DirectorKnobs> = {}
+  knobs: Partial<DirectorKnobs> = {},
+  seed: number = DEFAULT_DIRECTOR_SEED
 ): DreadDirectorEngine {
   const mergedKnobs: DirectorKnobs = {
     ...DEFAULT_DIRECTOR_KNOBS,
     ...knobs,
   };
+  const normalizedSeed = (seed >>> 0) || DEFAULT_DIRECTOR_SEED;
   return {
     dread: 0,
     state: 'Calm',
@@ -192,7 +245,26 @@ export function createDreadDirector(
     lastSignals: createEmptySignalSummary(),
     events: [],
     dedupeKeys: new Set<string>(),
+    rngState: normalizedSeed,
+    activeHaunting: null,
+    lastHauntingKind: null,
+    hauntingSeq: 0,
+    hasCurrentChunk: false,
+    currentChunkX: 0,
+    currentChunkZ: 0,
+    hasPreviousChunk: false,
+    previousChunkX: 0,
+    previousChunkZ: 0,
+    timeInRoomSec: 0,
   };
+}
+
+/** Deterministic seeded PRNG (Mulberry32) in [0, 1). */
+export function nextDirectorRandom(engine: DreadDirectorEngine): number {
+  let t = (engine.rngState = (engine.rngState + 0x6d2b79f5) | 0);
+  t = Math.imul(t ^ (t >>> 15), t | 1);
+  t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
 }
 
 function clampPeakLength(seconds: number): number {
@@ -252,6 +324,9 @@ function transitionState(
   }
   if (nextState === 'Calm' || nextState === 'Peak' || nextState === 'Relief') {
     engine.tokenRefillSec = 0;
+  }
+  if (nextState === 'Calm' || nextState === 'Relief') {
+    engine.activeHaunting = null;
   }
   pushEvent(engine, eventType, `${prev} -> ${nextState} (${reason})`);
 }
@@ -415,6 +490,49 @@ export function stepDreadDirector(
       break;
     }
   }
+
+  // Track room residency for the 4 s entry grace & previous-room exclusion rules.
+  const px = input.playerX ?? 0;
+  const pz = input.playerZ ?? 0;
+  const playerYaw = input.playerYaw ?? 0;
+  const derivedChunk =
+    input.chunkX !== undefined && input.chunkZ !== undefined
+      ? null
+      : getChunkCoords(px, 0, pz);
+  const cx = input.chunkX ?? derivedChunk!.cx;
+  const cz = input.chunkZ ?? derivedChunk!.cz;
+
+  if (!engine.hasCurrentChunk) {
+    engine.hasCurrentChunk = true;
+    engine.currentChunkX = cx;
+    engine.currentChunkZ = cz;
+    engine.timeInRoomSec = dt;
+  } else if (cx !== engine.currentChunkX || cz !== engine.currentChunkZ) {
+    engine.previousChunkX = engine.currentChunkX;
+    engine.previousChunkZ = engine.currentChunkZ;
+    engine.hasPreviousChunk = true;
+    engine.currentChunkX = cx;
+    engine.currentChunkZ = cz;
+    engine.timeInRoomSec = 0;
+  } else {
+    engine.timeInRoomSec += dt;
+  }
+
+  const allowHaunting = (input.canSpawnHaunting ?? true) && !input.seated;
+  if (engine.activeHaunting !== null) {
+    const expiredInEngine =
+      engine.sessionTimeSec - engine.activeHaunting.spawnedAt > HAUNTING_MAX_LIFETIME_SEC + 0.5;
+    if (
+      !allowHaunting ||
+      engine.state === 'Calm' ||
+      engine.state === 'Relief' ||
+      expiredInEngine
+    ) {
+      engine.activeHaunting = null;
+    }
+  } else if (allowHaunting && engine.timeInRoomSec + TIME_EPSILON >= HAUNTING_ROOM_GRACE_SEC) {
+    trySpawnHaunting(engine, px, pz, playerYaw);
+  }
 }
 
 /**
@@ -486,6 +604,10 @@ export function forceDirectorState(
     engine.dread = 80;
   }
 
+  if (targetState === 'Calm' || targetState === 'Relief') {
+    engine.activeHaunting = null;
+  }
+
   if (engine.state === targetState) {
     engine.stateTimeSec = 0;
     if (targetState === 'Peak') {
@@ -538,6 +660,149 @@ export function consumeScareBudget(
   engine.cooldowns[tier] = cdSec;
   engine.timeSinceLastEventSec = 0;
   pushEvent(engine, 'scare', note ?? `${tier} (-${SCARE_COSTS[tier]} tok)`);
+  return true;
+}
+
+const spawnPointOut = { x: 0, z: 0 };
+
+function isHauntingCandidateValid(
+  engine: DreadDirectorEngine,
+  px: number,
+  pz: number,
+  sx: number,
+  sz: number
+): boolean {
+  if (engine.hasPreviousChunk) {
+    const chunk = getChunkCoords(sx, 0, sz);
+    if (chunk.cx === engine.previousChunkX && chunk.cz === engine.previousChunkZ) {
+      return false;
+    }
+  }
+  if (isWorldBlocked(sx, sz, PLAYER_STAND_HEIGHT, 0)) {
+    return false;
+  }
+  if (!hasLineOfSightXZ(px, pz, sx, sz, 1.6)) {
+    return false;
+  }
+  return true;
+}
+
+function findHauntingSpawnPosition(
+  engine: DreadDirectorEngine,
+  px: number,
+  pz: number,
+  playerYaw: number
+): boolean {
+  const startSide = nextDirectorRandom(engine) >= 0.5 ? 1 : -1;
+
+  for (let i = 0; i < 8; i++) {
+    const side = i % 2 === 0 ? startSide : -startSide;
+    const angleMag =
+      HAUNTING_MIN_ANGLE_RAD +
+      nextDirectorRandom(engine) * (HAUNTING_MAX_ANGLE_RAD - HAUNTING_MIN_ANGLE_RAD);
+    const angle = playerYaw + side * angleMag;
+    const dist =
+      HAUNTING_MIN_DIST_M + nextDirectorRandom(engine) * (HAUNTING_MAX_DIST_M - HAUNTING_MIN_DIST_M);
+    const sx = px + Math.sin(angle) * dist;
+    const sz = pz + Math.cos(angle) * dist;
+    if (isHauntingCandidateValid(engine, px, pz, sx, sz)) {
+      spawnPointOut.x = sx;
+      spawnPointOut.z = sz;
+      return true;
+    }
+  }
+
+  const behindMin = (105 * Math.PI) / 180;
+  const behindMax = (170 * Math.PI) / 180;
+  for (let i = 0; i < 6; i++) {
+    const side = i % 2 === 0 ? startSide : -startSide;
+    const angleMag = behindMin + nextDirectorRandom(engine) * (behindMax - behindMin);
+    const angle = playerYaw + side * angleMag;
+    const dist =
+      HAUNTING_MIN_DIST_M + nextDirectorRandom(engine) * (HAUNTING_MAX_DIST_M - HAUNTING_MIN_DIST_M);
+    const sx = px + Math.sin(angle) * dist;
+    const sz = pz + Math.cos(angle) * dist;
+    if (isHauntingCandidateValid(engine, px, pz, sx, sz)) {
+      spawnPointOut.x = sx;
+      spawnPointOut.z = sz;
+      return true;
+    }
+  }
+
+  return false;
+}
+
+function pickHauntingKind(engine: DreadDirectorEngine, tier: HauntingTier): HauntingKind {
+  const roll = nextDirectorRandom(engine);
+  if (tier === 1) {
+    if (engine.lastHauntingKind === 'eyes') return roll < 0.65 ? 'shadow' : 'eyes';
+    if (engine.lastHauntingKind === 'shadow') return roll < 0.9 ? 'eyes' : 'shadow';
+    return roll < 0.8 ? 'eyes' : 'shadow';
+  }
+  if (engine.lastHauntingKind === 'shadow') return roll < 0.65 ? 'eyes' : 'shadow';
+  if (engine.lastHauntingKind === 'eyes') return roll < 0.9 ? 'shadow' : 'eyes';
+  return roll < 0.8 ? 'shadow' : 'eyes';
+}
+
+function trySpawnHaunting(
+  engine: DreadDirectorEngine,
+  px: number,
+  pz: number,
+  playerYaw: number
+): boolean {
+  let targetTier: HauntingTier | null = null;
+  if (canTriggerScare(engine, 'tier2')) {
+    targetTier = 2;
+  } else if (canTriggerScare(engine, 'tier1')) {
+    if (engine.state === 'Unease' || engine.tokens >= 4 || engine.cooldowns.tier2 > 25) {
+      targetTier = 1;
+    }
+  }
+
+  if (targetTier === null) return false;
+  if (!findHauntingSpawnPosition(engine, px, pz, playerYaw)) return false;
+
+  const scareTier: ScareTier = targetTier === 1 ? 'tier1' : 'tier2';
+  const kind = pickHauntingKind(engine, targetTier);
+  const seed = Math.floor(nextDirectorRandom(engine) * 0xffffffff) >>> 0;
+  const ok = consumeScareBudget(
+    engine,
+    scareTier,
+    `T${targetTier} ${kind} (-${SCARE_COSTS[scareTier]} tok)`
+  );
+  if (!ok) return false;
+
+  engine.hauntingSeq += 1;
+  engine.lastHauntingKind = kind;
+  engine.activeHaunting = {
+    id: `haunt_${engine.hauntingSeq}_${seed}`,
+    tier: targetTier,
+    kind,
+    x: spawnPointOut.x,
+    y: kind === 'eyes' ? 2.05 : 0,
+    z: spawnPointOut.z,
+    spawnedAt: engine.sessionTimeSec,
+    lookedAt: false,
+    seed,
+  };
+  return true;
+}
+
+export function markHauntingLookedAt(engine: DreadDirectorEngine): boolean {
+  if (!engine.activeHaunting || engine.activeHaunting.lookedAt) return false;
+  engine.activeHaunting = {
+    ...engine.activeHaunting,
+    lookedAt: true,
+  };
+  return true;
+}
+
+export function dismissActiveHaunting(
+  engine: DreadDirectorEngine,
+  _reason: HauntingDismissReason
+): boolean {
+  if (!engine.activeHaunting) return false;
+  engine.activeHaunting = null;
   return true;
 }
 
