@@ -58,6 +58,15 @@ import {
 } from '../lib/wards';
 import { CHUNK_SIZE, getChunkCoords, getChunkLayout } from '../lib/world';
 import {
+  createProgressSnapshot,
+  ensureAnonymousUserId,
+  loadLocalProgress,
+  loadRemoteProgress,
+  mergeProgressSnapshots,
+  saveLocalProgress,
+  saveRemoteProgress,
+} from '../lib/progressPersistence';
+import {
   upsertWorldState,
   type BookRecord,
   type Letter,
@@ -227,6 +236,7 @@ setAudioVolumes({
   muted: initialAudio.audioMuted,
 });
 setCandleDroneLit(true);
+const initialProgress = loadLocalProgress();
 
 export interface PlacementDraft {
   mode: 'placed' | 'drifting';
@@ -339,6 +349,8 @@ interface VeyluneState {
   activeSubtitle: SubtitleState | null;
   shownHints: Record<string, boolean>;
   activeHintToast: SubtitleState | null;
+  progressHydrated: boolean;
+  progressUserId: string | null;
 
   masterVolume: number;
   sfxVolume: number;
@@ -400,6 +412,7 @@ interface VeyluneState {
   resolveContact: (scare: ContactScareInput) => ContactResolutionResult;
   showHintOnce: (key: string, text: string, durationSec?: number) => void;
   inspectPlaque: (plaqueId: string) => void;
+  hydratePlayerProgress: () => Promise<void>;
   setPointerLocked: (locked: boolean) => void;
   toggleDebugOverlay: () => void;
 
@@ -537,7 +550,7 @@ function signalsEqual(a: DirectorSignalSummary, b: DirectorSignalSummary): boole
 
 export const useVeyluneStore = create<VeyluneState>((set, get) => ({
   letters: [],
-  secretLetters: [],
+  secretLetters: initialProgress?.secretLetters ?? [],
   currentChunk: [0, 0],
   playerCoords: [0, 4],
   teleportRequest: null,
@@ -572,20 +585,22 @@ export const useVeyluneStore = create<VeyluneState>((set, get) => ({
   editedBooks: {},
 
   readingLetter: null,
-  readLetterCounts: {},
-  readAnchorIds: [],
+  readLetterCounts: initialProgress?.readLetterCounts ?? {},
+  readAnchorIds: initialProgress?.readAnchorIds ?? [],
   openBook: null,
   placementDraft: null,
   navigatorOpen: false,
   settingsOpen: false,
   ledgerOpen: false,
-  shownHints: {},
+  shownHints: initialProgress?.shownHints ?? {},
   activeHintToast: null,
+  progressHydrated: false,
+  progressUserId: null,
   ledgerPageIndex: 0,
   hintStrength: initialAccess.hintStrength,
-  ledgerLines: {},
-  taskState: createInitialTaskEngineState(),
-  wards: [],
+  ledgerLines: initialProgress?.ledgerLines ?? {},
+  taskState: initialProgress?.taskState ?? createInitialTaskEngineState(),
+  wards: initialProgress?.wards ?? [],
   wardPulseCount: 0,
   isPointerLocked: false,
   debugOverlayOpen: false,
@@ -1377,4 +1392,86 @@ export const useVeyluneStore = create<VeyluneState>((set, get) => ({
   setAmbienceVolume: (volume) => set((s) => updateAudioFields(s, { ambienceVolume: volume })),
   setAudioMuted: (audioMuted) => set((s) => updateAudioFields(s, { audioMuted })),
   toggleAudioMuted: () => set((s) => updateAudioFields(s, { audioMuted: !s.audioMuted })),
+  hydratePlayerProgress: async () => {
+    const local = loadLocalProgress();
+    const userId = await ensureAnonymousUserId();
+    const remote = userId ? await loadRemoteProgress(userId) : null;
+    const cur = get();
+    const currentSnapshot = createProgressSnapshot({
+      readAnchorIds: cur.readAnchorIds,
+      readLetterCounts: cur.readLetterCounts,
+      ledgerLines: cur.ledgerLines,
+      taskState: cur.taskState,
+      wards: cur.wards,
+      shownHints: cur.shownHints,
+      secretLetters: cur.secretLetters,
+    });
+    const hasCurrentData =
+      cur.readAnchorIds.length > 0 ||
+      Object.keys(cur.readLetterCounts).length > 0 ||
+      Object.keys(cur.ledgerLines).length > 0 ||
+      cur.wards.length > 0 ||
+      cur.taskState.completedIds.length > 0;
+    const merged = mergeProgressSnapshots(hasCurrentData ? currentSnapshot : local, remote);
+    if (merged) {
+      saveLocalProgress(merged);
+      set({
+        readAnchorIds: merged.readAnchorIds,
+        readLetterCounts: merged.readLetterCounts,
+        ledgerLines: merged.ledgerLines,
+        taskState: merged.taskState,
+        wards: merged.wards,
+        shownHints: merged.shownHints,
+        secretLetters: merged.secretLetters,
+        progressHydrated: true,
+        progressUserId: userId,
+      });
+      if (userId) {
+        await saveRemoteProgress(userId, merged);
+      }
+      return;
+    }
+    set({ progressHydrated: true, progressUserId: userId });
+  },
 }));
+
+let remoteSaveTimer: ReturnType<typeof setTimeout> | null = null;
+let lastLocalWarmthPersistMs = 0;
+
+useVeyluneStore.subscribe((state, prev) => {
+  const coreChanged =
+    state.readAnchorIds !== prev.readAnchorIds ||
+    state.readLetterCounts !== prev.readLetterCounts ||
+    state.ledgerLines !== prev.ledgerLines ||
+    state.taskState !== prev.taskState ||
+    state.shownHints !== prev.shownHints ||
+    state.secretLetters !== prev.secretLetters ||
+    state.wards.length !== prev.wards.length;
+
+  const wardsChanged = state.wards !== prev.wards;
+  const now = Date.now();
+  if (!coreChanged && (!wardsChanged || now - lastLocalWarmthPersistMs < 10_000)) {
+    return;
+  }
+  lastLocalWarmthPersistMs = now;
+
+  const snapshot = createProgressSnapshot({
+    readAnchorIds: state.readAnchorIds,
+    readLetterCounts: state.readLetterCounts,
+    ledgerLines: state.ledgerLines,
+    taskState: state.taskState,
+    wards: state.wards,
+    shownHints: state.shownHints,
+    secretLetters: state.secretLetters,
+  });
+  saveLocalProgress(snapshot);
+
+  if (state.progressUserId && typeof window !== 'undefined') {
+    if (remoteSaveTimer) clearTimeout(remoteSaveTimer);
+    const uid = state.progressUserId;
+    remoteSaveTimer = setTimeout(() => {
+      remoteSaveTimer = null;
+      void saveRemoteProgress(uid, snapshot);
+    }, 800);
+  }
+});

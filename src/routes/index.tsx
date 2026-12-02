@@ -27,7 +27,10 @@ function enterLibrary() {
 }
 
 function VeylunePage() {
-  useEffect(() => attachAudioGestureListeners(), []);
+  useEffect(() => {
+    void useVeyluneStore.getState().hydratePlayerProgress();
+    return attachAudioGestureListeners();
+  }, []);
   const isPointerLocked = useVeyluneStore((s) => s.isPointerLocked);
   const hovered = useVeyluneStore((s) => s.hoveredInteractable);
   const readingLetter = useVeyluneStore((s) => s.readingLetter);
