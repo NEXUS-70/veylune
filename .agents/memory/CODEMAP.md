@@ -1,9 +1,10 @@
 # CODEMAP (filled by step 0.1; one line per file: path — role — key exports)
 
 ## Game / 3D
-- `src/game/VeyluneCanvas.tsx` — Three.js Canvas root, lighting, post-processing (Bloom, Vignette, Noise), scene composition — `VeyluneCanvas`
+- `src/game/VeyluneCanvas.tsx` — Three.js Canvas root, lighting, post-processing (Bloom, Vignette, Noise), scene composition, 10 Hz director ticker — `VeyluneCanvas`
+- `src/game/DreadDirectorSystem.tsx` — Zero-alloc 10 Hz R3F ticker driving Dread Director during active gameplay — `DreadDirectorSystem`
 - `src/game/DebugProbe.tsx` — R3F WebGL stats, light count, and cache size sampler for F3 overlay — `DebugProbe`
-- `src/game/PlayerController.tsx` — First-person pointer-lock movement, crouch/sprint/stamina, jump/hard-landing, collision, raycast interaction, seating, noise/breath sync — `PlayerController`
+- `src/game/PlayerController.tsx` — First-person pointer-lock movement, crouch/sprint/stamina, jump/hard-landing, collision, raycast interaction, seating, noise/breath/dread signal sync — `PlayerController`
 - `src/game/InfiniteLibrary.tsx` — 3x3 chunk room renderer (shelves, books, desks, chairs, candles, rubble, interactables) — `InfiniteLibrary`
 - `src/game/StarterHall.tsx` — Unused/starter hall scene with bookshelves and sparkles — `StarterHall`
 - `src/game/HandCandle.tsx` — First-person held candle mesh, sway, dynamic candle light — `HandCandle`
@@ -18,9 +19,10 @@
 - `src/lib/world.ts` — Deterministic seeded room generator, chunk coords, surface detection, colliders with Y bounds/low arch beams, book passages, drifting placement — `WORLD_SEED`, `CHUNK_SIZE`, `WALL_HEIGHT`, `PLAYER_STAND_HEIGHT`, `PLAYER_CROUCH_HEIGHT`, `LOW_ARCH_CLEARANCE`, `SurfaceKind`, `getChunkCoords`, `hash2D`, `getChunkLayout`, `getSurfaceAt`, `getLayoutCacheSize`, `isWorldBlocked`, `getCeilingClearanceAt`, `canStandAt`, `findSafeSpawnNear`, `pickRandomDriftingPlacement`, `getBookPassage`
 - `src/lib/movement.ts` — Pure movement constants, crouch/sprint/jump/gait mode resolver, stamina & noise state machines, landing classifier, ceiling jump clamp — `EYE_HEIGHT`, `CROUCH_EYE_HEIGHT`, `WALK_SPEED`, `CROUCH_SPEED`, `SPRINT_SPEED`, `GRAVITY`, `JUMP_VELOCITY`, `STAND_HEAD_BOB`, `CROUCH_HEAD_BOB`, `MAX_STAMINA`, `STAMINA_DRAIN_PER_SEC`, `STAMINA_RECOVERY_THRESHOLD`, `STAMINA_TIRED_THRESHOLD`, `NOISE_CROUCH`, `NOISE_WALK`, `NOISE_SPRINT`, `NOISE_HARD_LANDING`, `HARD_LANDING_SPEED`, `MovementMode`, `StaminaState`, `NoiseState`, `LandingKind`, `resolveMovementMode`, `getMaxFootY`, `createStaminaState`, `stepStamina`, `getTiredness`, `getBreathIntervalSec`, `classifyLanding`, `createNoiseState`, `quantizeNoise`, `triggerLandingNoise`, `stepNoise`
 - `src/lib/lore.ts` — Procedural lore letter templates, darkness vigil & silent seat special letters, forbidden book — `getLoreLettersForChunk`, `getLoreChunkCacheSize`, `createDarknessVigilLetter`, `createSilentSeatLetter`, `FORBIDDEN_BOOK_KEY`, `FORBIDDEN_BOOK_DATA`
+- `src/lib/dreadDirector.ts` — Pure Dread Director state machine (Calm/Unease/Stalk/Peak/Relief), signals/reducers, 10 Hz tick, scare tokens & cooldowns, room lighting sampler — `DIRECTOR_TICK_SEC`, `DIRECTOR_MAX_TOKENS`, `SCARE_COSTS`, `SCARE_COOLDOWN_SEC`, `createDreadDirector`, `evaluateSignals`, `stepDreadDirector`, `applyDreadSignal`, `forceDirectorState`, `canTriggerScare`, `consumeScareBudget`, `sampleRoomLightingStatus`
 - `src/lib/perfMetrics.ts` — Mutable per-frame telemetry buffer read by DebugOverlay — `PerfMetrics`, `perfMetrics`
 - `src/lib/supabase.ts` — Supabase client and CRUD helpers for letters, world states (lights/drawers), and books — `isSupabaseConfigured`, `supabase`, `Letter`, `WorldStateRecord`, `BookRecord`, `fetchLettersNearChunk`, `saveLetter`, `fetchWorldStatesNearChunk`, `upsertWorldState`, `fetchBooksNearChunk`, `saveBookEdit`
-- `src/store/useVeyluneStore.ts` — Zustand global game state (player, candle, crouch, noise, seated, hovered/open letter/book, navigator, teleport, audio volume/mute settings) — `useVeyluneStore`
+- `src/store/useVeyluneStore.ts` — Zustand global game state (player, candle, crouch/sprint, noise, seated, Dread Director state/tokens/cooldowns/events, hovered/open letter/book, navigator, teleport, audio volume/mute settings) — `useVeyluneStore`
 
 ## UI & Routes
 - `src/routes/index.tsx` — Main `/` route mounting lazy `VeyluneCanvas`, HUD overlays, modals — `Route`
@@ -32,7 +34,7 @@
 - `src/components/LetterWriter.tsx` — Modal to compose and save a new letter (at spot or drifting) — `LetterWriter`
 - `src/components/BookReader.tsx` — Modal to read and rewrite shelf/floor books — `BookReader`
 - `src/components/CoordinateNavigator.tsx` — Teleport UI modal by `(x, y, z)` coordinates — `CoordinateNavigator`
-- `src/components/DebugOverlay.tsx` — Toggleable F3 performance, light, cache, audio, and noise HUD overlay — `DebugOverlay`
+- `src/components/DebugOverlay.tsx` — Toggleable F3 performance, light, cache, audio, noise, and Dread Director HUD overlay — `DebugOverlay`
 - `src/components/Header.tsx` — Template navigation header — `Header`
 - `src/components/Footer.tsx` — Template footer — `Footer`
 - `src/components/ThemeToggle.tsx` — Template light/dark/auto theme toggle — `ThemeToggle`

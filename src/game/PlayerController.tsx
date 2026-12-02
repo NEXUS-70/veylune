@@ -501,6 +501,7 @@ export function PlayerController() {
       state.placementDraft ||
       state.navigatorOpen
     ) {
+      if (state.isSprinting) state.setSprinting(false);
       return;
     }
 
@@ -627,6 +628,7 @@ export function PlayerController() {
         if (landingKind === 'hard') {
           playHardLanding(surface);
           triggerLandingNoise(noiseStateRef.current, 'hard', mode.crouching);
+          state.triggerDreadSignal('hard_landing', 'Hard landing');
         } else {
           playFootstep(surface, gait);
           if (landingKind === 'soft') {
@@ -637,6 +639,10 @@ export function PlayerController() {
       wasAirborneRef.current = !grounded;
 
       const speedMag = velocityXZ.current.length();
+      const sprintingNow = mode.sprinting && speedMag > 0.25;
+      if (state.isSprinting !== sprintingNow) {
+        state.setSprinting(sprintingNow);
+      }
       const breathOffset = syncStaminaBreathAndNoise(
         dt,
         staminaRef.current,
@@ -644,7 +650,7 @@ export function PlayerController() {
         breathStateRef.current,
         gait,
         grounded && speedMag > 0.2,
-        mode.sprinting && speedMag > 0.25,
+        sprintingNow,
         speedMag > 0.25,
         false,
         state.noise,

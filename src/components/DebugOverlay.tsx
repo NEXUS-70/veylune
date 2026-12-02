@@ -4,9 +4,18 @@ import {
   playSpatialTestTone,
   type AudioDebugState,
 } from '../audio/audioEngine';
+import {
+  DIRECTOR_MAX_TOKENS,
+  type DirectorCooldowns,
+  type DirectorEventLogEntry,
+  type DirectorSignalSummary,
+  type DirectorState,
+} from '../lib/dreadDirector';
 import { perfMetrics, type PerfMetrics } from '../lib/perfMetrics';
 import { getSurfaceAt, type SurfaceKind } from '../lib/world';
 import { useVeyluneStore } from '../store/useVeyluneStore';
+
+const DIRECTOR_STATES: DirectorState[] = ['Calm', 'Unease', 'Stalk', 'Peak', 'Relief'];
 
 interface OverlaySnapshot extends PerfMetrics {
   letters: number;
@@ -17,6 +26,34 @@ interface OverlaySnapshot extends PerfMetrics {
   surface: SurfaceKind;
   noise: number;
   audio: AudioDebugState;
+  dread: number;
+  directorState: DirectorState;
+  directorTokens: number;
+  directorCooldowns: DirectorCooldowns;
+  directorSignals: DirectorSignalSummary;
+  directorEvents: DirectorEventLogEntry[];
+  directorStateTimeSec: number;
+}
+
+function formatCooldowns(cd: DirectorCooldowns): string {
+  const parts: string[] = [];
+  if (cd.tier1 > 0) parts.push(`T1:${Math.ceil(cd.tier1)}s`);
+  if (cd.tier2 > 0) parts.push(`T2:${Math.ceil(cd.tier2)}s`);
+  if (cd.tier3 > 0) parts.push(`T3:${Math.ceil(cd.tier3)}s`);
+  if (cd.tier4 > 0) parts.push(`T4:${Math.ceil(cd.tier4)}s`);
+  if (cd.hell > 0) parts.push(`Hell:${Math.ceil(cd.hell)}s`);
+  if (cd.postPeakContact > 0) parts.push(`PostPeak:${Math.ceil(cd.postPeakContact)}s`);
+  return parts.length > 0 ? parts.join(' ') : 'ready';
+}
+
+function formatSignalFlags(sig: DirectorSignalSummary): string {
+  const tags: string[] = [sig.roomLit ? 'lit' : sig.roomDark ? 'dark-room' : 'unlit'];
+  if (sig.seated) tags.push('seated');
+  if (sig.sprinting) tags.push('sprint');
+  if (sig.candleDark) tags.push('no-candle');
+  if (sig.farFromLight) tags.push('>12m');
+  if (sig.quietTimeActive) tags.push('quiet');
+  return tags.join(' · ');
 }
 
 function readSnapshot(): OverlaySnapshot {
@@ -31,6 +68,13 @@ function readSnapshot(): OverlaySnapshot {
     surface: getSurfaceAt(s.playerCoords[0], s.playerCoords[1]),
     noise: s.noise,
     audio: getAudioDebugState(),
+    dread: s.dread,
+    directorState: s.directorState,
+    directorTokens: s.directorTokens,
+    directorCooldowns: s.directorCooldowns,
+    directorSignals: s.directorSignals,
+    directorEvents: s.directorEvents,
+    directorStateTimeSec: s.directorStateTimeSec,
   };
 }
 
@@ -41,6 +85,7 @@ export function DebugOverlay() {
   const audioMuted = useVeyluneStore((s) => s.audioMuted);
   const masterVolume = useVeyluneStore((s) => s.masterVolume);
   const toggleAudioMuted = useVeyluneStore((s) => s.toggleAudioMuted);
+  const forceDirectorState = useVeyluneStore((s) => s.forceDirectorState);
   const [snap, setSnap] = useState<OverlaySnapshot>(readSnapshot);
 
   useEffect(() => {
@@ -126,6 +171,56 @@ export function DebugOverlay() {
         <span className="text-right" data-testid="debug-noise">
           {snap.noise.toFixed(2)}
         </span>
+        <span className="text-[#8e8299]">Dread</span>
+        <span className="text-right text-[#c9aa63]" data-testid="debug-dread">
+          {snap.directorState} ({snap.directorStateTimeSec}s) · {snap.dread.toFixed(1)} (
+          {snap.directorSignals.netPerSec >= 0 ? '+' : ''}
+          {snap.directorSignals.netPerSec.toFixed(1)}/s)
+        </span>
+        <span className="text-[#8e8299]">Tokens</span>
+        <span className="text-right" data-testid="debug-director-tokens">
+          {snap.directorTokens} / {DIRECTOR_MAX_TOKENS}
+        </span>
+        <span className="text-[#8e8299]">Cooldowns</span>
+        <span className="text-right" data-testid="debug-director-cooldowns">
+          {formatCooldowns(snap.directorCooldowns)}
+        </span>
+        <span className="text-[#8e8299]">Signals</span>
+        <span className="text-right" data-testid="debug-director-signals">
+          {formatSignalFlags(snap.directorSignals)}
+        </span>
+      </div>
+      {snap.directorEvents.length > 0 && (
+        <div
+          data-testid="debug-director-events"
+          className="pointer-events-auto mt-1.5 max-h-16 overflow-y-auto border-t border-[#9e8244]/20 pt-1 text-[10px] leading-tight text-[#b7ab96]"
+        >
+          {snap.directorEvents.slice(-10).map((ev, i) => (
+            <div key={`${ev.timeSec}_${i}`} className="truncate">
+              [{ev.timeSec.toFixed(0)}s] {ev.message}
+            </div>
+          ))}
+        </div>
+      )}
+      <div className="pointer-events-auto mt-1.5 flex flex-wrap items-center justify-end gap-1 border-t border-[#9e8244]/20 pt-1.5 text-[10px]">
+        {DIRECTOR_STATES.map((st) => (
+          <button
+            key={st}
+            type="button"
+            data-testid={`force-state-${st}`}
+            onClick={() => {
+              forceDirectorState(st);
+              setSnap(readSnapshot());
+            }}
+            className={`cursor-pointer rounded-xs border px-1.5 py-0.5 ${
+              snap.directorState === st
+                ? 'border-[#c9aa63] bg-[#2a1f36] text-[#fff3d6]'
+                : 'border-[#9e8244]/40 bg-[#14101d] text-[#d8c8a2] hover:border-[#c9aa63] hover:text-[#fff3d6]'
+            }`}
+          >
+            {st}
+          </button>
+        ))}
       </div>
       <div className="pointer-events-auto mt-2 flex items-center justify-end gap-1.5 border-t border-[#9e8244]/20 pt-1.5 text-[10px]">
         <button

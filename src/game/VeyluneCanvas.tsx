@@ -11,6 +11,7 @@ import { HellEvent } from './HellEvent';
 import { GlobalFlameClock } from './FlameShader';
 import { FloatingLetter } from './FloatingLetter';
 import { PlayerController } from './PlayerController';
+import { DreadDirectorSystem } from './DreadDirectorSystem';
 import { DebugProbe } from './DebugProbe';
 import { setRoomToneForArchetype } from '../audio/audioEngine';
 import { getLoreLettersForChunk } from '../lib/lore';
@@ -137,6 +138,7 @@ export default function VeyluneCanvas() {
       ))}
 
       <PlayerController />
+      <DreadDirectorSystem />
       {debugOverlayOpen && <DebugProbe />}
 
       <EffectComposer multisampling={0}>
