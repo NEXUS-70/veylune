@@ -14,6 +14,7 @@
 - `src/game/HellEvent.tsx` — Director-driven hell/fire hallucination event overlay in 3D scene — `HellEvent`
 - `src/game/Jonakis.tsx` — Floating firefly/wisp particles around player — `Jonakis`
 - `src/game/textures.ts` — Procedural canvas textures for stone, wood, paper, cloth — `DreamTextures`, `getDreamTextures`
+- `src/game/geometryUtils.ts` — Geometry normalization and BufferGeometry merge collector for static batching — `normalizeForMerge`, `GeoCollector`
 
 ## Core Logic, Lore & Data
 - `src/lib/world.ts` — Deterministic seeded room generator, chunk coords, surface detection, colliders with Y bounds/low arch beams, LOS check, book passages, drifting placement — `WORLD_SEED`, `CHUNK_SIZE`, `WALL_HEIGHT`, `PLAYER_STAND_HEIGHT`, `PLAYER_CROUCH_HEIGHT`, `LOW_ARCH_CLEARANCE`, `SurfaceKind`, `getChunkCoords`, `hash2D`, `getChunkLayout`, `getSurfaceAt`, `getLayoutCacheSize`, `isWorldBlocked`, `hasLineOfSightXZ`, `getCeilingClearanceAt`, `canStandAt`, `findSafeSpawnNear`, `pickRandomDriftingPlacement`, `getBookPassage`

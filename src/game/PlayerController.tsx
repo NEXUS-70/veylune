@@ -50,7 +50,13 @@ import {
   type FootstepGait,
 } from '../audio/audioEngine';
 
-function findInteractable(obj: THREE.Object3D | null): HoveredInteractable | null {
+function findInteractable(
+  obj: THREE.Object3D | null,
+  instanceId?: number
+): HoveredInteractable | null {
+  if (obj && instanceId !== undefined && Array.isArray(obj.userData?.instancedInteractables)) {
+    return (obj.userData.instancedInteractables[instanceId] as HoveredInteractable | null) ?? null;
+  }
   let current = obj;
   while (current) {
     if (typeof current.userData?.letterId === 'string') {
@@ -147,6 +153,9 @@ export function PlayerController() {
   const listenerForward = useRef(new THREE.Vector3());
   const listenerUp = useRef(new THREE.Vector3());
   const lastHitPoint = useRef<THREE.Vector3 | null>(null);
+  const tmpHitPoint = useRef(new THREE.Vector3());
+  const tmpLocalPt = useRef(new THREE.Vector3());
+  const tmpInstMat = useRef(new THREE.Matrix4());
 
   const readingLetter = useVeyluneStore((s) => s.readingLetter);
   const openBook = useVeyluneStore((s) => s.openBook);
@@ -422,10 +431,18 @@ export function PlayerController() {
         let placementType: 'surface' | 'floating';
 
         if (surfaceHit && surfaceHit.face) {
-          const worldNormal = surfaceHit.face.normal
-            .clone()
-            .transformDirection(surfaceHit.object.matrixWorld)
-            .normalize();
+          const worldNormal = surfaceHit.face.normal.clone();
+          if (
+            surfaceHit.instanceId !== undefined &&
+            (surfaceHit.object as THREE.InstancedMesh).isInstancedMesh
+          ) {
+            (surfaceHit.object as THREE.InstancedMesh).getMatrixAt(
+              surfaceHit.instanceId,
+              tmpInstMat.current
+            );
+            worldNormal.transformDirection(tmpInstMat.current);
+          }
+          worldNormal.transformDirection(surfaceHit.object.matrixWorld).normalize();
           const p = surfaceHit.point.clone().addScaledVector(worldNormal, 0.018);
           position = [p.x, p.y, p.z];
           placementType = 'surface';
@@ -698,7 +715,7 @@ export function PlayerController() {
       if (hit.distance > 9.5) break;
       if (hit.distance < 0.72) continue;
 
-      const item = findInteractable(hit.object);
+      const item = findInteractable(hit.object, hit.instanceId);
       if (!item) {
         const mat = (hit.object as THREE.Mesh).material as THREE.Material | undefined;
         if (mat && !mat.transparent) break;
@@ -708,10 +725,22 @@ export function PlayerController() {
       const maxReach = item.type === 'light' ? 9.5 : 4.2;
       if (hit.distance <= maxReach) {
         found = item;
-        lastHitPoint.current = hit.point.clone();
+        lastHitPoint.current = tmpHitPoint.current.copy(hit.point);
 
         if (item.type === 'bookshelf') {
-          const localPt = hit.object.worldToLocal(hit.point.clone());
+          const localPt = tmpLocalPt.current.copy(hit.point);
+          hit.object.worldToLocal(localPt);
+          if (
+            hit.instanceId !== undefined &&
+            (hit.object as THREE.InstancedMesh).isInstancedMesh
+          ) {
+            (hit.object as THREE.InstancedMesh).getMatrixAt(
+              hit.instanceId,
+              tmpInstMat.current
+            );
+            tmpInstMat.current.invert();
+            localPt.applyMatrix4(tmpInstMat.current);
+          }
           const side = localPt.x >= 0 ? 1 : -1;
           const row = Math.max(0, Math.min(4, Math.floor((localPt.y + 2.4) / 0.96)));
           const col = Math.max(0, Math.min(9, Math.floor((localPt.z + 1.25) / 0.25)));

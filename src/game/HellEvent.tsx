@@ -2,67 +2,79 @@ import { useEffect, useMemo, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { getSharedFlameGeometry, getSharedWorldFlameMaterial } from './FlameShader';
+import { GeoCollector, normalizeForMerge } from './geometryUtils';
 import { useVeyluneStore } from '../store/useVeyluneStore';
 
-function HornedDemon({
-  position,
-  rotationY,
-}: {
-  position: [number, number, number];
-  rotationY: number;
-}) {
-  return (
-    <group position={position} rotation={[0, rotationY, 0]}>
-      <mesh position={[0, 1.55, 0]}>
-        <cylinderGeometry args={[0.38, 0.22, 1.75, 8]} />
-        <meshStandardMaterial color="#090204" roughness={0.9} />
-      </mesh>
-      <mesh position={[0, 0.52, 0]}>
-        <cylinderGeometry args={[0.24, 0.44, 1.05, 8]} />
-        <meshStandardMaterial color="#070102" roughness={0.95} />
-      </mesh>
-      <mesh position={[0, 2.66, 0]}>
-        <sphereGeometry args={[0.24, 10, 10]} />
-        <meshStandardMaterial color="#090204" roughness={0.85} />
-      </mesh>
-      <mesh position={[-0.22, 2.98, 0.04]} rotation={[0.2, 0, 0.48]}>
-        <coneGeometry args={[0.07, 0.65, 6]} />
-        <meshStandardMaterial color="#1a0706" roughness={0.7} />
-      </mesh>
-      <mesh position={[0.22, 2.98, 0.04]} rotation={[0.2, 0, -0.48]}>
-        <coneGeometry args={[0.07, 0.65, 6]} />
-        <meshStandardMaterial color="#1a0706" roughness={0.7} />
-      </mesh>
-      <mesh position={[-0.08, 2.7, 0.21]}>
-        <sphereGeometry args={[0.032, 6, 6]} />
-        <meshBasicMaterial color="#ff5a1f" toneMapped={false} />
-      </mesh>
-      <mesh position={[0.08, 2.7, 0.21]}>
-        <sphereGeometry args={[0.032, 6, 6]} />
-        <meshBasicMaterial color="#ff5a1f" toneMapped={false} />
-      </mesh>
-      <mesh position={[-0.58, 1.9, 0.16]} rotation={[-0.45, 0, 0.55]}>
-        <cylinderGeometry args={[0.07, 0.04, 1.35, 6]} />
-        <meshStandardMaterial color="#090204" roughness={0.9} />
-      </mesh>
-      <mesh position={[0.58, 1.9, 0.16]} rotation={[-0.45, 0, -0.55]}>
-        <cylinderGeometry args={[0.07, 0.04, 1.35, 6]} />
-        <meshStandardMaterial color="#090204" roughness={0.9} />
-      </mesh>
-    </group>
-  );
+interface DemonAssets {
+  bodyGeo: THREE.BufferGeometry | null;
+  skirtGeo: THREE.BufferGeometry | null;
+  hornGeo: THREE.BufferGeometry | null;
+  eyeGeo: THREE.BufferGeometry | null;
+  bodyMat: THREE.MeshStandardMaterial;
+  skirtMat: THREE.MeshStandardMaterial;
+  hornMat: THREE.MeshStandardMaterial;
+  eyeMat: THREE.MeshBasicMaterial;
+}
+
+let cachedDemonAssets: DemonAssets | null = null;
+
+function getDemonAssets(): DemonAssets {
+  if (cachedDemonAssets) return cachedDemonAssets;
+
+  const bodyCol = new GeoCollector();
+  const skirtCol = new GeoCollector();
+  const hornCol = new GeoCollector();
+  const eyeCol = new GeoCollector();
+
+  const gTorso = normalizeForMerge(new THREE.CylinderGeometry(0.38, 0.22, 1.75, 8));
+  const gSkirt = normalizeForMerge(new THREE.CylinderGeometry(0.24, 0.44, 1.05, 8));
+  const gHead = normalizeForMerge(new THREE.SphereGeometry(0.24, 10, 10));
+  const gHorn = normalizeForMerge(new THREE.ConeGeometry(0.07, 0.65, 6));
+  const gEye = normalizeForMerge(new THREE.SphereGeometry(0.032, 6, 6));
+  const gArm = normalizeForMerge(new THREE.CylinderGeometry(0.07, 0.04, 1.35, 6));
+
+  bodyCol.addTRS(gTorso, 0, 1.55, 0);
+  bodyCol.addTRS(gHead, 0, 2.66, 0);
+  bodyCol.addTRS(gArm, -0.58, 1.9, 0.16, -0.45, 0, 0.55);
+  bodyCol.addTRS(gArm, 0.58, 1.9, 0.16, -0.45, 0, -0.55);
+  skirtCol.addTRS(gSkirt, 0, 0.52, 0);
+  hornCol.addTRS(gHorn, -0.22, 2.98, 0.04, 0.2, 0, 0.48);
+  hornCol.addTRS(gHorn, 0.22, 2.98, 0.04, 0.2, 0, -0.48);
+  eyeCol.addTRS(gEye, -0.08, 2.7, 0.21);
+  eyeCol.addTRS(gEye, 0.08, 2.7, 0.21);
+
+  for (const g of [gTorso, gSkirt, gHead, gHorn, gEye, gArm]) g.dispose();
+
+  cachedDemonAssets = {
+    bodyGeo: bodyCol.build(),
+    skirtGeo: skirtCol.build(),
+    hornGeo: hornCol.build(),
+    eyeGeo: eyeCol.build(),
+    bodyMat: new THREE.MeshStandardMaterial({ color: '#090204', roughness: 0.9 }),
+    skirtMat: new THREE.MeshStandardMaterial({ color: '#070102', roughness: 0.95 }),
+    hornMat: new THREE.MeshStandardMaterial({ color: '#1a0706', roughness: 0.7 }),
+    eyeMat: new THREE.MeshBasicMaterial({ color: '#ff5a1f', toneMapped: false }),
+  };
+  return cachedDemonAssets;
 }
 
 export function HellEvent() {
   const { camera, scene } = useThree();
+  const hellActive = useVeyluneStore((s) => s.hellActive);
   const groupRef = useRef<THREE.Group>(null);
   const hellLightRef = useRef<THREE.PointLight>(null);
+  const flamesMeshRef = useRef<THREE.InstancedMesh>(null);
+  const bodyMeshRef = useRef<THREE.InstancedMesh>(null);
+  const skirtMeshRef = useRef<THREE.InstancedMesh>(null);
+  const hornMeshRef = useRef<THREE.InstancedMesh>(null);
+  const eyeMeshRef = useRef<THREE.InstancedMesh>(null);
 
   const wasActiveRef = useRef(false);
   const centerRef = useRef(new THREE.Vector3());
 
   const flameGeo = useMemo(() => getSharedFlameGeometry(), []);
   const flameMat = useMemo(() => getSharedWorldFlameMaterial(), []);
+  const demonAssets = useMemo(() => getDemonAssets(), []);
 
   const normalBg = useMemo(() => new THREE.Color('#050408'), []);
   const normalFog = useMemo(() => new THREE.Color('#07050c'), []);
@@ -87,6 +99,40 @@ export function HellEvent() {
     }
     return { flames, demons };
   }, []);
+
+  useEffect(() => {
+    const dummy = new THREE.Object3D();
+    if (flamesMeshRef.current) {
+      for (let i = 0; i < ringProps.flames.length; i++) {
+        const f = ringProps.flames[i];
+        dummy.position.set(f.x, 0, f.z);
+        dummy.rotation.set(0, 0, 0);
+        dummy.scale.set(f.scale * 0.65, f.scale, f.scale * 0.65);
+        dummy.updateMatrix();
+        flamesMeshRef.current.setMatrixAt(i, dummy.matrix);
+      }
+      flamesMeshRef.current.instanceMatrix.needsUpdate = true;
+    }
+
+    const demonMeshes = [
+      bodyMeshRef.current,
+      skirtMeshRef.current,
+      hornMeshRef.current,
+      eyeMeshRef.current,
+    ];
+    for (const m of demonMeshes) {
+      if (!m) continue;
+      for (let i = 0; i < ringProps.demons.length; i++) {
+        const d = ringProps.demons[i];
+        dummy.position.set(d.pos[0], d.pos[1], d.pos[2]);
+        dummy.rotation.set(0, d.rotY, 0);
+        dummy.scale.set(1, 1, 1);
+        dummy.updateMatrix();
+        m.setMatrixAt(i, dummy.matrix);
+      }
+      m.instanceMatrix.needsUpdate = true;
+    }
+  }, [ringProps]);
 
   useEffect(() => {
     return () => {
@@ -122,6 +168,10 @@ export function HellEvent() {
         }
       }
       if (groupRef.current) groupRef.current.visible = false;
+      if (hellLightRef.current) {
+        hellLightRef.current.intensity = 0;
+        hellLightRef.current.visible = false;
+      }
       return;
     }
 
@@ -142,8 +192,9 @@ export function HellEvent() {
     }
 
     if (hellLightRef.current) {
+      hellLightRef.current.visible = true;
       hellLightRef.current.position.set(camera.position.x, 4.2, camera.position.z);
-      hellLightRef.current.intensity = 28 + Math.sin(t * 29) * 9 + Math.cos(t * 17) * 6;
+      hellLightRef.current.intensity = 34 + Math.sin(t * 29) * 9 + Math.cos(t * 17) * 6;
     }
 
     camera.position.x += Math.sin(t * 48) * 0.008;
@@ -152,13 +203,43 @@ export function HellEvent() {
 
   return (
     <group ref={groupRef} visible={false}>
-      <pointLight ref={hellLightRef} color="#ff3314" intensity={30} distance={28} decay={1.6} />
-      <ambientLight intensity={0.45} color="#7a0d08" />
+      {hellActive && (
+        <pointLight ref={hellLightRef} color="#ff3314" intensity={34} distance={28} decay={1.6} />
+      )}
 
-      {ringProps.flames.map((f, i) => (
-        <mesh
-          key={`hf_${i}`} position={[f.x, 0, f.z]} scale={[f.scale * 0.65, f.scale, f.scale * 0.65]} geometry={flameGeo} material={flameMat} /> ))}  {ringProps.demons.map((d, i) => ( <HornedDemon key={`dem_${i}`} position={d.pos} rotationY={d.rotY} />
-      ))}
+      <instancedMesh
+        ref={flamesMeshRef}
+        args={[flameGeo, flameMat, ringProps.flames.length]}
+        frustumCulled={false}
+      />
+      {demonAssets.bodyGeo && (
+        <instancedMesh
+          ref={bodyMeshRef}
+          args={[demonAssets.bodyGeo, demonAssets.bodyMat, ringProps.demons.length]}
+          frustumCulled={false}
+        />
+      )}
+      {demonAssets.skirtGeo && (
+        <instancedMesh
+          ref={skirtMeshRef}
+          args={[demonAssets.skirtGeo, demonAssets.skirtMat, ringProps.demons.length]}
+          frustumCulled={false}
+        />
+      )}
+      {demonAssets.hornGeo && (
+        <instancedMesh
+          ref={hornMeshRef}
+          args={[demonAssets.hornGeo, demonAssets.hornMat, ringProps.demons.length]}
+          frustumCulled={false}
+        />
+      )}
+      {demonAssets.eyeGeo && (
+        <instancedMesh
+          ref={eyeMeshRef}
+          args={[demonAssets.eyeGeo, demonAssets.eyeMat, ringProps.demons.length]}
+          frustumCulled={false}
+        />
+      )}
     </group>
   );
 }

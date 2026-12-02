@@ -1,4 +1,4 @@
-import { useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import {
@@ -6,6 +6,7 @@ import {
   getSharedFlameGeometry,
   sampleCandleFlicker,
 } from './FlameShader';
+import { GeoCollector, normalizeForMerge } from './geometryUtils';
 import { getDreamTextures } from './textures';
 import { useVeyluneStore } from '../store/useVeyluneStore';
 
@@ -48,9 +49,10 @@ export function HandCandle() {
   const pendulumRef = useRef<THREE.Group>(null);
   const flameMainRef = useRef<THREE.Mesh>(null);
   const flameSubRef = useRef<THREE.Mesh>(null);
-  const sparksRef = useRef<THREE.Group>(null);
+  const sparksRef = useRef<THREE.InstancedMesh>(null);
   const coalGlowMatRef = useRef<THREE.MeshStandardMaterial>(null);
   const lightRef = useRef<THREE.PointLight>(null);
+  const tmpSparkObj = useRef(new THREE.Object3D());
 
   const litProgress = useRef(1);
   const crouchProgress = useRef(0);
@@ -182,16 +184,108 @@ export function HandCandle() {
       8
     );
 
+    const chains = [...leftSideChain, ...rightSideChain, ...bottomChainA, ...bottomChainB];
+
+    const ironCollector = new GeoCollector();
+    const goldCollector = new GeoCollector();
+    const charredCollector = new GeoCollector();
+    const hotCollector = new GeoCollector();
+
+    const gRing = normalizeForMerge(new THREE.TorusGeometry(0.015, 0.0032, 8, 16));
+    const gCapConn = normalizeForMerge(new THREE.CylinderGeometry(0.01, 0.014, 0.014, 8));
+    const gCapDome = normalizeForMerge(new THREE.CylinderGeometry(0.046, 0.082, 0.038, 6));
+    const gCapCollar = normalizeForMerge(new THREE.CylinderGeometry(0.086, 0.086, 0.016, 6));
+    const gPillar = normalizeForMerge(new THREE.BoxGeometry(0.012, 0.195, 0.012));
+    const gBar = normalizeForMerge(new THREE.TorusGeometry(0.065, 0.0024, 6, 6));
+    const gBotIron = normalizeForMerge(new THREE.CylinderGeometry(0.084, 0.084, 0.036, 6));
+    const gChainLink = normalizeForMerge(new THREE.TorusGeometry(0.009, 0.0026, 5, 8));
+    const gTopSpike = normalizeForMerge(new THREE.ConeGeometry(0.009, 0.038, 5));
+    const gBotUpSpike = normalizeForMerge(new THREE.ConeGeometry(0.009, 0.042, 5));
+    const gBotDownSpike = normalizeForMerge(new THREE.ConeGeometry(0.0085, 0.04, 5));
+    const gCoalUnit = normalizeForMerge(new THREE.DodecahedronGeometry(1, 0));
+
+    goldCollector.addTRS(gRing, 0, 0.012, 0);
+    ironCollector.addTRS(gCapConn, 0, -0.006, 0);
+    ironCollector.addTRS(gCapDome, 0, -0.032, 0);
+    ironCollector.addTRS(gCapCollar, 0, -0.058, 0);
+    ironCollector.addTRS(gBotIron, 0, -0.274, 0);
+
+    for (const sp of topSpikes) {
+      goldCollector.addTRS(gTopSpike, sp.pos[0], sp.pos[1], sp.pos[2], sp.rot[0], sp.rot[1], sp.rot[2]);
+    }
+    for (const sp of botUpSpikes) {
+      goldCollector.addTRS(gBotUpSpike, sp.pos[0], sp.pos[1], sp.pos[2], sp.rot[0], sp.rot[1], sp.rot[2]);
+    }
+    for (const sp of botDownSpikes) {
+      goldCollector.addTRS(gBotDownSpike, sp.pos[0], sp.pos[1], sp.pos[2], sp.rot[0], sp.rot[1], sp.rot[2]);
+    }
+    for (const p of pillars) {
+      ironCollector.addTRS(gPillar, p.x, -0.162, p.z);
+    }
+    for (const y of barHeights) {
+      ironCollector.addTRS(gBar, 0, y, 0, Math.PI / 2, 0, Math.PI / 6);
+    }
+    for (const link of chains) {
+      ironCollector.addTRS(gChainLink, link.pos[0], link.pos[1], link.pos[2], link.rot[0], link.rot[1], link.rot[2]);
+    }
+    for (let i = 0; i < coals.length; i++) {
+      const c = coals[i];
+      const target = c.hot ? hotCollector : charredCollector;
+      target.addTRS(gCoalUnit, c.pos[0], c.pos[1], c.pos[2], i * 0.7, i * 1.1, i * 0.4, c.scale, c.scale, c.scale);
+    }
+
+    for (const g of [
+      gRing,
+      gCapConn,
+      gCapDome,
+      gCapCollar,
+      gPillar,
+      gBar,
+      gBotIron,
+      gChainLink,
+      gTopSpike,
+      gBotUpSpike,
+      gBotDownSpike,
+      gCoalUnit,
+    ]) {
+      g.dispose();
+    }
+
+    const ironGeo = ironCollector.build();
+    const goldGeo = goldCollector.build();
+    const charredCoalGeo = charredCollector.build();
+    const hotCoalGeo = hotCollector.build();
+    const sparkGeo = new THREE.SphereGeometry(1, 5, 5);
+    const sparkMat = new THREE.MeshBasicMaterial({ color: '#e8b252', toneMapped: false });
+    const hotCoalMat = new THREE.MeshStandardMaterial({
+      color: '#1f1109',
+      emissive: '#d47b1e',
+      emissiveIntensity: 1.35,
+      roughness: 0.78,
+    });
+
     return {
-      pillars,
-      topSpikes,
-      botUpSpikes,
-      botDownSpikes,
-      barHeights,
-      coals,
-      chains: [...leftSideChain, ...rightSideChain, ...bottomChainA, ...bottomChainB],
+      ironGeo,
+      goldGeo,
+      charredCoalGeo,
+      hotCoalGeo,
+      sparkGeo,
+      sparkMat,
+      hotCoalMat,
     };
   }, []);
+
+  useEffect(() => {
+    return () => {
+      geometryData.ironGeo?.dispose();
+      geometryData.goldGeo?.dispose();
+      geometryData.charredCoalGeo?.dispose();
+      geometryData.hotCoalGeo?.dispose();
+      geometryData.sparkGeo.dispose();
+      geometryData.sparkMat.dispose();
+      geometryData.hotCoalMat.dispose();
+    };
+  }, [geometryData]);
 
   useFrame(({ clock }, delta) => {
     const dt = Math.min(delta, 0.04);
@@ -323,16 +417,21 @@ export function HandCandle() {
 
     // Floating embers rising inside the cage above the hot coal bed
     if (sparksRef.current) {
-      sparksRef.current.visible = p > 0.15;
-      const children = sparksRef.current.children;
-      for (let i = 0; i < children.length; i++) {
-        const spark = children[i];
-        const cycle = (t * (0.65 + i * 0.14) + i * 0.37) % 1;
-        const angle = i * 2.1 + t * 2.2;
-        const rad = 0.012 + Math.sin(cycle * Math.PI) * 0.024;
-        spark.position.set(Math.cos(angle) * rad, -0.22 + cycle * 0.14, Math.sin(angle) * rad);
-        const s = Math.sin(cycle * Math.PI) * 0.0042 * p;
-        spark.scale.setScalar(Math.max(0.0001, s));
+      const visible = p > 0.15;
+      sparksRef.current.visible = visible;
+      if (visible) {
+        const dummy = tmpSparkObj.current;
+        for (let i = 0; i < 6; i++) {
+          const cycle = (t * (0.65 + i * 0.14) + i * 0.37) % 1;
+          const angle = i * 2.1 + t * 2.2;
+          const rad = 0.012 + Math.sin(cycle * Math.PI) * 0.024;
+          dummy.position.set(Math.cos(angle) * rad, -0.22 + cycle * 0.14, Math.sin(angle) * rad);
+          const s = Math.sin(cycle * Math.PI) * 0.0042 * p;
+          dummy.scale.setScalar(Math.max(0.0001, s));
+          dummy.updateMatrix();
+          sparksRef.current.setMatrixAt(i, dummy.matrix);
+        }
+        sparksRef.current.instanceMatrix.needsUpdate = true;
       }
     }
 
@@ -345,8 +444,10 @@ export function HandCandle() {
     }
 
     if (lightRef.current) {
-      lightRef.current.intensity = 7.6 * (1 - 0.45 * cp) * p * flicker;
+      const intensity = 7.6 * (1 - 0.45 * cp) * p * flicker;
+      lightRef.current.intensity = intensity;
       lightRef.current.distance = THREE.MathUtils.lerp(17, 10.5, cp);
+      lightRef.current.visible = intensity > 0.01;
     }
   });
 
@@ -354,49 +455,16 @@ export function HandCandle() {
     <group ref={rootRef}>
       <group ref={armRef} position={[0.3, -0.04, -0.52]}>
         <group ref={pendulumRef}>
-          {/* Top gold hanging ring */}
-          <mesh position={[0, 0.012, 0]} material={antiqueGoldMat}>
-            <torusGeometry args={[0.015, 0.0032, 8, 16]} />
-          </mesh>
-          <mesh position={[0, -0.006, 0]} material={ironMat}>
-            <cylinderGeometry args={[0.01, 0.014, 0.014, 8]} />
-          </mesh>
+          {geometryData.ironGeo && <mesh geometry={geometryData.ironGeo} material={ironMat} />}
+          {geometryData.goldGeo && <mesh geometry={geometryData.goldGeo} material={antiqueGoldMat} />}
+          {geometryData.charredCoalGeo && (
+            <mesh geometry={geometryData.charredCoalGeo} material={charredCoalMat} />
+          )}
+          {geometryData.hotCoalGeo && (
+            <mesh geometry={geometryData.hotCoalGeo} material={geometryData.hotCoalMat} />
+          )}
 
-          {/* Domed hexagonal black iron cap */}
-          <mesh position={[0, -0.032, 0]} material={ironMat}>
-            <cylinderGeometry args={[0.046, 0.082, 0.038, 6]} />
-          </mesh>
-          <mesh position={[0, -0.058, 0]} material={ironMat}>
-            <cylinderGeometry args={[0.086, 0.086, 0.016, 6]} />
-          </mesh>
-
-          {/* Top curved gold horn spikes */}
-          {geometryData.topSpikes.map((sp, i) => (
-            <mesh key={`ts_${i}`} position={sp.pos} rotation={sp.rot} material={antiqueGoldMat}>
-              <coneGeometry args={[0.009, 0.038, 5]} />
-            </mesh>
-          ))}
-
-          {/* 6 vertical matte-black iron cage columns */}
-          {geometryData.pillars.map((p, i) => (
-            <mesh key={`pil_${i}`} position={[p.x, -0.162, p.z]} material={ironMat}>
-              <boxGeometry args={[0.012, 0.195, 0.012]} />
-            </mesh>
-          ))}
-
-          {/* 7 slender horizontal iron cage slats (clear view into fire & glowing coals) */}
-          {geometryData.barHeights.map((y, i) => (
-            <mesh
-              key={`bar_${i}`}
-              position={[0, y, 0]}
-              rotation={[Math.PI / 2, 0, Math.PI / 6]}
-              material={ironMat}
-            >
-              <torusGeometry args={[0.065, 0.0024, 6, 6]} />
-            </mesh>
-          ))}
-
-          {/* Glowing bed of hot embers & charred black coals inside the cage */}
+          {/* Glowing bed of hot embers inside the cage */}
           <mesh position={[0, -0.252, 0]}>
             <cylinderGeometry args={[0.056, 0.052, 0.012, 10]} />
             <meshStandardMaterial
@@ -407,24 +475,6 @@ export function HandCandle() {
               roughness={0.8}
             />
           </mesh>
-          {geometryData.coals.map((c, i) => (
-            <mesh
-              key={`coal_${i}`}
-              position={c.pos}
-              rotation={[i * 0.7, i * 1.1, i * 0.4]}
-              material={c.hot ? undefined : charredCoalMat}
-            >
-              <dodecahedronGeometry args={[c.scale, 0]} />
-              {c.hot && (
-                <meshStandardMaterial
-                  color="#1f1109"
-                  emissive="#d47b1e"
-                  emissiveIntensity={1.35}
-                  roughness={0.78}
-                />
-              )}
-            </mesh>
-          ))}
 
           {/* Dual layered animated flames rising directly from the hot coals */}
           <mesh
@@ -441,44 +491,18 @@ export function HandCandle() {
           />
 
           {/* Tiny glowing sparks drifting up off the coals inside the cage */}
-          <group ref={sparksRef}>
-            {[0, 1, 2, 3, 4, 5].map((i) => (
-              <mesh key={`sp_${i}`}>
-                <sphereGeometry args={[1, 5, 5]} />
-                <meshBasicMaterial color="#e8b252" toneMapped={false} />
-              </mesh>
-            ))}
-          </group>
+          <instancedMesh
+            ref={sparksRef}
+            args={[geometryData.sparkGeo, geometryData.sparkMat, 6]}
+            frustumCulled={false}
+          />
 
-          {/* Heavy hexagonal bottom iron base */}
-          <mesh position={[0, -0.274, 0]} material={ironMat}>
-            <cylinderGeometry args={[0.084, 0.084, 0.036, 6]} />
-          </mesh>
           <mesh position={[0, -0.3, 0]}>
             <cylinderGeometry args={[0.072, 0.044, 0.02, 6]} />
             <meshStandardMaterial color="#3c3940" roughness={0.9} />
           </mesh>
 
-          {/* Bottom upward & downward gold spikes */}
-          {geometryData.botUpSpikes.map((sp, i) => (
-            <mesh key={`bu_${i}`} position={sp.pos} rotation={sp.rot} material={antiqueGoldMat}>
-              <coneGeometry args={[0.009, 0.042, 5]} />
-            </mesh>
-          ))}
-          {geometryData.botDownSpikes.map((sp, i) => (
-            <mesh key={`bd_${i}`} position={sp.pos} rotation={sp.rot} material={antiqueGoldMat}>
-              <coneGeometry args={[0.0085, 0.04, 5]} />
-            </mesh>
-          ))}
-
-          {/* Draping black iron chains */}
-          {geometryData.chains.map((link, i) => (
-            <mesh key={`ch_${i}`} position={link.pos} rotation={link.rot} material={ironMat}>
-              <torusGeometry args={[0.009, 0.0026, 5, 8]} />
-            </mesh>
-          ))}
-
-          {/* Real shadow-casting lantern light */}
+          {/* Unshadowed lantern light (no 6-pass point-light shadows) */}
           <pointLight
             ref={lightRef}
             position={[-0.06, -0.15, 0.04]}
@@ -486,13 +510,6 @@ export function HandCandle() {
             intensity={7.6}
             distance={17}
             decay={2}
-            castShadow
-            shadow-mapSize-width={512}
-            shadow-mapSize-height={512}
-            shadow-bias={-0.0008}
-            shadow-normalBias={0.045}
-            shadow-camera-near={0.25}
-            shadow-camera-far={16}
           />
         </group>
       </group>

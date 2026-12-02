@@ -40,7 +40,7 @@ Format: `- [ ] id title | skill: <name> | done-when: <test>`. Tags: USER = needs
 - [ ] GATE 2 Meaning: playtesters can name who M. is; no repeated letter within 20 rooms.
 
 ## Phase 3 — Height (floors)
-- [ ] 3.1 Performance first: instance shelves/books/chairs/desks per room, merge static geometry, light budget. | skill: veylune-performance | done-when: draw calls drop at least 40 percent vs the 0.3 baseline
+- [x] 3.1 Performance first: instance shelves/books/chairs/desks per room, merge static geometry, light budget. | skill: veylune-performance | done-when: draw calls drop at least 40 percent vs the 0.3 baseline
 - [ ] 3.2 Cache discipline: LRU caps for room layouts and letters, dispose on unload, pooled entities. | skill: veylune-performance | done-when: memory flat after 10 minutes of walking
 - [ ] 3.3 Coordinates become (x, floor, z); navigator and DB vertical coordinate extended; floor 0 unchanged. | skill: veylune-floors | done-when: old letters still appear at floor 0
 - [ ] 3.4 Floor Profile generator (seeded): theme, rule, layout grammar, palette, props, scare profile, thread. | skill: veylune-floors | done-when: profile printable for any floor, stable across reloads
