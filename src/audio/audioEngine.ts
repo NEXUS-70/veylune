@@ -4,6 +4,10 @@ import { createBreathController, type BreathPhase } from './breath';
 import { createCandleDroneController } from './candleDrone';
 import { createDirectorEventsController } from './directorEvents';
 import {
+  computeFireDistanceAttenuation,
+  createFireAudioController,
+} from './fireAudio';
+import {
   createFootstepController,
   type FootstepGait,
   type FootstepSurface,
@@ -17,6 +21,7 @@ import {
 
 export {
   ARCHETYPE_TO_ROOM_TONE,
+  computeFireDistanceAttenuation,
   getRoomToneForArchetype,
   type BreathPhase,
   type FootstepGait,
@@ -84,6 +89,7 @@ export interface AudioDebugState {
   directorSfxCount: number;
   lastDirectorCue: DirectorCueKind | null;
   ambienceDuck: number;
+  fireAudioActive: boolean;
 }
 
 export const MAX_AUDIO_VOICES = 16;
@@ -214,6 +220,12 @@ const directorEventsController = createDirectorEventsController({
   createHrtfPanner: (ctx, x, y, z, options) => createHrtfPanner(ctx, x, y, z, options),
 });
 
+const fireAudioController = createFireAudioController({
+  getContext: () => engine?.ctx ?? null,
+  getAmbienceBus: () => engine?.ambienceGain ?? null,
+  allocateVoice: (bus, stop) => allocateVoice(bus, stop),
+});
+
 function registerWindowDebugBridge(): void {
   if (typeof window === 'undefined') return;
   const w = window as unknown as {
@@ -279,8 +291,20 @@ export function unlockAudioOnGesture(): AudioContext | null {
 
   roomToneController.ensureStarted();
   candleDroneController.ensureSynced();
+  fireAudioController.ensureSynced();
 
   return engine.ctx;
+}
+
+/** Updates spatial 3D fire crackle/roar source with inverse-distance falloff. */
+export function setFireAudioSource(
+  active: boolean,
+  x = 0,
+  y = 0,
+  z = 0,
+  intensity = 1
+): void {
+  fireAudioController.setSource(active, x, y, z, intensity);
 }
 
 /** Updates and smoothly cross-fades the procedural room tone for the current room archetype. */
@@ -606,6 +630,7 @@ export function getAudioDebugState(): AudioDebugState {
   const footState = footstepController.getState();
   const breathState = breathController.getState();
   const directorEventsState = directorEventsController.getState();
+  const fireState = fireAudioController.getState();
   return {
     initialized: engine !== null,
     contextState: engine ? engine.ctx.state : 'uninitialized',
@@ -627,5 +652,6 @@ export function getAudioDebugState(): AudioDebugState {
     directorSfxCount: directorEventsState.eventCount,
     lastDirectorCue: directorEventsState.lastCueKind,
     ambienceDuck: currentAmbienceDuck,
+    fireAudioActive: fireState.fireAudioActive,
   };
 }

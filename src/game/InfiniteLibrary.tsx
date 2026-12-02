@@ -79,6 +79,49 @@ const MAT_LIGHT_HIT = new THREE.MeshBasicMaterial({
   visible: false,
 });
 
+const BURN_SHADER_TIME = { value: 0 };
+const MAT_BURNING_WOOD = new THREE.MeshStandardMaterial({
+  color: '#19100e',
+  roughness: 0.94,
+  metalness: 0.04,
+  emissive: '#d64512',
+  emissiveIntensity: 0.55,
+});
+MAT_BURNING_WOOD.onBeforeCompile = (shader) => {
+  shader.uniforms.uBurnTime = BURN_SHADER_TIME;
+  shader.vertexShader = shader.vertexShader
+    .replace(
+      '#include <common>',
+      '#include <common>\nvarying vec3 vBurnWorldPos;',
+    )
+    .replace(
+      '#include <begin_vertex>',
+      '#include <begin_vertex>\nvBurnWorldPos = (modelMatrix * vec4(transformed, 1.0)).xyz;',
+    );
+  shader.fragmentShader = shader.fragmentShader
+    .replace(
+      '#include <common>',
+      '#include <common>\nuniform float uBurnTime;\nvarying vec3 vBurnWorldPos;',
+    )
+    .replace(
+      '#include <emissivemap_fragment>',
+      `#include <emissivemap_fragment>
+      float burnWave = sin(vBurnWorldPos.x * 2.1 + uBurnTime * 0.65) * 0.5 + sin(vBurnWorldPos.z * 2.4 - uBurnTime * 0.55) * 0.5;
+      float localH = fract(vBurnWorldPos.y / 9.2);
+      float emberMask = smoothstep(0.65, 0.08, localH + burnWave * 0.14);
+      float crack = smoothstep(0.55, 0.92, sin(vBurnWorldPos.x * 9.0 + vBurnWorldPos.y * 6.5) * cos(vBurnWorldPos.z * 8.5 - vBurnWorldPos.y * 5.0));
+      float emberPulse = 0.78 + 0.22 * sin(uBurnTime * 3.8 + vBurnWorldPos.x + vBurnWorldPos.z);
+      totalEmissiveRadiance *= (0.18 + emberMask * (0.65 + crack * 1.15)) * emberPulse;`,
+    );
+};
+
+const MAT_CHARRED_BOOKS = new THREE.MeshStandardMaterial({
+  color: '#221614',
+  roughness: 0.95,
+  emissive: '#9c2c09',
+  emissiveIntensity: 0.34,
+});
+
 const STACK_COLORS = ['#18151d', '#2b1d38', '#8a713c', '#cfc4ae', '#211929'];
 
 const BOOK_SLOT_GEO = new THREE.BoxGeometry(0.3, 0.66, 0.16);
@@ -1563,6 +1606,7 @@ const ChunkModule = memo(function ChunkModule({
   const { camera } = useThree();
   const extinguishedLights = useVeyluneStore((s) => s.extinguishedLights ?? {});
   const openDrawers = useVeyluneStore((s) => s.openDrawers ?? {});
+  const isBurnFloor = getFloorProfile(layout.floor).rule === 'Burn';
 
   const data = useMemo(
     () => buildChunkData(layout, mats.paintings.length),
@@ -1812,7 +1856,11 @@ const ChunkModule = memo(function ChunkModule({
         <mesh geometry={data.woodGeo} material={mats.wood} userData={{ placeable: true }} />
       )}
       {data.darkWoodGeo && (
-        <mesh geometry={data.darkWoodGeo} material={MAT_DARK_WOOD} userData={{ placeable: true }} />
+        <mesh
+          geometry={data.darkWoodGeo}
+          material={isBurnFloor ? MAT_BURNING_WOOD : MAT_DARK_WOOD}
+          userData={{ placeable: true }}
+        />
       )}
       {data.goldGeo && <mesh geometry={data.goldGeo} material={MAT_ANTIQUE_GOLD} />}
       {data.ironGeo && <mesh geometry={data.ironGeo} material={mats.iron} />}
@@ -1861,11 +1909,11 @@ const ChunkModule = memo(function ChunkModule({
         />
       )}
 
-      {/* Instanced bookshelf books */}
+      {/* Instanced bookshelf books (charred & glowing on Burn floors) */}
       {data.shelfBookMatrices.length > 0 && (
         <instancedMesh
           ref={shelfBooksRef}
-          args={[BOOKSHELF_BOOKS_GEO, mats.books, data.shelfBookMatrices.length]}
+          args={[BOOKSHELF_BOOKS_GEO, isBurnFloor ? MAT_CHARRED_BOOKS : mats.books, data.shelfBookMatrices.length]}
           userData={{ instancedInteractables: data.shelfInteractables, placeable: true }}
         />
       )}
@@ -2061,6 +2109,7 @@ function ActiveRoomLightingAndMysteries() {
   useFrame(({ clock }, delta) => {
     const dt = Math.min(delta, 0.05);
     const t = clock.getElapsedTime();
+    BURN_SHADER_TIME.value = t;
     const ease = 1 - Math.exp(-8 * dt);
     const hellActive = useVeyluneStore.getState().hellActive;
 

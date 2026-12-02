@@ -56,7 +56,7 @@ Format: `- [ ] id title | skill: <name> | done-when: <test>`. Tags: USER = needs
 
 ## Phase 4 — Reality (fire, creatures, scares)
 - [x] 4.1 Fire v2: hero flame (low-step noise volume), embers, smoke, heat haze, ONE fire light, quality-preset aware. | skill: veylune-realism | done-when: screenshot reads as real fire; Low preset disables haze
-- [ ] 4.2 Fire sound and burning shelves (emissive spread, char swap). | skill: veylune-realism | done-when: fire audible with distance falloff
+- [x] 4.2 Fire sound and burning shelves (emissive spread, char swap). | skill: veylune-realism | done-when: fire audible with distance falloff
 - [ ] 4.3 Still Readers: silhouette figures, backlit, stop-motion 8-12 fps, look-away rule, Standing variant. | skill: veylune-realism | done-when: Tier 3 approach works only while unseen
 - [ ] 4.4 Seated and Hanging variants; Watchers upgraded (out-of-sync blink + sound). | skill: veylune-realism | done-when: all three variants spawn per floor scare profile
 - [ ] 4.5 Horned Ones (seen only against fire) and Ink-things (from wet-ink books). | skill: veylune-realism | done-when: used only on Burn floors / wet-ink book

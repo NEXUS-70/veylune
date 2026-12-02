@@ -65,6 +65,7 @@
 - `src/audio/candleDrone.ts` — Quiet warm candle hum/crackle drone on ambience bus that stops when candle is extinguished — `CANDLE_DRONE_LEVEL`, `CANDLE_DRONE_FADE_IN_SEC`, `CANDLE_DRONE_FADE_OUT_SEC`, `createCandleDroneController`
 - `src/audio/breath.ts` — Non-overlapping filtered-noise heavy breath synthesizer on sfx bus for tired/recovering stamina — `BreathPhase`, `BreathVoiceHandle`, `BreathHost`, `BreathStateSnapshot`, `createBreathController`
 - `src/audio/directorEvents.ts` — Spatialized HRTF Web Audio synthesizer for Tier 0/1/2 Dread Director cues (creaks, wind, settle, paper rustle, book fall, door/drawer open, following footsteps, glimpse draft, fake-out breather, peak hush, relief warm) — `DirectorVoiceHandle`, `DirectorPannerOptions`, `DirectorEventsHost`, `DirectorEventsStateSnapshot`, `createDirectorEventsController`
+- `src/audio/fireAudio.ts` — Spatialized HRTF Web Audio loop for fire crackle, ember pop, and roaring flames with 2m–24m inverse distance falloff — `FIRE_AUDIO_LEVEL`, `FIRE_REF_DISTANCE`, `FIRE_MAX_DISTANCE`, `FIRE_ROLLOFF_FACTOR`, `computeFireDistanceAttenuation`, `createFireAudioController`
 
 
 ## Docs & Data

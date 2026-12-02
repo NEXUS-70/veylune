@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
+import { setFireAudioSource } from '../audio/audioEngine';
 import { getFireQualityConfig, sampleFireNoise } from '../lib/fireQuality';
 import { getFloorProfile } from '../lib/floorProfile';
 import { WALL_HEIGHT } from '../lib/world';
@@ -234,7 +235,21 @@ export function FireV2() {
 
   const rootRef = useRef<THREE.Group>(null);
   const smokeMeshRef = useRef<THREE.InstancedMesh>(null);
+  const flakeMeshRef = useRef<THREE.InstancedMesh>(null);
   const fireLightRef = useRef<THREE.PointLight>(null);
+
+  const flakeGeo = useMemo(() => new THREE.PlaneGeometry(0.08, 0.11), []);
+  const flakeMat = useMemo(
+    () =>
+      new THREE.MeshBasicMaterial({
+        color: '#e85d1a',
+        side: THREE.DoubleSide,
+        transparent: true,
+        opacity: 0.85,
+        toneMapped: false,
+      }),
+    []
+  );
 
   const tmpDummy = useRef(new THREE.Object3D());
   const tmpColor = useRef(new THREE.Color());
@@ -384,6 +399,9 @@ export function FireV2() {
       brazierAssets.stand.dispose();
       brazierAssets.iron.dispose();
       brazierAssets.coal.dispose();
+      flakeGeo.dispose();
+      flakeMat.dispose();
+      setFireAudioSource(false);
     };
   }, [
     heroBoxGeo,
@@ -396,7 +414,13 @@ export function FireV2() {
     emberBuffers,
     emberMat,
     brazierAssets,
+    flakeGeo,
+    flakeMat,
   ]);
+
+  useEffect(() => {
+    setFireAudioSource(fireActive, fireAnchor[0], fireAnchor[1], fireAnchor[2], fireScale);
+  }, [fireActive, fireAnchor, fireScale]);
 
   useFrame(({ clock }) => {
     if (!fireActive) return;
@@ -453,6 +477,29 @@ export function FireV2() {
       if (smMesh.instanceColor) smMesh.instanceColor.needsUpdate = true;
     }
 
+    // Floating burning paper flakes on Burn floors / Hell event
+    const flMesh = flakeMeshRef.current;
+    if (flMesh) {
+      const dummy = tmpDummy.current;
+      const flCount = isBurnFloor || hellActive ? 24 : 8;
+      for (let i = 0; i < flCount; i++) {
+        const life = ((i * 0.13) + t * 0.19) % 1;
+        const rad = 0.65 + (i % 7) * 0.55;
+        const ang = i * 1.7 + t * 0.45;
+        dummy.position.set(
+          Math.cos(ang) * rad,
+          0.35 + life * 3.8,
+          Math.sin(ang) * rad
+        );
+        dummy.rotation.set(t * 1.8 + i, t * 1.3 + i * 0.5, Math.sin(t + i) * 0.8);
+        dummy.scale.setScalar(1.0 - life * 0.65);
+        dummy.updateMatrix();
+        flMesh.setMatrixAt(i, dummy.matrix);
+      }
+      flMesh.count = flCount;
+      flMesh.instanceMatrix.needsUpdate = true;
+    }
+
     // ONE shared dynamic fire light driven by layered fire noise (no shadows)
     const lt = fireLightRef.current;
     if (lt) {
@@ -489,6 +536,13 @@ export function FireV2() {
       <instancedMesh
         ref={smokeMeshRef}
         args={[smokeGeo, smokeMat, MAX_SMOKE]}
+        frustumCulled={false}
+      />
+
+      {/* Glowing burning paper flakes drifting above fire */}
+      <instancedMesh
+        ref={flakeMeshRef}
+        args={[flakeGeo, flakeMat, 24]}
         frustumCulled={false}
       />
 
