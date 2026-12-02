@@ -24,7 +24,7 @@ Format: `- [ ] id title | skill: <name> | done-when: <test>`. Tags: USER = needs
 ## Phase 2 — Meaning (story, letters, tasks, wards)
 - [x] 2.1 Write `docs/story/bible.md` from the veylune-story skill (mystery, cast voices, threads, acts). Short; no new plot. | skill: veylune-story | done-when: file exists, under 2 pages
 - [x] 2.2 Letter data schema + tags (thread, voice, mood, intensity, floor range, prereqs, paper, length). Create `data/letters/anchors.json` with 10 letters: M. and Elara. | skill: veylune-letters | done-when: schema validated by a small script
-- [ ] 2.3 Anchors batch B (10): Archivist IV hints and the Keeper's numbered logs. USER: curate wording later. | skill: veylune-letters | done-when: 20 anchors total
+- [x] 2.3 Anchors batch B (10): Archivist IV hints and the Keeper's numbered logs (curate later). | skill: veylune-letters | done-when: 20 anchors total
 - [ ] 2.4 Anchors batch C (10): Brother Tomas and the Wanderer. | skill: veylune-letters | done-when: 30 anchors total
 - [ ] 2.5 Anchors batch D (10): Pell and Odo, the Margin Writer. | skill: veylune-letters | done-when: 40 anchors total
 - [ ] 2.6 Anchors batch E (10): Ines and Wren, N. | skill: veylune-letters | done-when: 50 anchors total

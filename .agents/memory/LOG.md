@@ -36,3 +36,5 @@
 2026-12-02 | 2.1 | docs/story/bible.md, .agents/memory/PROGRESS.md, .agents/memory/LOG.md | Story bible written: 48 lines (~1 page), 13 cast voices, 6 threads, Acts 0-4, delivery/writing rules
 
 2026-12-02 | 2.2 | src/lib/letterSchema.ts, data/letters/anchors.schema.json, data/letters/anchors.json, scripts/validate-letters.mjs | Anchor schema + 10 M./Elara letters validated (5 M., 5 Elara); needs human curation
+
+2026-12-02 | 2.3 | data/letters/anchors.json, .agents/memory/PROGRESS.md, .agents/memory/LOG.md | Added 10 anchors batch B (5 Archivist IV, 5 The Keeper; 20 total); needs human curation
