@@ -188,16 +188,19 @@ export function getStreamedRoomKeys(
       pushTarget(cx, playerFloor, cz, horiz);
 
       if (isWellColumn(cx, cz)) {
-        for (let df = -WELL_STREAM_CONTEXT_FLOORS; df <= WELL_STREAM_CONTEXT_FLOORS; df++) {
-          if (df === 0) continue;
-          pushTarget(cx, playerFloor + df, cz, Math.abs(df) + horiz * 0.5);
-        }
-      } else {
-        for (const df of [-1, 1]) {
-          const v = getRoomVerticalFeatures(cx, playerFloor + df, cz);
-          if (v.upTransition || v.downArrival) {
-            pushTarget(cx, playerFloor + df, cz, 1.5 + horiz);
+        if (horiz <= 1) {
+          for (let df = -WELL_STREAM_CONTEXT_FLOORS; df <= WELL_STREAM_CONTEXT_FLOORS; df++) {
+            if (df === 0) continue;
+            pushTarget(cx, playerFloor + df, cz, Math.abs(df) + horiz * 0.5);
           }
+        }
+      } else if (horiz === 0) {
+        const curFeat = getRoomVerticalFeatures(cx, playerFloor, cz);
+        if (curFeat.upTransition) {
+          pushTarget(cx, playerFloor + 1, cz, 1.2);
+        }
+        if (curFeat.downArrival) {
+          pushTarget(cx, playerFloor - 1, cz, 1.2);
         }
       }
     }

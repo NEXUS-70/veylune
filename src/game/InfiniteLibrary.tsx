@@ -61,10 +61,6 @@ const MAT_EYE_SOCKET = new THREE.MeshStandardMaterial({
   color: '#07050a',
   roughness: 0.96,
 });
-const MAT_STONE_RUBBLE = new THREE.MeshStandardMaterial({
-  color: '#1d1924',
-  roughness: 0.92,
-});
 const MAT_CRYSTAL = new THREE.MeshStandardMaterial({
   color: '#e0d6c2',
   roughness: 0.22,
@@ -129,8 +125,8 @@ const N_SKULL_WAX = normalizeForMerge(new THREE.CylinderGeometry(0.022, 0.028, 0
 const BOOKSHELF_BOOKS_GEO = new THREE.BoxGeometry(0.64, 4.8, 2.5);
 const BOOK_STACK_GEO = new THREE.BoxGeometry(0.28, 0.054, 0.2);
 const LOOSE_BOOK_GEO = new THREE.BoxGeometry(0.26, 0.052, 0.19);
-const CHAIN_LINK_GEO = new THREE.TorusGeometry(0.14, 0.032, 5, 8);
-const RUBBLE_GEO = new THREE.DodecahedronGeometry(1, 0);
+const N_CHAIN_LINK = normalizeForMerge(new THREE.TorusGeometry(0.14, 0.032, 5, 8));
+const N_RUBBLE = normalizeForMerge(new THREE.DodecahedronGeometry(1, 0));
 const LIGHT_HIT_GEO = new THREE.CylinderGeometry(1, 1, 1, 8);
 
 const SHELF_WOOD_GEO = (() => {
@@ -142,11 +138,11 @@ const SHELF_WOOD_GEO = (() => {
   return c.build()!;
 })();
 
-const SHELF_GOLD_GEO = (() => {
+const SHELF_GOLD_GEO = normalizeForMerge((() => {
   const g = new THREE.BoxGeometry(0.9, 0.055, 2.9);
   g.translate(0, 5.18, 0);
   return g;
-})();
+})());
 
 const CHAIR_GEOS = (() => {
   const wood = new GeoCollector();
@@ -745,7 +741,6 @@ interface BuiltChunkData {
   disposables: THREE.BufferGeometry[];
 
   // Instanced metadata
-  shelfMatrices: THREE.Matrix4[];
   shelfBookMatrices: THREE.Matrix4[];
   shelfInteractables: HoveredInteractable[];
 
@@ -760,10 +755,7 @@ interface BuiltChunkData {
 
   looseBookInitials: LooseBookState[];
 
-  rubbleMatrices: THREE.Matrix4[];
   skullMatrices: THREE.Matrix4[];
-  chainMatrices: THREE.Matrix4[];
-  candelabraMatrices: THREE.Matrix4[];
 
   flames: FlameMeta[];
   lightHits: LightHitMeta[];
@@ -1275,8 +1267,7 @@ function buildChunkData(layout: ChunkLayout, paintingCount: number): BuiltChunkD
     });
   }
 
-  // Shelves (instanced)
-  const shelfMatrices: THREE.Matrix4[] = [];
+  // Shelves (frame/trim merged into room darkWood/gold batches; books instanced for hover/edit)
   const shelfBookMatrices: THREE.Matrix4[] = [];
   const shelfInteractables: HoveredInteractable[] = [];
   const bookOffset = new THREE.Matrix4().makeTranslation(0, 2.58, 0);
@@ -1285,7 +1276,8 @@ function buildChunkData(layout: ChunkLayout, paintingCount: number): BuiltChunkD
     dummy.rotation.set(0, s.rotY ?? 0, s.tiltZ ?? 0);
     dummy.scale.set(1, 1, 1);
     dummy.updateMatrix();
-    shelfMatrices.push(dummy.matrix.clone());
+    darkWoodCol.addTRS(SHELF_WOOD_GEO, 0, 0, 0, 0, 0, 0, 1, 1, 1, dummy.matrix);
+    goldCol.addTRS(SHELF_GOLD_GEO, 0, 0, 0, 0, 0, 0, 1, 1, 1, dummy.matrix);
     shelfBookMatrices.push(dummy.matrix.clone().multiply(bookOffset));
     shelfInteractables.push({
       type: 'bookshelf',
@@ -1295,7 +1287,7 @@ function buildChunkData(layout: ChunkLayout, paintingCount: number): BuiltChunkD
     });
   }
 
-  // Chairs (instanced)
+  // Chairs (wood/gold/plum merged into static batches; velvet cushion instanced for sitting)
   const chairMatrices: THREE.Matrix4[] = [];
   const chairInteractables: Array<HoveredInteractable | null> = [];
   for (const c of chairs) {
@@ -1304,6 +1296,9 @@ function buildChunkData(layout: ChunkLayout, paintingCount: number): BuiltChunkD
     dummy.rotation.set(broken ? 1.38 : 0, c.rotY, broken ? 0.32 : 0);
     dummy.scale.set(1, 1, 1);
     dummy.updateMatrix();
+    darkWoodCol.addTRS(CHAIR_GEOS.wood, 0, 0, 0, 0, 0, 0, 1, 1, 1, dummy.matrix);
+    goldCol.addTRS(CHAIR_GEOS.gold, 0, 0, 0, 0, 0, 0, 1, 1, 1, dummy.matrix);
+    deepPlumCol.addTRS(CHAIR_GEOS.deepPlum, 0, 0, 0, 0, 0, 0, 1, 1, 1, dummy.matrix);
     chairMatrices.push(dummy.matrix.clone());
     chairInteractables.push(
       broken
@@ -1320,11 +1315,12 @@ function buildChunkData(layout: ChunkLayout, paintingCount: number): BuiltChunkD
     );
   }
 
-  // Candelabras (instanced)
-  const candelabraMatrices: THREE.Matrix4[] = [];
+  // Candelabras (merged into room iron/gold/wax static batches)
   for (const c of candelabras) {
     const m = new THREE.Matrix4().makeTranslation(c.x, 0, c.z);
-    candelabraMatrices.push(m);
+    ironCol.addTRS(CANDELABRA_GEOS.iron, 0, 0, 0, 0, 0, 0, 1, 1, 1, m);
+    goldCol.addTRS(CANDELABRA_GEOS.gold, 0, 0, 0, 0, 0, 0, 1, 1, 1, m);
+    waxCol.addTRS(CANDELABRA_GEOS.wax, 0, 0, 0, 0, 0, 0, 1, 1, 1, m);
     for (const [ox, ch] of [
       [-0.2, 0.17],
       [0, 0.24],
@@ -1345,18 +1341,23 @@ function buildChunkData(layout: ChunkLayout, paintingCount: number): BuiltChunkD
     );
   }
 
-  // Rubble (instanced)
-  const rubbleMatrices: THREE.Matrix4[] = [];
+  // Rubble (merged into pillar stone batch)
   for (const r of rubble) {
-    dummy.position.set(r.x, r.scale * 0.45, r.z);
-    dummy.rotation.set(r.rotY * 0.4, r.rotY, r.rotY * 0.2);
-    dummy.scale.setScalar(r.scale);
-    dummy.updateMatrix();
-    rubbleMatrices.push(dummy.matrix.clone());
+    pillarCol.addTRS(
+      N_RUBBLE,
+      r.x,
+      r.scale * 0.45,
+      r.z,
+      r.rotY * 0.4,
+      r.rotY,
+      r.rotY * 0.2,
+      r.scale,
+      r.scale,
+      r.scale
+    );
   }
 
-  // Chains (instanced)
-  const chainMatrices: THREE.Matrix4[] = [];
+  // Chains (merged into iron batch)
   const tmpStart = new THREE.Vector3();
   const tmpEnd = new THREE.Vector3();
   const tmpP = new THREE.Vector3();
@@ -1377,11 +1378,18 @@ function buildChunkData(layout: ChunkLayout, paintingCount: number): BuiltChunkD
       tmpPN.sub(tmpP).normalize();
       tmpQuat.setFromUnitVectors(tmpUp, tmpPN);
       tmpEuler.setFromQuaternion(tmpQuat);
-      dummy.position.copy(tmpP);
-      dummy.rotation.set(tmpEuler.x, tmpEuler.y + (i % 2 === 0 ? 0 : Math.PI / 2), tmpEuler.z);
-      dummy.scale.set(1, 1, 1);
-      dummy.updateMatrix();
-      chainMatrices.push(dummy.matrix.clone());
+      ironCol.addTRS(
+        N_CHAIN_LINK,
+        tmpP.x,
+        tmpP.y,
+        tmpP.z,
+        tmpEuler.x,
+        tmpEuler.y + (i % 2 === 0 ? 0 : Math.PI / 2),
+        tmpEuler.z,
+        1,
+        1,
+        1
+      );
     }
   }
 
@@ -1519,7 +1527,6 @@ function buildChunkData(layout: ChunkLayout, paintingCount: number): BuiltChunkD
     cobwebGeo,
     paintingBatches,
     disposables,
-    shelfMatrices,
     shelfBookMatrices,
     shelfInteractables,
     chairMatrices,
@@ -1529,10 +1536,7 @@ function buildChunkData(layout: ChunkLayout, paintingCount: number): BuiltChunkD
     bookStackMatrices,
     bookStackColors,
     looseBookInitials,
-    rubbleMatrices,
     skullMatrices,
-    chainMatrices,
-    candelabraMatrices,
     flames,
     lightHits,
     lightInteractables: lightHits.map((lh) => lh.interactable),
@@ -1573,25 +1577,15 @@ const ChunkModule = memo(function ChunkModule({
     };
   }, [data]);
 
-  const shelfWoodRef = useRef<THREE.InstancedMesh>(null);
-  const shelfGoldRef = useRef<THREE.InstancedMesh>(null);
   const shelfBooksRef = useRef<THREE.InstancedMesh>(null);
-  const chairWoodRef = useRef<THREE.InstancedMesh>(null);
-  const chairGoldRef = useRef<THREE.InstancedMesh>(null);
   const chairVelvetRef = useRef<THREE.InstancedMesh>(null);
-  const chairPlumRef = useRef<THREE.InstancedMesh>(null);
   const drawerFrontRef = useRef<THREE.InstancedMesh>(null);
   const drawerHandleRef = useRef<THREE.InstancedMesh>(null);
   const drawerInnerRef = useRef<THREE.InstancedMesh>(null);
   const bookStackRef = useRef<THREE.InstancedMesh>(null);
   const looseBookRef = useRef<THREE.InstancedMesh>(null);
-  const rubbleRef = useRef<THREE.InstancedMesh>(null);
   const skullBoneRef = useRef<THREE.InstancedMesh>(null);
   const skullSocketRef = useRef<THREE.InstancedMesh>(null);
-  const chainRef = useRef<THREE.InstancedMesh>(null);
-  const candIronRef = useRef<THREE.InstancedMesh>(null);
-  const candGoldRef = useRef<THREE.InstancedMesh>(null);
-  const candWaxRef = useRef<THREE.InstancedMesh>(null);
   const flamesRef = useRef<THREE.InstancedMesh>(null);
   const lightHitRef = useRef<THREE.InstancedMesh>(null);
 
@@ -1607,14 +1601,8 @@ const ChunkModule = memo(function ChunkModule({
 
   // Initialize static instanced matrices once per chunk layout
   useEffect(() => {
-    populateMatrices(shelfWoodRef.current, data.shelfMatrices);
-    populateMatrices(shelfGoldRef.current, data.shelfMatrices);
     populateMatrices(shelfBooksRef.current, data.shelfBookMatrices);
-
-    populateMatrices(chairWoodRef.current, data.chairMatrices);
-    populateMatrices(chairGoldRef.current, data.chairMatrices);
     populateMatrices(chairVelvetRef.current, data.chairMatrices);
-    populateMatrices(chairPlumRef.current, data.chairMatrices);
 
     const dLen = data.drawers.length;
     drawerSlideZRef.current = new Float32Array(dLen);
@@ -1669,13 +1657,8 @@ const ChunkModule = memo(function ChunkModule({
       looseBookRef.current.computeBoundingSphere();
     }
 
-    populateMatrices(rubbleRef.current, data.rubbleMatrices);
     populateMatrices(skullBoneRef.current, data.skullMatrices);
     populateMatrices(skullSocketRef.current, data.skullMatrices);
-    populateMatrices(chainRef.current, data.chainMatrices);
-    populateMatrices(candIronRef.current, data.candelabraMatrices);
-    populateMatrices(candGoldRef.current, data.candelabraMatrices);
-    populateMatrices(candWaxRef.current, data.candelabraMatrices);
     populateMatrices(
       lightHitRef.current,
       data.lightHits.map((lh) => lh.matrix)
@@ -1878,49 +1861,22 @@ const ChunkModule = memo(function ChunkModule({
         />
       )}
 
-      {/* Instanced bookshelves */}
-      {data.shelfMatrices.length > 0 && (
-        <>
-          <instancedMesh
-            ref={shelfWoodRef}
-            args={[SHELF_WOOD_GEO, MAT_DARK_WOOD, data.shelfMatrices.length]}
-          />
-          <instancedMesh
-            ref={shelfGoldRef}
-            args={[SHELF_GOLD_GEO, MAT_ANTIQUE_GOLD, data.shelfMatrices.length]}
-          />
-          <instancedMesh
-            ref={shelfBooksRef}
-            args={[BOOKSHELF_BOOKS_GEO, mats.books, data.shelfBookMatrices.length]}
-            userData={{ instancedInteractables: data.shelfInteractables, placeable: true }}
-          />
-        </>
+      {/* Instanced bookshelf books */}
+      {data.shelfBookMatrices.length > 0 && (
+        <instancedMesh
+          ref={shelfBooksRef}
+          args={[BOOKSHELF_BOOKS_GEO, mats.books, data.shelfBookMatrices.length]}
+          userData={{ instancedInteractables: data.shelfInteractables, placeable: true }}
+        />
       )}
 
-      {/* Instanced chairs */}
+      {/* Instanced interactive velvet chair cushions (static wood/gold/plum merged above) */}
       {data.chairMatrices.length > 0 && (
-        <>
-          <instancedMesh
-            ref={chairWoodRef}
-            args={[CHAIR_GEOS.wood, MAT_DARK_WOOD, data.chairMatrices.length]}
-            userData={{ instancedInteractables: data.chairInteractables }}
-          />
-          <instancedMesh
-            ref={chairGoldRef}
-            args={[CHAIR_GEOS.gold, MAT_ANTIQUE_GOLD, data.chairMatrices.length]}
-            raycast={NO_RAYCAST}
-          />
-          <instancedMesh
-            ref={chairVelvetRef}
-            args={[CHAIR_GEOS.velvet, MAT_PLUM_VELVET, data.chairMatrices.length]}
-            userData={{ instancedInteractables: data.chairInteractables, placeable: true }}
-          />
-          <instancedMesh
-            ref={chairPlumRef}
-            args={[CHAIR_GEOS.deepPlum, MAT_DEEP_PLUM, data.chairMatrices.length]}
-            userData={{ instancedInteractables: data.chairInteractables }}
-          />
-        </>
+        <instancedMesh
+          ref={chairVelvetRef}
+          args={[CHAIR_GEOS.velvet, MAT_PLUM_VELVET, data.chairMatrices.length]}
+          userData={{ instancedInteractables: data.chairInteractables, placeable: true }}
+        />
       )}
 
       {/* Instanced desk drawers */}
@@ -1969,13 +1925,7 @@ const ChunkModule = memo(function ChunkModule({
         />
       )}
 
-      {/* Instanced rubble, skulls, chains, candelabras */}
-      {data.rubbleMatrices.length > 0 && (
-        <instancedMesh
-          ref={rubbleRef}
-          args={[RUBBLE_GEO, MAT_STONE_RUBBLE, data.rubbleMatrices.length]}
-        />
-      )}
+      {/* Instanced skulls */}
       {data.skullMatrices.length > 0 && (
         <>
           <instancedMesh
@@ -1985,29 +1935,6 @@ const ChunkModule = memo(function ChunkModule({
           <instancedMesh
             ref={skullSocketRef}
             args={[SKULL_GEOS.socket, MAT_EYE_SOCKET, data.skullMatrices.length]}
-          />
-        </>
-      )}
-      {data.chainMatrices.length > 0 && (
-        <instancedMesh
-          ref={chainRef}
-          args={[CHAIN_LINK_GEO, mats.iron, data.chainMatrices.length]}
-          raycast={NO_RAYCAST}
-        />
-      )}
-      {data.candelabraMatrices.length > 0 && (
-        <>
-          <instancedMesh
-            ref={candIronRef}
-            args={[CANDELABRA_GEOS.iron, mats.iron, data.candelabraMatrices.length]}
-          />
-          <instancedMesh
-            ref={candGoldRef}
-            args={[CANDELABRA_GEOS.gold, MAT_ANTIQUE_GOLD, data.candelabraMatrices.length]}
-          />
-          <instancedMesh
-            ref={candWaxRef}
-            args={[CANDELABRA_GEOS.wax, MAT_IVORY_WAX, data.candelabraMatrices.length]}
           />
         </>
       )}

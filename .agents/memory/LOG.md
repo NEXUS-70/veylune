@@ -102,3 +102,6 @@
 2026-12-02 | 3.8 | src/lib/lore.ts, src/lib/wards.ts, src/store/useVeyluneStore.ts, src/components/DebugOverlay.tsx, src/game/InfiniteLibrary.tsx, .agents/memory/PROGRESS.md, .agents/memory/LOG.md, .agents/memory/CODEMAP.md | Depth feel: warm up/cold down tints, F3 dread baseline 2*depth cap 25 & Depth row, rarer letters deeper (30 rooms f0=40 vs f-8=30), stronger deeper wards (T1/300s -> T3/444s)
 
 2026-12-02 | 3.9 | src/lib/landmarks.ts, src/lib/lore.ts, src/game/InfiniteLibrary.tsx, src/game/DreadDirectorSystem.tsx, src/components/DebugOverlay.tsx, .agents/memory/PROGRESS.md, .agents/memory/LOG.md, .agents/memory/CODEMAP.md | Added 3 7th-floor landmarks (-7 Burned Reading Room, +7 Clock Floor 13 chimes, +-14 Letter Cathedral) + 6 Echo Room types (27/169 rooms) with zero extra draw calls
+
+2026-12-02 | 3.10-3.11 | src/lib/stairs.ts, src/game/InfiniteLibrary.tsx, .agents/memory/PROGRESS.md, .agents/memory/LOG.md | Tightened Well/stair vertical streaming (9/13/9 chunks) + merged shelf/chair/candelabra/chain/rubble batches into room static geometry
+2026-12-02 | GATE 3 | .agents/memory/PROGRESS.md, .agents/memory/LOG.md | GATE 3 PASSED: tsc=0, vite build ok (15.96s+3.37s), live F3 Draws: origin=196 Well=163 F-7=190 (<200), Tris=65.9k-73.6k, 31 FPS SwiftShader, 0 console errors, 20/20 distinct floors, cache caps=64/64
