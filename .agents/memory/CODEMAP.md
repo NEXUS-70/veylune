@@ -54,3 +54,8 @@
 
 ## Docs & Data
 - `docs/story/bible.md` — Concise Veylune story bible (mystery, 13 cast voices, 6 threads, Acts 0-4, delivery/writing rules) — (markdown)
+
+- `src/lib/letterSchema.ts` — Letter tags, enums, `AnchorLetter` TypeScript schema, and `validateAnchorLetters` validator — `LETTER_THREADS`, `LETTER_VOICES`, `LETTER_MOODS`, `LETTER_PAPERS`, `LETTER_LENGTHS`, `AnchorLetter`, `validateAnchorLetters`
+- `data/letters/anchors.schema.json` — JSON Schema draft-2020-12 for immutable anchor letters — (schema)
+- `data/letters/anchors.json` — Hand-drafted immutable story anchor letters (10 M.+Elara) — (data)
+- `scripts/validate-letters.mjs` — Node validation script for anchor letter JSON files — (script)

@@ -1,0 +1,86 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Veylune Anchor Letters",
+  "type": "array",
+  "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "id",
+      "thread",
+      "voice",
+      "mood",
+      "intensity",
+      "floorMin",
+      "floorMax",
+      "prereqs",
+      "paper",
+      "length",
+      "coords",
+      "text",
+      "signature",
+      "immutable"
+    ],
+    "properties": {
+      "id": { "type": "string", "minLength": 1 },
+      "thread": {
+        "type": "string",
+        "enum": ["love", "friendship", "family", "grief", "betrayal", "faith", "archive", "general"]
+      },
+      "voice": {
+        "type": "string",
+        "enum": [
+          "M.",
+          "Elara",
+          "Archivist IV",
+          "The Keeper",
+          "Brother Tomas",
+          "A Wanderer",
+          "Pell",
+          "Odo",
+          "The Margin Writer",
+          "Ines",
+          "Wren",
+          "N.",
+          "L.K.",
+          "The Binder",
+          "The Seventh Scribe"
+        ]
+      },
+      "mood": { "type": "string", "enum": ["warm", "eerie", "sad", "funny", "hint"] },
+      "intensity": { "type": "integer", "minimum": 0, "maximum": 3 },
+      "floorMin": { "type": "integer" },
+      "floorMax": { "type": "integer" },
+      "prereqs": { "type": "array", "items": { "type": "string" } },
+      "paper": {
+        "type": "string",
+        "enum": [
+          "parchment",
+          "ledger_page",
+          "torn_corner",
+          "receipt",
+          "telegram",
+          "lined_child",
+          "burnt_edge"
+        ]
+      },
+      "length": { "type": "string", "enum": ["one-liner", "note", "page", "long"] },
+      "coords": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["cx", "floor", "cz"],
+        "properties": {
+          "cx": { "type": "integer" },
+          "floor": { "type": "integer" },
+          "cz": { "type": "integer" },
+          "placement": { "type": "string", "enum": ["surface", "floating"] }
+        }
+      },
+      "text": { "type": "string", "minLength": 1 },
+      "signature": { "type": ["string", "null"] },
+      "secondReadMargin": { "type": "string" },
+      "slots": { "type": "array", "items": { "type": "string" } },
+      "immutable": { "const": true }
+    }
+  }
+}

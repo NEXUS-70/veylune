@@ -34,3 +34,5 @@
 2026-12-02 | GATE 1 | .agents/memory/PROGRESS.md, .agents/memory/LOG.md | PASS: 10-min sim T1=7 T2=3 T3=0; 0 scare timers; tsc+vite build ok; F3 live draws=243 tris=75901 lights=4/4 Audio=running 2/16 (headless sw WebGL 1-4 fps)
 
 2026-12-02 | 2.1 | docs/story/bible.md, .agents/memory/PROGRESS.md, .agents/memory/LOG.md | Story bible written: 48 lines (~1 page), 13 cast voices, 6 threads, Acts 0-4, delivery/writing rules
+
+2026-12-02 | 2.2 | src/lib/letterSchema.ts, data/letters/anchors.schema.json, data/letters/anchors.json, scripts/validate-letters.mjs | Anchor schema + 10 M./Elara letters validated (5 M., 5 Elara); needs human curation
