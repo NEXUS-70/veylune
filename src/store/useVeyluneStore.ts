@@ -240,7 +240,6 @@ interface VeyluneState {
   setCrouching: (crouching: boolean) => void;
   setSprinting: (sprinting: boolean) => void;
   setNoise: (noise: number) => void;
-  setHellActive: (active: boolean) => void;
   tickDreadDirector: (dt: number, signals: DreadSignalsInput) => void;
   triggerDreadSignal: (kind: DreadSignalEventKind, note?: string, dedupeKey?: string) => void;
   forceDirectorState: (state: DirectorState) => void;
@@ -504,15 +503,6 @@ export const useVeyluneStore = create<VeyluneState>((set, get) => ({
       const quantized = Math.round(clamped * 100) / 100;
       return Math.abs(s.noise - quantized) < 0.01 ? s : { noise: quantized };
     }),
-  setHellActive: (hellActive) => {
-    if (hellActive) {
-      dismissActiveHaunting(directorEngine, 'blocked');
-    }
-    set({
-      hellActive,
-      ...(hellActive ? { activeHaunting: null } : {}),
-    });
-  },
   tickDreadDirector: (dt, signals) => {
     const s = get();
     const prevDuck = s.directorAmbienceDuck;
@@ -532,6 +522,7 @@ export const useVeyluneStore = create<VeyluneState>((set, get) => ({
     const cooldownsChanged = !cooldownsEqual(s.directorCooldowns, nextCooldowns);
     const hauntingChanged = directorEngine.activeHaunting !== s.activeHaunting;
     const fallingBooksChanged = directorEngine.activeFallingBooks !== s.fallingBooks;
+    const hellChanged = directorEngine.hellActive !== s.hellActive;
     const lastEventChanged = directorEngine.lastEventSummary !== s.lastDirectorEvent;
     const drawerChanged = Boolean(openedDrawerId && !s.openDrawers[openedDrawerId]);
     const eventsChanged =
@@ -551,6 +542,7 @@ export const useVeyluneStore = create<VeyluneState>((set, get) => ({
       !signalsChanged &&
       !hauntingChanged &&
       !fallingBooksChanged &&
+      !hellChanged &&
       !lastEventChanged &&
       !drawerChanged &&
       !eventsChanged &&
@@ -589,6 +581,7 @@ export const useVeyluneStore = create<VeyluneState>((set, get) => ({
         : {}),
       ...(hauntingChanged ? { activeHaunting: directorEngine.activeHaunting } : {}),
       ...(fallingBooksChanged ? { fallingBooks: directorEngine.activeFallingBooks } : {}),
+      ...(hellChanged ? { hellActive: directorEngine.hellActive } : {}),
       ...(lastEventChanged ? { lastDirectorEvent: directorEngine.lastEventSummary } : {}),
       ...(drawerChanged && openedDrawerId
         ? { openDrawers: { ...s.openDrawers, [openedDrawerId]: true } }
@@ -604,7 +597,14 @@ export const useVeyluneStore = create<VeyluneState>((set, get) => ({
     const s = get();
     const prevDuck = s.directorAmbienceDuck;
     const prevState = s.directorState;
-    const applied = applyDreadSignal(directorEngine, kind, note, dedupeKey);
+    const allowHell =
+      s.isPointerLocked &&
+      !s.seatedChair &&
+      !s.readingLetter &&
+      !s.openBook &&
+      !s.placementDraft &&
+      !s.navigatorOpen;
+    const applied = applyDreadSignal(directorEngine, kind, note, dedupeKey, { allowHell });
     if (!applied) return;
     flushDirectorCues();
     syncAmbienceDuckFromDirector(prevDuck, prevState);
@@ -616,6 +616,7 @@ export const useVeyluneStore = create<VeyluneState>((set, get) => ({
       directorEvents: [...directorEngine.events],
       directorStateTimeSec: Math.floor(directorEngine.stateTimeSec),
       activeHaunting: directorEngine.activeHaunting,
+      hellActive: directorEngine.hellActive,
       lastDirectorEvent: directorEngine.lastEventSummary,
       directorHushActive: directorEngine.prePeakHushActive || directorEngine.state === 'Peak',
       directorAmbienceDuck: directorEngine.ambienceDuckTarget,
@@ -638,6 +639,7 @@ export const useVeyluneStore = create<VeyluneState>((set, get) => ({
       directorEvents: [...directorEngine.events],
       directorStateTimeSec: Math.floor(directorEngine.stateTimeSec),
       activeHaunting: directorEngine.activeHaunting,
+      hellActive: directorEngine.hellActive,
       lastDirectorEvent: directorEngine.lastEventSummary,
       directorHushActive: directorEngine.prePeakHushActive || directorEngine.state === 'Peak',
       directorAmbienceDuck: directorEngine.ambienceDuckTarget,
@@ -658,6 +660,7 @@ export const useVeyluneStore = create<VeyluneState>((set, get) => ({
       directorSessionTimeSec: 0,
       directorStateTimeSec: 0,
       activeHaunting: null,
+      hellActive: false,
       fallingBooks: [],
       lastDirectorEvent: null,
       directorHushActive: false,

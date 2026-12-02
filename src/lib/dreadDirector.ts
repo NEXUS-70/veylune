@@ -110,6 +110,9 @@ export const SCARE_COOLDOWN_SEC: Record<ScareTier, number> = {
 };
 
 export const HELL_MIN_SESSION_SEC = 720;
+export const HELL_MIN_SESSION_SECONDS = HELL_MIN_SESSION_SEC;
+export const HELL_COOLDOWN_SECONDS = SCARE_COOLDOWN_SEC.hell;
+export const HELL_DURATION_SEC = 5.0;
 export const POST_PEAK_CONTACT_LOCK_SEC = 60;
 export const QUIET_TIME_THRESHOLD_SEC = 90;
 
@@ -165,6 +168,7 @@ export interface DreadSignalsInput {
   chunkX?: number;
   chunkZ?: number;
   canSpawnHaunting?: boolean;
+  canTriggerHell?: boolean;
   openDrawers?: Record<string, boolean>;
 }
 
@@ -297,6 +301,9 @@ export interface DreadDirectorEngine {
   tier2Count: number;
   fakeoutCount: number;
   reliefCueCount: number;
+  hellActive: boolean;
+  hellElapsedSec: number;
+  hellCount: number;
 }
 
 export function createDefaultCooldowns(): DirectorCooldowns {
@@ -398,6 +405,9 @@ export function createDreadDirector(
     tier2Count: 0,
     fakeoutCount: 0,
     reliefCueCount: 0,
+    hellActive: false,
+    hellElapsedSec: 0,
+    hellCount: 0,
   };
   engine.nextTier0AtSec = 8 + nextDirectorRandom(engine) * 8;
   return engine;
@@ -511,8 +521,13 @@ function transitionState(
   if (nextState === 'Calm' || nextState === 'Relief') {
     engine.activeHaunting = null;
     engine.activeFollowingFootsteps = null;
+    engine.hellActive = false;
+    engine.hellElapsedSec = 0;
   } else if (nextState === 'Peak') {
     engine.activeFollowingFootsteps = null;
+  } else if (prev === 'Peak') {
+    engine.hellActive = false;
+    engine.hellElapsedSec = 0;
   }
   pushEvent(engine, eventType, `${prev} -> ${nextState} (${reason})`);
 }
@@ -590,6 +605,9 @@ export function stepDreadDirector(
   engine.sessionTimeSec += dt;
   engine.stateTimeSec += dt;
   engine.timeSinceLastEventSec += dt;
+  if (engine.hellActive) {
+    engine.hellElapsedSec += dt;
+  }
   engine.lastPlayerX = input.playerX ?? engine.lastPlayerX;
   engine.lastPlayerZ = input.playerZ ?? engine.lastPlayerZ;
 
@@ -615,7 +633,10 @@ export function stepDreadDirector(
   if (cd.tier2 > 0) cd.tier2 = Math.max(0, cd.tier2 - dt);
   if (cd.tier3 > 0) cd.tier3 = Math.max(0, cd.tier3 - dt);
   if (cd.tier4 > 0) cd.tier4 = Math.max(0, cd.tier4 - dt);
-  if (cd.hell > 0) cd.hell = Math.max(0, cd.hell - dt);
+  if (!engine.hellActive && cd.hell > 0) {
+    const nextHellCd = cd.hell - dt;
+    cd.hell = nextHellCd <= TIME_EPSILON ? 0 : nextHellCd;
+  }
   if (cd.postPeakContact > 0) cd.postPeakContact = Math.max(0, cd.postPeakContact - dt);
 
   // Evaluate continuous signals and update dread
@@ -678,7 +699,13 @@ export function stepDreadDirector(
       break;
     }
     case 'Peak': {
-      if (engine.stateTimeSec + TIME_EPSILON >= engine.peakTargetSec) {
+      if (engine.hellActive) {
+        if (engine.hellElapsedSec + TIME_EPSILON >= HELL_DURATION_SEC) {
+          engine.hellActive = false;
+          engine.hellElapsedSec = 0;
+          transitionState(engine, 'Relief', 'hell complete');
+        }
+      } else if (engine.stateTimeSec + TIME_EPSILON >= engine.peakTargetSec) {
         transitionState(engine, 'Relief', 'peak complete');
       }
       break;
@@ -725,8 +752,12 @@ export function stepDreadDirector(
     engine.timeInRoomSec += dt;
   }
 
-  const allowActiveEvents = (input.canSpawnHaunting ?? true) && !input.seated;
-  const allowAmbient = input.canSpawnHaunting ?? true;
+  const allowHell = !input.seated && (input.canTriggerHell ?? input.canSpawnHaunting ?? true);
+  if (engine.state === 'Peak' && !engine.hellActive) {
+    tryTriggerHellEvent(engine, 'Peak', allowHell);
+  }
+  const allowActiveEvents = !engine.hellActive && (input.canSpawnHaunting ?? true) && !input.seated;
+  const allowAmbient = !engine.hellActive && (input.canSpawnHaunting ?? true);
   const moving = Boolean(input.playerMoving) && allowActiveEvents;
 
   stepFollowingFootsteps(engine, px, pz, playerYaw, moving, dt);
@@ -792,7 +823,8 @@ export function applyDreadSignal(
   engine: DreadDirectorEngine,
   kind: DreadSignalEventKind,
   note?: string,
-  dedupeKey?: string
+  dedupeKey?: string,
+  options?: { allowHell?: boolean }
 ): boolean {
   if (dedupeKey) {
     if (engine.dedupeKeys.has(dedupeKey)) return false;
@@ -824,6 +856,7 @@ export function applyDreadSignal(
       if (engine.state !== 'Peak') {
         transitionState(engine, 'Peak', note ?? 'rule broken');
       }
+      tryTriggerHellEvent(engine, note ?? 'rule broken', options?.allowHell ?? true);
       break;
     }
     case 'set_piece': {
@@ -859,8 +892,13 @@ export function forceDirectorState(
   if (targetState === 'Calm' || targetState === 'Relief') {
     engine.activeHaunting = null;
     engine.activeFollowingFootsteps = null;
+    engine.hellActive = false;
+    engine.hellElapsedSec = 0;
   } else if (targetState === 'Peak') {
     engine.activeFollowingFootsteps = null;
+  } else {
+    engine.hellActive = false;
+    engine.hellElapsedSec = 0;
   }
 
   if (engine.state === targetState) {
@@ -908,11 +946,39 @@ export function canTriggerScare(engine: DreadDirectorEngine, tier: ScareTier): b
       );
     case 'hell':
       return (
-        cd.hell <= 0 &&
-        engine.sessionTimeSec >= HELL_MIN_SESSION_SEC &&
+        cd.hell <= TIME_EPSILON &&
+        engine.sessionTimeSec + TIME_EPSILON >= HELL_MIN_SESSION_SEC &&
         engine.state === 'Peak'
       );
   }
+}
+
+export function canTriggerHellEvent(engine: DreadDirectorEngine, allowHell = true): boolean {
+  if (!allowHell || engine.hellActive) return false;
+  if (engine.state !== 'Peak') return false;
+  if (engine.sessionTimeSec + TIME_EPSILON < HELL_MIN_SESSION_SEC) return false;
+  if (engine.cooldowns.hell > TIME_EPSILON) return false;
+  return true;
+}
+
+function tryTriggerHellEvent(
+  engine: DreadDirectorEngine,
+  reason: string,
+  allowHell = true
+): boolean {
+  if (!canTriggerHellEvent(engine, allowHell)) return false;
+
+  engine.hellActive = true;
+  engine.hellElapsedSec = 0;
+  engine.hellCount += 1;
+  engine.activeHaunting = null;
+  engine.activeFollowingFootsteps = null;
+  engine.tokens = Math.max(0, engine.tokens - SCARE_COSTS.hell);
+  engine.cooldowns.hell = SCARE_COOLDOWN_SEC.hell * engine.knobs.cooldownMultiplier;
+  engine.timeSinceLastEventSec = 0;
+  engine.lastEventSummary = `Hell (${reason})`;
+  pushEvent(engine, 'scare', `Hell event (${reason})`);
+  return true;
 }
 
 export function consumeScareBudget(

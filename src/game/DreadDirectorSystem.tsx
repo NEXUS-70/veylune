@@ -43,6 +43,7 @@ export function DreadDirectorSystem() {
     chunkX: 0,
     chunkZ: 0,
     canSpawnHaunting: true,
+    canTriggerHell: true,
     openDrawers: undefined,
   });
 
@@ -107,6 +108,7 @@ export function DreadDirectorSystem() {
     sig.chunkX = cx;
     sig.chunkZ = cz;
     sig.canSpawnHaunting = !state.seatedChair && !state.hellActive;
+    sig.canTriggerHell = !state.seatedChair;
     sig.openDrawers = state.openDrawers;
 
     let steps = 0;

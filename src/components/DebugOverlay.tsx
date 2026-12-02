@@ -6,6 +6,7 @@ import {
 } from '../audio/audioEngine';
 import {
   DIRECTOR_MAX_TOKENS,
+  HELL_MIN_SESSION_SEC,
   type ActiveHaunting,
   type DirectorCooldowns,
   type DirectorEventLogEntry,
@@ -33,8 +34,10 @@ interface OverlaySnapshot extends PerfMetrics {
   directorCooldowns: DirectorCooldowns;
   directorSignals: DirectorSignalSummary;
   directorEvents: DirectorEventLogEntry[];
+  directorSessionTimeSec: number;
   directorStateTimeSec: number;
   activeHaunting: ActiveHaunting | null;
+  hellActive: boolean;
   lastDirectorEvent: string | null;
   directorHushActive: boolean;
   directorAmbienceDuck: number;
@@ -63,6 +66,18 @@ function formatSignalFlags(sig: DirectorSignalSummary): string {
   return tags.join(' · ');
 }
 
+function formatHellStatus(snap: OverlaySnapshot): string {
+  if (snap.hellActive) return 'ACTIVE';
+  if (snap.directorSessionTimeSec < HELL_MIN_SESSION_SEC) {
+    const rem = Math.ceil(HELL_MIN_SESSION_SEC - snap.directorSessionTimeSec);
+    return `locked (${rem}s to 12m)`;
+  }
+  if (snap.directorCooldowns.hell > 0) {
+    return `cd ${Math.ceil(snap.directorCooldowns.hell)}s`;
+  }
+  return 'ready (Peak/rule)';
+}
+
 function readSnapshot(): OverlaySnapshot {
   const s = useVeyluneStore.getState();
   return {
@@ -81,8 +96,10 @@ function readSnapshot(): OverlaySnapshot {
     directorCooldowns: s.directorCooldowns,
     directorSignals: s.directorSignals,
     directorEvents: s.directorEvents,
+    directorSessionTimeSec: s.directorSessionTimeSec,
     directorStateTimeSec: s.directorStateTimeSec,
     activeHaunting: s.activeHaunting,
+    hellActive: s.hellActive,
     lastDirectorEvent: s.lastDirectorEvent,
     directorHushActive: s.directorHushActive,
     directorAmbienceDuck: s.directorAmbienceDuck,
@@ -210,6 +227,13 @@ export function DebugOverlay() {
           {snap.activeHaunting
             ? `T${snap.activeHaunting.tier} ${snap.activeHaunting.kind}${snap.activeHaunting.lookedAt ? ' (seen)' : ''}`
             : 'none'}
+        </span>
+        <span className="text-[#8e8299]">Hell</span>
+        <span
+          className={`text-right ${snap.hellActive ? 'text-[#ff6b4a]' : ''}`}
+          data-testid="debug-hell"
+        >
+          {formatHellStatus(snap)}
         </span>
         <span className="text-[#8e8299]">Last Cue</span>
         <span className="text-right" data-testid="debug-director-last-event">

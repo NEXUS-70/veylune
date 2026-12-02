@@ -11,7 +11,7 @@
 - `src/game/FlameShader.tsx` — Shared flame plane geometry, custom GLSL shader materials, flicker clock/sampler — `getSharedFlameGeometry`, `getSharedWorldFlameMaterial`, `createHandFlameMaterial`, `GlobalFlameClock`, `sampleCandleFlicker`, `AnimatedCandleFlame`
 - `src/game/FloatingLetter.tsx` — Floating glowing parchment letter mesh and hover highlight — `FloatingLetter`
 - `src/game/Hauntings.tsx` — Director-driven Tier 1/2 shadow figure and watching-eyes renderer with look-away vanish — `Hauntings`
-- `src/game/HellEvent.tsx` — Timed hell/fire hallucination event overlay in 3D scene — `HellEvent`
+- `src/game/HellEvent.tsx` — Director-driven hell/fire hallucination event overlay in 3D scene — `HellEvent`
 - `src/game/Jonakis.tsx` — Floating firefly/wisp particles around player — `Jonakis`
 - `src/game/textures.ts` — Procedural canvas textures for stone, wood, paper, cloth — `DreamTextures`, `getDreamTextures`
 
