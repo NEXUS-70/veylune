@@ -1,4 +1,5 @@
 import type { RoomArchetype } from '../lib/world';
+import { createBreathController, type BreathPhase } from './breath';
 import { createCandleDroneController } from './candleDrone';
 import {
   createFootstepController,
@@ -15,6 +16,7 @@ import {
 export {
   ARCHETYPE_TO_ROOM_TONE,
   getRoomToneForArchetype,
+  type BreathPhase,
   type FootstepGait,
   type FootstepSurface,
   type RoomToneType,
@@ -75,6 +77,8 @@ export interface AudioDebugState {
   lastFootstepSurface: FootstepSurface | null;
   lastFootstepGait: FootstepGait | null;
   footstepCount: number;
+  breathActive: boolean;
+  breathCount: number;
 }
 
 export const MAX_AUDIO_VOICES = 16;
@@ -190,6 +194,12 @@ const footstepController = createFootstepController({
   allocateVoice: (bus, stop) => allocateVoice(bus, stop),
 });
 
+const breathController = createBreathController({
+  getContext: () => engine?.ctx ?? null,
+  getSfxBus: () => engine?.sfxGain ?? null,
+  allocateVoice: (bus, stop) => allocateVoice(bus, stop),
+});
+
 function registerWindowDebugBridge(): void {
   if (typeof window === 'undefined') return;
   const w = window as unknown as {
@@ -199,6 +209,8 @@ function registerWindowDebugBridge(): void {
       playTestTone: typeof playSpatialTestTone;
       setRoomTone: typeof setRoomToneForArchetype;
       playFootstep: typeof playFootstep;
+      playHardLanding: typeof playHardLanding;
+      playBreath: typeof playBreath;
       setCandleDroneLit: typeof setCandleDroneLit;
     };
   };
@@ -208,6 +220,8 @@ function registerWindowDebugBridge(): void {
     playTestTone: playSpatialTestTone,
     setRoomTone: setRoomToneForArchetype,
     playFootstep,
+    playHardLanding,
+    playBreath,
     setCandleDroneLit,
   };
 }
@@ -256,6 +270,16 @@ export function setRoomToneForArchetype(archetype: RoomArchetype): RoomToneType 
 /** Plays a synthesized surface footstep on the SFX bus under the 16-voice cap. */
 export function playFootstep(surface: FootstepSurface, gait: FootstepGait = 'walk'): boolean {
   return footstepController.play(surface, gait);
+}
+
+/** Plays a heavy landing thud on the SFX bus under the 16-voice cap. */
+export function playHardLanding(surface: FootstepSurface): boolean {
+  return footstepController.play(surface, 'land');
+}
+
+/** Plays a paced heavy breath sound on the SFX bus when exhausted/recovering. */
+export function playBreath(intensity: number, phase: BreathPhase = 'exhale'): boolean {
+  return breathController.play(intensity, phase);
 }
 
 /** Starts or smoothly stops the quiet candle drone when the player's candle toggles. */
@@ -537,6 +561,7 @@ export function getAudioDebugState(): AudioDebugState {
   const roomState = roomToneController.getState();
   const candleState = candleDroneController.getState();
   const footState = footstepController.getState();
+  const breathState = breathController.getState();
   return {
     initialized: engine !== null,
     contextState: engine ? engine.ctx.state : 'uninitialized',
@@ -553,5 +578,7 @@ export function getAudioDebugState(): AudioDebugState {
     lastFootstepSurface: footState.lastSurface,
     lastFootstepGait: footState.lastGait,
     footstepCount: footState.stepCount,
+    breathActive: breathState.active,
+    breathCount: breathState.breathCount,
   };
 }

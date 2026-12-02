@@ -15,6 +15,7 @@ interface OverlaySnapshot extends PerfMetrics {
   chunkX: number;
   chunkZ: number;
   surface: SurfaceKind;
+  noise: number;
   audio: AudioDebugState;
 }
 
@@ -28,6 +29,7 @@ function readSnapshot(): OverlaySnapshot {
     chunkX: s.currentChunk[0],
     chunkZ: s.currentChunk[1],
     surface: getSurfaceAt(s.playerCoords[0], s.playerCoords[1]),
+    noise: s.noise,
     audio: getAudioDebugState(),
   };
 }
@@ -119,6 +121,10 @@ export function DebugOverlay() {
               ? 'drone'
               : 'lit'
             : 'out'}
+        </span>
+        <span className="text-[#8e8299]">Noise</span>
+        <span className="text-right" data-testid="debug-noise">
+          {snap.noise.toFixed(2)}
         </span>
       </div>
       <div className="pointer-events-auto mt-2 flex items-center justify-end gap-1.5 border-t border-[#9e8244]/20 pt-1.5 text-[10px]">

@@ -1,7 +1,7 @@
 import type { SurfaceKind } from '../lib/world';
 
 export type FootstepSurface = SurfaceKind;
-export type FootstepGait = 'walk' | 'sprint' | 'crouch';
+export type FootstepGait = 'walk' | 'sprint' | 'crouch' | 'land';
 
 export interface FootstepVoiceHandle {
   release: () => void;
@@ -24,6 +24,7 @@ export const FOOTSTEP_GAIT_MODIFIERS: Record<FootstepGait, FootstepGaitModifier>
   walk: { gain: 0.24, pitch: 1.0, durationScale: 1.0, attackSec: 0.005 },
   sprint: { gain: 0.34, pitch: 1.12, durationScale: 0.84, attackSec: 0.003 },
   crouch: { gain: 0.055, pitch: 0.78, durationScale: 1.18, attackSec: 0.012 },
+  land: { gain: 0.48, pitch: 0.68, durationScale: 1.45, attackSec: 0.002 },
 };
 
 export interface FootstepSurfacePreset {

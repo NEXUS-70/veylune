@@ -15,9 +15,21 @@ import {
   EYE_HEIGHT,
   GRAVITY,
   JUMP_VELOCITY,
+  MAX_STAMINA,
+  classifyLanding,
+  createNoiseState,
+  createStaminaState,
+  getBreathIntervalSec,
   getMaxFootY,
+  getTiredness,
   resolveMovementMode,
+  stepNoise,
+  stepStamina,
+  triggerLandingNoise,
   type MovementMode,
+  type MovementModeInput,
+  type NoiseState,
+  type StaminaState,
 } from '../lib/movement';
 import {
   FORBIDDEN_BOOK_DATA,
@@ -29,7 +41,14 @@ import {
   type HoveredBookSlot,
   type HoveredInteractable,
 } from '../store/useVeyluneStore';
-import { playFootstep, updateAudioListener, type FootstepGait } from '../audio/audioEngine';
+import {
+  playBreath,
+  playFootstep,
+  playHardLanding,
+  updateAudioListener,
+  type BreathPhase,
+  type FootstepGait,
+} from '../audio/audioEngine';
 
 function findInteractable(obj: THREE.Object3D | null): HoveredInteractable | null {
   let current = obj;
@@ -49,6 +68,51 @@ function findInteractable(obj: THREE.Object3D | null): HoveredInteractable | nul
   return null;
 }
 
+interface BreathPacingState {
+  cooldown: number;
+  phase: BreathPhase;
+  heaveTime: number;
+}
+
+function syncStaminaBreathAndNoise(
+  dt: number,
+  staminaState: StaminaState,
+  noiseState: NoiseState,
+  breathState: BreathPacingState,
+  gait: FootstepGait,
+  movingForNoise: boolean,
+  sprintingActive: boolean,
+  movingForStamina: boolean,
+  seated: boolean,
+  currentStoreNoise: number,
+  setStoreNoise: (noise: number) => void
+): number {
+  stepStamina(staminaState, dt, sprintingActive, movingForStamina, seated);
+
+  let breathOffset = 0;
+  if (staminaState.tired) {
+    const tiredness = getTiredness(staminaState);
+    breathState.cooldown -= dt;
+    breathState.heaveTime += dt;
+    if (breathState.cooldown <= 0) {
+      playBreath(tiredness, breathState.phase);
+      breathState.phase = breathState.phase === 'inhale' ? 'exhale' : 'inhale';
+      breathState.cooldown = getBreathIntervalSec(tiredness);
+    }
+    breathOffset = Math.sin(breathState.heaveTime * 4.2) * 0.012 * tiredness;
+  } else {
+    breathState.cooldown = Math.min(breathState.cooldown, 0.15);
+    breathState.heaveTime = 0;
+  }
+
+  const quantizedNoise = stepNoise(noiseState, dt, gait, movingForNoise, staminaState.tired);
+  if (Math.abs(quantizedNoise - currentStoreNoise) >= 0.01) {
+    setStoreNoise(quantizedNoise);
+  }
+
+  return breathOffset;
+}
+
 export function PlayerController() {
   const { camera, scene } = useThree();
   const keysRef = useRef<Set<string>>(new Set());
@@ -59,14 +123,21 @@ export function PlayerController() {
   const walkCycleRef = useRef(0);
   const lastStepIndexRef = useRef(0);
   const wasAirborneRef = useRef(false);
-  const movementModeRef = useRef<MovementMode>(
-    resolveMovementMode({
-      wantCrouch: false,
-      wantSprint: false,
-      ceilingY: WALL_HEIGHT,
-      footY: 0,
-    })
-  );
+  const staminaRef = useRef<StaminaState>(createStaminaState());
+  const noiseStateRef = useRef<NoiseState>(createNoiseState());
+  const breathStateRef = useRef<BreathPacingState>({
+    cooldown: 0,
+    phase: 'inhale',
+    heaveTime: 0,
+  });
+  const modeInputRef = useRef<MovementModeInput>({
+    wantCrouch: false,
+    wantSprint: false,
+    ceilingY: WALL_HEIGHT,
+    footY: 0,
+    canSprint: true,
+  });
+  const movementModeRef = useRef<MovementMode>(resolveMovementMode(modeInputRef.current));
 
   const raycaster = useRef(new THREE.Raycaster());
   const center = useRef(new THREE.Vector2(0, 0));
@@ -108,6 +179,13 @@ export function PlayerController() {
     velocityY.current = 0;
     footY.current = 0;
     wasAirborneRef.current = false;
+    staminaRef.current.stamina = MAX_STAMINA;
+    staminaRef.current.exhausted = false;
+    staminaRef.current.tired = false;
+    noiseStateRef.current.current = 0;
+    noiseStateRef.current.spike = 0;
+    breathStateRef.current.cooldown = 0;
+    breathStateRef.current.heaveTime = 0;
 
     if (teleportRequest.lookAt) {
       const [lx, lz] = teleportRequest.lookAt;
@@ -118,6 +196,7 @@ export function PlayerController() {
     const { cx, cz } = getChunkCoords(sx, EYE_HEIGHT, sz);
     const state = useVeyluneStore.getState();
     state.setCrouching(false);
+    state.setNoise(0);
     state.setCurrentChunk(cx, cz);
     state.setPlayerCoords(Math.round(sx), Math.round(sz));
     clearTeleport();
@@ -313,6 +392,7 @@ export function PlayerController() {
               wantSprint: keys.has('ShiftLeft') || keys.has('ShiftRight'),
               ceilingY,
               footY: footY.current,
+              canSprint: !staminaRef.current.exhausted,
             },
             movementModeRef.current
           );
@@ -443,6 +523,19 @@ export function PlayerController() {
           state.seatedChair.seatPos[2]
         );
       }
+      syncStaminaBreathAndNoise(
+        dt,
+        staminaRef.current,
+        noiseStateRef.current,
+        breathStateRef.current,
+        'walk',
+        false,
+        false,
+        false,
+        true,
+        state.noise,
+        state.setNoise
+      );
     } else {
       const wantCrouch =
         keys.has('KeyC') || keys.has('ControlLeft') || keys.has('ControlRight');
@@ -452,15 +545,13 @@ export function PlayerController() {
         camera.position.z,
         footY.current + 0.5
       );
-      const mode = resolveMovementMode(
-        {
-          wantCrouch,
-          wantSprint,
-          ceilingY: ceilingBefore,
-          footY: footY.current,
-        },
-        movementModeRef.current
-      );
+      const modeInput = modeInputRef.current;
+      modeInput.wantCrouch = wantCrouch;
+      modeInput.wantSprint = wantSprint;
+      modeInput.ceilingY = ceilingBefore;
+      modeInput.footY = footY.current;
+      modeInput.canSprint = !staminaRef.current.exhausted;
+      const mode = resolveMovementMode(modeInput, movementModeRef.current);
       if (state.isCrouching !== mode.crouching) {
         state.setCrouching(mode.crouching);
       }
@@ -509,6 +600,7 @@ export function PlayerController() {
 
       velocityY.current -= GRAVITY * dt;
       footY.current += velocityY.current * dt;
+      const preImpactVelY = velocityY.current;
       if (footY.current < 0) {
         footY.current = 0;
         velocityY.current = 0;
@@ -529,11 +621,35 @@ export function PlayerController() {
       const gait: FootstepGait = mode.gait;
 
       if (wasAirborneRef.current && grounded) {
-        playFootstep(getSurfaceAt(camera.position.x, camera.position.z), gait);
+        const impactSpeed = Math.max(0, -preImpactVelY);
+        const landingKind = classifyLanding(impactSpeed);
+        const surface = getSurfaceAt(camera.position.x, camera.position.z);
+        if (landingKind === 'hard') {
+          playHardLanding(surface);
+          triggerLandingNoise(noiseStateRef.current, 'hard', mode.crouching);
+        } else {
+          playFootstep(surface, gait);
+          if (landingKind === 'soft') {
+            triggerLandingNoise(noiseStateRef.current, 'soft', mode.crouching);
+          }
+        }
       }
       wasAirborneRef.current = !grounded;
 
       const speedMag = velocityXZ.current.length();
+      const breathOffset = syncStaminaBreathAndNoise(
+        dt,
+        staminaRef.current,
+        noiseStateRef.current,
+        breathStateRef.current,
+        gait,
+        grounded && speedMag > 0.2,
+        mode.sprinting && speedMag > 0.25,
+        speedMag > 0.25,
+        false,
+        state.noise,
+        state.setNoise
+      );
       if (speedMag > 0.2 && grounded) {
         walkCycleRef.current += dt * (speedMag * 1.65);
         const stepIdx = Math.floor(walkCycleRef.current / Math.PI);
@@ -549,7 +665,7 @@ export function PlayerController() {
       const heightAlpha = 1 - Math.exp(-14.0 * dt);
       camera.position.y = THREE.MathUtils.lerp(
         camera.position.y,
-        mode.eyeHeight + footY.current + bob,
+        mode.eyeHeight + footY.current + bob + breathOffset,
         heightAlpha
       );
 
@@ -632,6 +748,9 @@ export function PlayerController() {
       onUnlock={() => {
         keysRef.current.clear();
         velocityXZ.current.set(0, 0);
+        noiseStateRef.current.current = 0;
+        noiseStateRef.current.spike = 0;
+        useVeyluneStore.getState().setNoise(0);
         setPointerLocked(false);
       }}
     />

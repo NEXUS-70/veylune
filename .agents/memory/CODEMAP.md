@@ -3,7 +3,7 @@
 ## Game / 3D
 - `src/game/VeyluneCanvas.tsx` — Three.js Canvas root, lighting, post-processing (Bloom, Vignette, Noise), scene composition — `VeyluneCanvas`
 - `src/game/DebugProbe.tsx` — R3F WebGL stats, light count, and cache size sampler for F3 overlay — `DebugProbe`
-- `src/game/PlayerController.tsx` — First-person pointer-lock movement, sprint/jump, collision, raycast interaction, seating — `PlayerController`
+- `src/game/PlayerController.tsx` — First-person pointer-lock movement, crouch/sprint/stamina, jump/hard-landing, collision, raycast interaction, seating, noise/breath sync — `PlayerController`
 - `src/game/InfiniteLibrary.tsx` — 3x3 chunk room renderer (shelves, books, desks, chairs, candles, rubble, interactables) — `InfiniteLibrary`
 - `src/game/StarterHall.tsx` — Unused/starter hall scene with bookshelves and sparkles — `StarterHall`
 - `src/game/HandCandle.tsx` — First-person held candle mesh, sway, dynamic candle light — `HandCandle`
@@ -16,11 +16,11 @@
 
 ## Core Logic, Lore & Data
 - `src/lib/world.ts` — Deterministic seeded room generator, chunk coords, surface detection, colliders with Y bounds/low arch beams, book passages, drifting placement — `WORLD_SEED`, `CHUNK_SIZE`, `WALL_HEIGHT`, `PLAYER_STAND_HEIGHT`, `PLAYER_CROUCH_HEIGHT`, `LOW_ARCH_CLEARANCE`, `SurfaceKind`, `getChunkCoords`, `hash2D`, `getChunkLayout`, `getSurfaceAt`, `getLayoutCacheSize`, `isWorldBlocked`, `getCeilingClearanceAt`, `canStandAt`, `findSafeSpawnNear`, `pickRandomDriftingPlacement`, `getBookPassage`
-- `src/lib/movement.ts` — Pure movement constants, crouch/sprint/jump/gait mode resolver, ceiling jump clamp — `EYE_HEIGHT`, `CROUCH_EYE_HEIGHT`, `WALK_SPEED`, `CROUCH_SPEED`, `SPRINT_SPEED`, `GRAVITY`, `JUMP_VELOCITY`, `STAND_HEAD_BOB`, `CROUCH_HEAD_BOB`, `MovementMode`, `resolveMovementMode`, `getMaxFootY`
+- `src/lib/movement.ts` — Pure movement constants, crouch/sprint/jump/gait mode resolver, stamina & noise state machines, landing classifier, ceiling jump clamp — `EYE_HEIGHT`, `CROUCH_EYE_HEIGHT`, `WALK_SPEED`, `CROUCH_SPEED`, `SPRINT_SPEED`, `GRAVITY`, `JUMP_VELOCITY`, `STAND_HEAD_BOB`, `CROUCH_HEAD_BOB`, `MAX_STAMINA`, `STAMINA_DRAIN_PER_SEC`, `STAMINA_RECOVERY_THRESHOLD`, `STAMINA_TIRED_THRESHOLD`, `NOISE_CROUCH`, `NOISE_WALK`, `NOISE_SPRINT`, `NOISE_HARD_LANDING`, `HARD_LANDING_SPEED`, `MovementMode`, `StaminaState`, `NoiseState`, `LandingKind`, `resolveMovementMode`, `getMaxFootY`, `createStaminaState`, `stepStamina`, `getTiredness`, `getBreathIntervalSec`, `classifyLanding`, `createNoiseState`, `quantizeNoise`, `triggerLandingNoise`, `stepNoise`
 - `src/lib/lore.ts` — Procedural lore letter templates, darkness vigil & silent seat special letters, forbidden book — `getLoreLettersForChunk`, `getLoreChunkCacheSize`, `createDarknessVigilLetter`, `createSilentSeatLetter`, `FORBIDDEN_BOOK_KEY`, `FORBIDDEN_BOOK_DATA`
 - `src/lib/perfMetrics.ts` — Mutable per-frame telemetry buffer read by DebugOverlay — `PerfMetrics`, `perfMetrics`
 - `src/lib/supabase.ts` — Supabase client and CRUD helpers for letters, world states (lights/drawers), and books — `isSupabaseConfigured`, `supabase`, `Letter`, `WorldStateRecord`, `BookRecord`, `fetchLettersNearChunk`, `saveLetter`, `fetchWorldStatesNearChunk`, `upsertWorldState`, `fetchBooksNearChunk`, `saveBookEdit`
-- `src/store/useVeyluneStore.ts` — Zustand global game state (player, candle, seated, hovered/open letter/book, navigator, teleport, audio volume/mute settings) — `useVeyluneStore`
+- `src/store/useVeyluneStore.ts` — Zustand global game state (player, candle, crouch, noise, seated, hovered/open letter/book, navigator, teleport, audio volume/mute settings) — `useVeyluneStore`
 
 ## UI & Routes
 - `src/routes/index.tsx` — Main `/` route mounting lazy `VeyluneCanvas`, HUD overlays, modals — `Route`
@@ -32,14 +32,15 @@
 - `src/components/LetterWriter.tsx` — Modal to compose and save a new letter (at spot or drifting) — `LetterWriter`
 - `src/components/BookReader.tsx` — Modal to read and rewrite shelf/floor books — `BookReader`
 - `src/components/CoordinateNavigator.tsx` — Teleport UI modal by `(x, y, z)` coordinates — `CoordinateNavigator`
-- `src/components/DebugOverlay.tsx` — Toggleable F3 performance, light, and cache HUD overlay — `DebugOverlay`
+- `src/components/DebugOverlay.tsx` — Toggleable F3 performance, light, cache, audio, and noise HUD overlay — `DebugOverlay`
 - `src/components/Header.tsx` — Template navigation header — `Header`
 - `src/components/Footer.tsx` — Template footer — `Footer`
 - `src/components/ThemeToggle.tsx` — Template light/dark/auto theme toggle — `ThemeToggle`
 - `src/styles.css` — Tailwind CSS v4 entry and typography fonts — (CSS)
 
 ## Audio
-- `src/audio/audioEngine.ts` — Gesture-unlocked Web Audio graph (master/sfx/ambience/whisper buses), 16-voice cap, HRTF panner, zero-alloc listener sync, spatial test tone, room tone, footsteps & candle drone — `MAX_AUDIO_VOICES`, `unlockAudioOnGesture`, `attachAudioGestureListeners`, `setAudioVolumes`, `setRoomToneForArchetype`, `playFootstep`, `setCandleDroneLit`, `getAudioContext`, `getBusNode`, `allocateVoice`, `createHrtfPanner`, `updateAudioListener`, `playSpatialTestTone`, `getAudioDebugState`
+- `src/audio/audioEngine.ts` — Gesture-unlocked Web Audio graph (master/sfx/ambience/whisper buses), 16-voice cap, HRTF panner, zero-alloc listener sync, spatial test tone, room tone, footsteps, hard landing, breath & candle drone — `MAX_AUDIO_VOICES`, `unlockAudioOnGesture`, `attachAudioGestureListeners`, `setAudioVolumes`, `setRoomToneForArchetype`, `playFootstep`, `playHardLanding`, `playBreath`, `setCandleDroneLit`, `getAudioContext`, `getBusNode`, `allocateVoice`, `createHrtfPanner`, `updateAudioListener`, `playSpatialTestTone`, `getAudioDebugState`
 - `src/audio/roomTone.ts` — Procedural filtered-noise room tone synthesizer and 2s cross-fade controller for nave/gallery/stacks/study — `RoomToneType`, `ROOM_TONE_CROSSFADE_SEC`, `ARCHETYPE_TO_ROOM_TONE`, `ROOM_TONE_PRESETS`, `getRoomToneForArchetype`, `createRoomToneController`
-- `src/audio/footsteps.ts` — Procedural surface footsteps (stone/wood/rug/glass) with walk/sprint/crouch variants on sfx bus — `FootstepSurface`, `FootstepGait`, `FOOTSTEP_GAIT_MODIFIERS`, `FOOTSTEP_SURFACE_PRESETS`, `createFootstepController`
+- `src/audio/footsteps.ts` — Procedural surface footsteps (stone/wood/rug/glass) with walk/sprint/crouch/land variants on sfx bus — `FootstepSurface`, `FootstepGait`, `FOOTSTEP_GAIT_MODIFIERS`, `FOOTSTEP_SURFACE_PRESETS`, `createFootstepController`
 - `src/audio/candleDrone.ts` — Quiet warm candle hum/crackle drone on ambience bus that stops when candle is extinguished — `CANDLE_DRONE_LEVEL`, `CANDLE_DRONE_FADE_IN_SEC`, `CANDLE_DRONE_FADE_OUT_SEC`, `createCandleDroneController`
+- `src/audio/breath.ts` — Non-overlapping filtered-noise heavy breath synthesizer on sfx bus for tired/recovering stamina — `BreathPhase`, `BreathVoiceHandle`, `BreathHost`, `BreathStateSnapshot`, `createBreathController`

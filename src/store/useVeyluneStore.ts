@@ -164,6 +164,7 @@ interface VeyluneState {
 
   candleLit: boolean;
   isCrouching: boolean;
+  noise: number;
   hellActive: boolean;
   seatedChair: SeatedState | null;
   hoveredInteractable: HoveredInteractable | null;
@@ -200,6 +201,7 @@ interface VeyluneState {
 
   toggleCandle: () => void;
   setCrouching: (crouching: boolean) => void;
+  setNoise: (noise: number) => void;
   setHellActive: (active: boolean) => void;
   sitOnChair: (chair: SeatedState) => void;
   standUp: () => void;
@@ -236,6 +238,7 @@ export const useVeyluneStore = create<VeyluneState>((set, get) => ({
 
   candleLit: true,
   isCrouching: false,
+  noise: 0,
   hellActive: false,
   seatedChair: null,
   hoveredInteractable: null,
@@ -334,6 +337,7 @@ export const useVeyluneStore = create<VeyluneState>((set, get) => ({
       teleportRequest,
       seatedChair: null,
       isCrouching: false,
+      noise: 0,
       navigatorOpen: false,
       readingLetter: null,
       openBook: null,
@@ -349,6 +353,12 @@ export const useVeyluneStore = create<VeyluneState>((set, get) => ({
     }),
   setCrouching: (isCrouching) =>
     set((s) => (s.isCrouching === isCrouching ? s : { isCrouching })),
+  setNoise: (noise) =>
+    set((s) => {
+      const clamped = Number.isFinite(noise) ? Math.max(0, Math.min(1, noise)) : 0;
+      const quantized = Math.round(clamped * 100) / 100;
+      return Math.abs(s.noise - quantized) < 0.01 ? s : { noise: quantized };
+    }),
   setHellActive: (hellActive) => set({ hellActive }),
   sitOnChair: (seatedChair) => set({ seatedChair, isCrouching: false }),
   standUp: () => set({ seatedChair: null }),
