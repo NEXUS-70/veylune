@@ -28,6 +28,26 @@ export interface VerticalTransition extends RoomHole {
   worldMaxZ: number;
 }
 
+export const WELL_HALF_EXTENT = 3.6;
+export const WELL_STREAM_CONTEXT_FLOORS = 2;
+
+export const WELL_HOLE: RoomHole = {
+  minLx: -WELL_HALF_EXTENT,
+  maxLx: WELL_HALF_EXTENT,
+  minLz: -WELL_HALF_EXTENT,
+  maxLz: WELL_HALF_EXTENT,
+};
+
+/**
+ * Returns true if the vertical column `(cx, cz)` is a tall open Well atrium passing through floors.
+ * Origin `(0, 0)` and the main staircase spine `(1, 0)` are excluded; `(2, 0)` is a guaranteed Well.
+ */
+export function isWellColumn(cx: number, cz: number): boolean {
+  if ((cx === 0 && cz === 0) || (cx === 1 && cz === 0)) return false;
+  if (cx === 2 && cz === 0) return true;
+  return hash2D(cx, cz, 940, 0) > 0.89;
+}
+
 const BAY_RECTS: Record<BaySlot, RoomHole> = {
   NE: { minLx: 2.2, maxLx: 5.4, minLz: -5.4, maxLz: -2.2 },
   NW: { minLx: -5.4, maxLx: -2.2, minLz: -5.4, maxLz: -2.2 },
@@ -89,6 +109,7 @@ export function getUpTransitionAt(
   cz: number
 ): VerticalTransition | null {
   if (cx === 0 && cz === 0) return null;
+  if (isWellColumn(cx, cz)) return null;
 
   // Main spine at (1, F, 0): guarantees unbroken bidirectional path 0 -> +1 -> +2 and 0 -> -1 -> -2
   if (cx === 1 && cz === 0) {
@@ -111,16 +132,78 @@ export function getUpTransitionAt(
  * Returns ceiling & floor openings + transition models belonging to room `(cx, floor, cz)`.
  */
 export function getRoomVerticalFeatures(cx: number, floor: number, cz: number): {
+  isWell: boolean;
   upTransition: VerticalTransition | null;
   downArrival: VerticalTransition | null;
   ceilingHoles: RoomHole[];
   floorHoles: RoomHole[];
 } {
+  const isWell = isWellColumn(cx, cz);
   const upTransition = getUpTransitionAt(cx, floor, cz);
   const downArrival = getUpTransitionAt(cx, floor - 1, cz);
-  const ceilingHoles = upTransition ? [upTransition] : [];
-  const floorHoles = downArrival ? [downArrival] : [];
-  return { upTransition, downArrival, ceilingHoles, floorHoles };
+  const ceilingHoles: RoomHole[] = [];
+  const floorHoles: RoomHole[] = [];
+  if (isWell) {
+    ceilingHoles.push(WELL_HOLE);
+    floorHoles.push(WELL_HOLE);
+  }
+  if (upTransition) ceilingHoles.push(upTransition);
+  if (downArrival) floorHoles.push(downArrival);
+  return { isWell, upTransition, downArrival, ceilingHoles, floorHoles };
+}
+
+export interface StreamedRoomTarget {
+  key: string;
+  cx: number;
+  floor: number;
+  cz: number;
+  dist: number;
+}
+
+/**
+ * Streaming rule: load the current floor fully (3x3), plus only ~2 floors of vertical context
+ * through Well shafts (`±2` floors) and immediate stair/ramp/ladder connections (`±1` floor).
+ */
+export function getStreamedRoomKeys(
+  playerCx: number,
+  playerFloor: number,
+  playerCz: number,
+  radius = 1
+): StreamedRoomTarget[] {
+  const map = new Map<string, StreamedRoomTarget>();
+
+  const pushTarget = (cx: number, floor: number, cz: number, dist: number) => {
+    const key = `${cx}_${floor}_${cz}`;
+    const existing = map.get(key);
+    if (!existing || dist < existing.dist) {
+      map.set(key, { key, cx, floor, cz, dist });
+    }
+  };
+
+  for (let dx = -radius; dx <= radius; dx++) {
+    for (let dz = -radius; dz <= radius; dz++) {
+      const cx = playerCx + dx;
+      const cz = playerCz + dz;
+      const horiz = Math.abs(dx) + Math.abs(dz);
+      pushTarget(cx, playerFloor, cz, horiz);
+
+      if (isWellColumn(cx, cz)) {
+        for (let df = -WELL_STREAM_CONTEXT_FLOORS; df <= WELL_STREAM_CONTEXT_FLOORS; df++) {
+          if (df === 0) continue;
+          pushTarget(cx, playerFloor + df, cz, Math.abs(df) + horiz * 0.5);
+        }
+      } else {
+        for (const df of [-1, 1]) {
+          const v = getRoomVerticalFeatures(cx, playerFloor + df, cz);
+          if (v.upTransition || v.downArrival) {
+            pushTarget(cx, playerFloor + df, cz, 1.5 + horiz);
+          }
+        }
+      }
+    }
+  }
+
+  return Array.from(map.values()).sort((a, b) => a.dist - b.dist);
 }
 
 /**

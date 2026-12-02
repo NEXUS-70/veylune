@@ -13,8 +13,10 @@ import {
 } from '../lib/world';
 import { createDarknessVigilLetter, createSilentSeatLetter } from '../lib/lore';
 import {
+  WELL_HALF_EXTENT,
   buildRectsExcludingHoles,
   getRoomVerticalFeatures,
+  getStreamedRoomKeys,
 } from '../lib/stairs';
 import { getDreamTextures } from './textures';
 import { getSharedFlameGeometry, getSharedWorldFlameMaterial, sampleCandleFlicker } from './FlameShader';
@@ -817,13 +819,13 @@ function buildChunkData(layout: ChunkLayout, paintingCount: number): BuiltChunkD
     return col;
   };
 
-  const { upTransition, downArrival, ceilingHoles, floorHoles } = getRoomVerticalFeatures(
+  const { isWell, upTransition, downArrival, ceilingHoles, floorHoles } = getRoomVerticalFeatures(
     cx,
     floor,
     cz
   );
 
-  // Floor (excluding holes from stairs rising below) & wood zones & aisle rug & ceiling (excluding holes above)
+  // Floor (excluding holes from stairs rising below or Well shaft) & wood zones & aisle rug & ceiling (excluding holes above)
   for (const r of buildRectsExcludingHoles(
     -CHUNK_SIZE / 2,
     CHUNK_SIZE / 2,
@@ -834,9 +836,17 @@ function buildChunkData(layout: ChunkLayout, paintingCount: number): BuiltChunkD
     floorCol.addTRS(N_PLANE, r.x, 0, r.z, -Math.PI / 2, 0, 0, r.w, r.d, 1);
   }
   for (const wz of woodZones) {
-    woodCol.addTRS(N_PLANE, wz.x, 0.006, wz.z, -Math.PI / 2, 0, 0, wz.width, wz.depth, 1);
+    for (const r of buildRectsExcludingHoles(
+      wz.x - wz.width * 0.5,
+      wz.x + wz.width * 0.5,
+      wz.z - wz.depth * 0.5,
+      wz.z + wz.depth * 0.5,
+      floorHoles
+    )) {
+      woodCol.addTRS(N_PLANE, r.x, 0.006, r.z, -Math.PI / 2, 0, 0, r.w, r.d, 1);
+    }
   }
-  if (archetype === 'whisper_gallery' || archetype === 'grand_nave') {
+  if (!isWell && (archetype === 'whisper_gallery' || archetype === 'grand_nave')) {
     rugCol.addTRS(N_PLANE, 0, 0.01, 0, -Math.PI / 2, 0, 0, 3.4, CHUNK_SIZE - 0.1, 1);
   }
   for (const r of buildRectsExcludingHoles(
@@ -848,8 +858,35 @@ function buildChunkData(layout: ChunkLayout, paintingCount: number): BuiltChunkD
   )) {
     ceilingCol.addTRS(N_PLANE, r.x, WALL_HEIGHT, r.z, Math.PI / 2, 0, 0, r.w, r.d, 1);
   }
-  darkWoodCol.addTRS(N_BOX, 0, WALL_HEIGHT - 0.22, 0, 0, 0, 0, CHUNK_SIZE, 0.4, 0.3);
-  darkWoodCol.addTRS(N_BOX, 0, WALL_HEIGHT - 0.22, 0, 0, 0, 0, 0.3, 0.4, CHUNK_SIZE);
+  if (!isWell) {
+    darkWoodCol.addTRS(N_BOX, 0, WALL_HEIGHT - 0.22, 0, 0, 0, 0, CHUNK_SIZE, 0.4, 0.3);
+    darkWoodCol.addTRS(N_BOX, 0, WALL_HEIGHT - 0.22, 0, 0, 0, 0, 0.3, 0.4, CHUNK_SIZE);
+  } else {
+    // Tall Well atrium curb, brass handrails, balusters, and corner structural iron mullions
+    const wh = WELL_HALF_EXTENT;
+    const span = wh * 2 + 0.16;
+    darkWoodCol.addTRS(N_BOX, 0, 0.08, -wh, 0, 0, 0, span, 0.16, 0.18);
+    darkWoodCol.addTRS(N_BOX, 0, 0.08, wh, 0, 0, 0, span, 0.16, 0.18);
+    darkWoodCol.addTRS(N_BOX, -wh, 0.08, 0, 0, 0, 0, 0.18, 0.16, span);
+    darkWoodCol.addTRS(N_BOX, wh, 0.08, 0, 0, 0, 0, 0.18, 0.16, span);
+
+    goldCol.addTRS(N_BOX, 0, 1.05, -wh, 0, 0, 0, span, 0.07, 0.09);
+    goldCol.addTRS(N_BOX, 0, 1.05, wh, 0, 0, 0, span, 0.07, 0.09);
+    goldCol.addTRS(N_BOX, -wh, 1.05, 0, 0, 0, 0, 0.09, 0.07, span);
+    goldCol.addTRS(N_BOX, wh, 1.05, 0, 0, 0, 0, 0.09, 0.07, span);
+
+    for (const off of [-3.0, -1.8, -0.6, 0.6, 1.8, 3.0]) {
+      ironCol.addTRS(N_BOX, off, 0.56, -wh, 0, 0, 0, 0.05, 0.96, 0.05);
+      ironCol.addTRS(N_BOX, off, 0.56, wh, 0, 0, 0, 0.05, 0.96, 0.05);
+      ironCol.addTRS(N_BOX, -wh, 0.56, off, 0, 0, 0, 0.05, 0.96, 0.05);
+      ironCol.addTRS(N_BOX, wh, 0.56, off, 0, 0, 0, 0.05, 0.96, 0.05);
+    }
+    for (const sx of [-wh, wh]) {
+      for (const sz of [-wh, wh]) {
+        ironCol.addTRS(N_BOX, sx, WALL_HEIGHT * 0.5, sz, 0, 0, 0, 0.14, WALL_HEIGHT, 0.14);
+      }
+    }
+  }
 
   // Mezzanine balcony
   if (hasBalcony) {
@@ -2174,30 +2211,7 @@ export function InfiniteLibrary() {
   const [loadedKeys, setLoadedKeys] = useState<string[]>(() => ['0_0_0']);
 
   useEffect(() => {
-    const desired: Array<{ key: string; dist: number }> = [];
-    for (let dx = -RENDER_RADIUS; dx <= RENDER_RADIUS; dx++) {
-      for (let dz = -RENDER_RADIUS; dz <= RENDER_RADIUS; dz++) {
-        desired.push({
-          key: `${playerCx + dx}_${playerFloor}_${playerCz + dz}`,
-          dist: Math.abs(dx) + Math.abs(dz),
-        });
-      }
-    }
-    // Stream adjacent floors only for rooms with vertical stair/ramp/ladder connections
-    for (const fAdj of [playerFloor - 1, playerFloor + 1]) {
-      for (let dx = -1; dx <= 1; dx++) {
-        for (let dz = -1; dz <= 1; dz++) {
-          const vFeat = getRoomVerticalFeatures(playerCx + dx, fAdj, playerCz + dz);
-          if (vFeat.upTransition || vFeat.downArrival) {
-            desired.push({
-              key: `${playerCx + dx}_${fAdj}_${playerCz + dz}`,
-              dist: 1.5 + Math.abs(dx) + Math.abs(dz),
-            });
-          }
-        }
-      }
-    }
-    desired.sort((a, b) => a.dist - b.dist);
+    const desired = getStreamedRoomKeys(playerCx, playerFloor, playerCz, RENDER_RADIUS);
     const desiredSet = new Set(desired.map((d) => d.key));
 
     const centerKey = `${playerCx}_${playerFloor}_${playerCz}`;

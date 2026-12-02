@@ -94,3 +94,5 @@
 2026-12-02 | 3.4 | src/lib/floorProfile.ts, src/components/DebugOverlay.tsx, .agents/memory/PROGRESS.md, .agents/memory/LOG.md, .agents/memory/CODEMAP.md | Seeded Floor Profile generator (24 themes, 8 rules, 5 grammars, 5 palettes, props, scares, depth baseline 2*depth cap 25) + printable F3 summary
 
 2026-12-02 | 3.5 | src/lib/stairs.ts, src/lib/world.ts, src/game/InfiniteLibrary.tsx, src/game/PlayerController.tsx, .agents/memory/PROGRESS.md, .agents/memory/LOG.md, .agents/memory/CODEMAP.md | Added vertical stairs/ramps/ladders across floors (0 to +2 and 0 to -2 spine at (1,F,0) + seeded wings), pierced floor/ceiling openings, ceiling-hole headroom, and walkable slope/ladder solver
+
+2026-12-02 | 3.6 | src/lib/stairs.ts, src/lib/world.ts, src/game/InfiniteLibrary.tsx, .agents/memory/PROGRESS.md, .agents/memory/LOG.md, .agents/memory/CODEMAP.md | Added The Well tall atrium ((2,F,0) + seeded columns) with safety railings, colliders, and +-2 floor context streaming rule (17 chunks loaded at rim)

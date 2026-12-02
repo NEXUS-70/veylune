@@ -1,4 +1,4 @@
-import { getRoomVerticalFeatures, overlapsVerticalBay } from './stairs';
+import { WELL_HALF_EXTENT, getRoomVerticalFeatures, isWellColumn, overlapsVerticalBay } from './stairs';
 
 export const WORLD_SEED = 'VEYLUNE_NOCTURNE_V6';
 export const CHUNK_SIZE = 18;
@@ -248,11 +248,13 @@ export function getChunkLayout(cx: number, cz: number, floor = 0): ChunkLayout {
   const hasLowNorthBeam = hasNorthArch && !(cx === 0 && cz === 0) && hash2D(cx, cz, 81) > 0.72;
   const hasLowWestBeam =
     hasWestArch && ((cx === 0 && cz === 0) || hash2D(cx, cz, 82) > 0.72);
+  const isWell = isWellColumn(cx, cz);
   const hasChandelier =
-    archetype === 'grand_nave' ||
-    archetype === 'rotunda_parlor' ||
-    (archetype === 'twilight_study' && r2 > 0.22) ||
-    r2 > 0.55;
+    !isWell &&
+    (archetype === 'grand_nave' ||
+      archetype === 'rotunda_parlor' ||
+      (archetype === 'twilight_study' && r2 > 0.22) ||
+      r2 > 0.55);
   const hasBalcony =
     archetype === 'grand_nave' || archetype === 'whisper_gallery' || (cx === 0 && cz === 0);
   const hasCobwebs = hash2D(cx, cz, 9) > 0.18;
@@ -456,6 +458,17 @@ export function getChunkLayout(cx: number, cz: number, floor = 0): ChunkLayout {
     addCandelabra(0, 0, 0);
   }
 
+  // Railing colliders around open Well shaft so player can peer over safely without falling in
+  if (isWell) {
+    const rWall = WELL_HALF_EXTENT + 0.14;
+    colliders.push(
+      { minX: worldX - rWall, maxX: worldX + rWall, minZ: worldZ - rWall, maxZ: worldZ - WELL_HALF_EXTENT + 0.15, minY: 0, maxY: 1.25 },
+      { minX: worldX - rWall, maxX: worldX + rWall, minZ: worldZ + WELL_HALF_EXTENT - 0.15, maxZ: worldZ + rWall, minY: 0, maxY: 1.25 },
+      { minX: worldX - rWall, maxX: worldX - WELL_HALF_EXTENT + 0.15, minZ: worldZ - rWall, maxZ: worldZ + rWall, minY: 0, maxY: 1.25 },
+      { minX: worldX + WELL_HALF_EXTENT - 0.15, maxX: worldX + rWall, minZ: worldZ - rWall, maxZ: worldZ + rWall, minY: 0, maxY: 1.25 }
+    );
+  }
+
   // Book stacks
   const bookStacks: Array<{ x: number; z: number; rotY: number; count: number }> = [];
   const stackAnchors: Array<[number, number]> = [
@@ -469,9 +482,12 @@ export function getChunkLayout(cx: number, cz: number, floor = 0): ChunkLayout {
   const stackCount = 3 + Math.floor(hash2D(cx, cz, 33) * 3);
   for (let i = 0; i < stackCount; i++) {
     const [ax, az] = stackAnchors[i % stackAnchors.length];
+    const sx = ax + (hash2D(cx, cz, 40 + i) - 0.5) * 0.55;
+    const sz = az + (hash2D(cx, cz, 50 + i) - 0.5) * 0.55;
+    if (isWell && Math.abs(sx) <= WELL_HALF_EXTENT + 0.3 && Math.abs(sz) <= WELL_HALF_EXTENT + 0.3) continue;
     bookStacks.push({
-      x: ax + (hash2D(cx, cz, 40 + i) - 0.5) * 0.55,
-      z: az + (hash2D(cx, cz, 50 + i) - 0.5) * 0.55,
+      x: sx,
+      z: sz,
       rotY: hash2D(cx, cz, 60 + i) * Math.PI * 2,
       count: 3 + Math.floor(hash2D(cx, cz, 70 + i) * 5),
     });
@@ -481,10 +497,13 @@ export function getChunkLayout(cx: number, cz: number, floor = 0): ChunkLayout {
   const looseBooks: LooseFloorBook[] = [];
   const looseCount = 4 + Math.floor(hash2D(cx, cz, 88) * 3);
   for (let i = 0; i < looseCount; i++) {
+    const lx = (hash2D(cx, cz, 510 + i) - 0.5) * 9.5;
+    const lz = (hash2D(cx, cz, 530 + i) - 0.5) * 9.5;
+    if (isWell && Math.abs(lx) <= WELL_HALF_EXTENT + 0.3 && Math.abs(lz) <= WELL_HALF_EXTENT + 0.3) continue;
     looseBooks.push({
       id: `${key}_lb_${i}`,
-      x: (hash2D(cx, cz, 510 + i) - 0.5) * 9.5,
-      z: (hash2D(cx, cz, 530 + i) - 0.5) * 9.5,
+      x: lx,
+      z: lz,
       rotY: hash2D(cx, cz, 550 + i) * Math.PI * 2,
       color: LOOSE_BOOK_COLORS[i % LOOSE_BOOK_COLORS.length],
     });
