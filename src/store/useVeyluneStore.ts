@@ -8,6 +8,7 @@ import {
 } from '../audio/audioEngine';
 import {
   applyDreadSignal,
+  computeDepthMinDread,
   createDreadDirector,
   dismissActiveHaunting,
   forceDirectorState as forceDirectorEngineState,
@@ -706,7 +707,17 @@ export const useVeyluneStore = create<VeyluneState>((set, get) => ({
         return state;
       }
       setRoomToneForArchetype(getChunkLayout(cx, cz, nextFloor).archetype);
-      return { currentChunk: [cx, cz], currentFloor: nextFloor };
+      const minDread = computeDepthMinDread(nextFloor, directorEngine.knobs.depthSlope);
+      directorEngine.lastSignals.minDread = minDread;
+      if (directorEngine.dread < minDread) {
+        directorEngine.dread = minDread;
+      }
+      return {
+        currentChunk: [cx, cz],
+        currentFloor: nextFloor,
+        dread: round2(directorEngine.dread),
+        directorSignals: { ...directorEngine.lastSignals },
+      };
     }),
   setPlayerCoords: (x, z) =>
     set((state) =>
@@ -1295,7 +1306,7 @@ export const useVeyluneStore = create<VeyluneState>((set, get) => ({
     return res;
   },
   grantWard: (wardId, tier) => {
-    const res = grantWard(get().wards, wardId, tier);
+    const res = grantWard(get().wards, wardId, tier, get().currentFloor);
     if (!res.granted) return null;
     set((s) => ({
       wards: res.nextWards,

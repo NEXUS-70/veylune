@@ -2200,13 +2200,6 @@ export function InfiniteLibrary() {
     };
   }, [floodWaterGeo, floodWaterMat]);
 
-  useEffect(() => {
-    if (hellActive) return;
-    scene.background = new THREE.Color(floorProfile.colors.fogHex);
-    if (scene.fog instanceof THREE.FogExp2) {
-      scene.fog.color.set(floorProfile.colors.fogHex);
-    }
-  }, [floorProfile, hellActive, scene]);
   const textures = useMemo(() => getDreamTextures(), []);
 
   const mats = useMemo<LibraryMaterials>(
@@ -2272,6 +2265,24 @@ export function InfiniteLibrary() {
     }),
     [textures]
   );
+
+  useEffect(() => {
+    if (hellActive) return;
+    scene.background = new THREE.Color(floorProfile.colors.fogHex);
+    if (scene.fog instanceof THREE.FogExp2) {
+      scene.fog.color.set(floorProfile.colors.fogHex);
+    }
+    const stoneTint =
+      floorProfile.floor === 0
+        ? '#ffffff'
+        : floorProfile.direction === 'up'
+          ? '#fff6e8'
+          : floorProfile.floor <= -6
+            ? '#ead6d2'
+            : '#dbe9f0';
+    mats.wall.color.set(stoneTint);
+    mats.floor.color.set(stoneTint);
+  }, [floorProfile, hellActive, mats.floor, mats.wall, scene]);
 
   const [loadedKeys, setLoadedKeys] = useState<string[]>(() => ['0_0_0']);
 

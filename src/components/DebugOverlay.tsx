@@ -15,7 +15,7 @@ import {
   type DirectorState,
 } from '../lib/dreadDirector';
 import { perfMetrics, type PerfMetrics } from '../lib/perfMetrics';
-import { getFloorSummaryTag } from '../lib/floorProfile';
+import { getFloorProfile, getFloorSummaryTag } from '../lib/floorProfile';
 import { getSurfaceAt, type SurfaceKind } from '../lib/world';
 import { useVeyluneStore } from '../store/useVeyluneStore';
 
@@ -123,6 +123,7 @@ export function DebugOverlay() {
   const accessKnobs = getKnobsForScareIntensity(scareIntensity);
   const forceDirectorState = useVeyluneStore((s) => s.forceDirectorState);
   const [snap, setSnap] = useState<OverlaySnapshot>(readSnapshot);
+  const floorProfile = getFloorProfile(snap.floor);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -217,7 +218,13 @@ export function DebugOverlay() {
         <span className="text-right text-[#c9aa63]" data-testid="debug-dread">
           {snap.directorState} ({snap.directorStateTimeSec}s){snap.directorHushActive ? ' · HUSH' : ''}{' '}
           · {snap.dread.toFixed(1)} ({snap.directorSignals.netPerSec >= 0 ? '+' : ''}
-          {snap.directorSignals.netPerSec.toFixed(1)}/s)
+          {snap.directorSignals.netPerSec.toFixed(1)}/s · base {snap.directorSignals.minDread.toFixed(0)})
+        </span>
+        <span className="text-[#8e8299]">Depth</span>
+        <span className="text-right" data-testid="debug-depth-feel">
+          {floorProfile.direction} · base {snap.directorSignals.minDread.toFixed(0)}/25 · ltr{' '}
+          {Math.round(floorProfile.letterRarityMultiplier * 100)}% · ward x
+          {floorProfile.wardPowerMultiplier.toFixed(2)}
         </span>
         <span className="text-[#8e8299]">Tokens</span>
         <span className="text-right" data-testid="debug-director-tokens">

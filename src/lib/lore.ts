@@ -1,4 +1,5 @@
 import { createControlsOrientationLetter } from './firstFifteen';
+import { getFloorProfile } from './floorProfile';
 import {
   LruLetterChunkCache,
   anchorToPickedContent,
@@ -30,9 +31,23 @@ export function getLoreLettersForChunk(cx: number, cz: number, floor = 0): Lette
   const cached = loreChunkCache.get(key);
   if (cached) return cached;
 
-  const layout = getChunkLayout(cx, cz);
+  const layout = getChunkLayout(cx, cz, floor);
   const anchors = getAnchorsAtCoord(cx, floor, cz);
-  const baseCount = cx === 0 && cz === 0 && floor === 0 ? 2 : hash2D(cx, cz, 701 + floor * 13) > 0.35 ? 1 : 2;
+  const profile = getFloorProfile(floor);
+  let baseCount: number;
+  if (floor === 0) {
+    baseCount = cx === 0 && cz === 0 ? 2 : hash2D(cx, cz, 701) > 0.35 ? 1 : 2;
+  } else if (profile.rule === 'Hush') {
+    baseCount = 0;
+  } else {
+    const roll = hash2D(cx, cz, 701 + floor * 13);
+    baseCount =
+      roll < profile.letterRarityMultiplier * 0.42
+        ? 2
+        : roll < profile.letterRarityMultiplier * 0.92
+          ? 1
+          : 0;
+  }
   const count = Math.max(baseCount, anchors.length);
 
   const pickedList: PickedLetterContent[] = [];

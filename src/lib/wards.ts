@@ -119,25 +119,46 @@ export function getScareStrengthForFloor(floor: number): 1 | 2 | 3 {
   return 3;
 }
 
+export function computeWardTierForDepth(
+  baseTier: 1 | 2 | 3,
+  floor = 0
+): 1 | 2 | 3 {
+  const depth = Math.abs(Math.trunc(floor));
+  if (depth >= 5) return 3;
+  if (depth >= 2) return Math.max(baseTier, 2) as 1 | 2 | 3;
+  return baseTier;
+}
+
+export function computeWardWarmthForDepth(floor = 0): number {
+  const depth = Math.abs(Math.trunc(floor));
+  const mult = 1 + Math.min(1.0, depth * 0.08);
+  return Math.round(WARD_WARMTH_MAX_SEC * mult);
+}
+
 export function grantWard(
   wards: readonly ActiveWard[],
   wardId: WardId,
-  tierOverride?: 1 | 2 | 3
+  tierOverride?: 1 | 2 | 3,
+  floor = 0
 ): { nextWards: ActiveWard[]; granted: ActiveWard | null; pulsed: boolean } {
   const def = WARD_CATALOG[wardId];
   if (!def) return { nextWards: [...wards], granted: null, pulsed: false };
 
-  const tier = tierOverride ?? def.defaultTier;
+  const tier = computeWardTierForDepth(tierOverride ?? def.defaultTier, floor);
+  const maxWarmthSec = computeWardWarmthForDepth(floor);
+  const maxCharges = def.baseCharges + (tier >= 3 ? 2 : tier === 2 ? 1 : 0);
   const existingIdx = wards.findIndex((w) => w.id === wardId);
   if (existingIdx >= 0) {
-    // No farming new copies: refresh warmth & restore up to baseCharges if lower
+    // No farming new copies: refresh warmth & restore up to tier-scaled charges
     const copy = wards.map((w, i) =>
       i === existingIdx
         ? {
             ...w,
             tier: Math.max(w.tier, tier) as 1 | 2 | 3,
-            charges: Math.max(w.charges, def.baseCharges),
-            warmthSec: WARD_WARMTH_MAX_SEC,
+            charges: Math.max(w.charges, maxCharges),
+            maxCharges: Math.max(w.maxCharges, maxCharges),
+            warmthSec: maxWarmthSec,
+            maxWarmthSec: Math.max(w.maxWarmthSec, maxWarmthSec),
             dormant: false,
             refreshSconcesNeeded: 0,
           }
@@ -152,10 +173,10 @@ export function grantWard(
     giver: def.giver,
     thread: def.thread,
     tier,
-    charges: def.baseCharges,
-    maxCharges: def.baseCharges,
-    warmthSec: WARD_WARMTH_MAX_SEC,
-    maxWarmthSec: WARD_WARMTH_MAX_SEC,
+    charges: maxCharges,
+    maxCharges,
+    warmthSec: maxWarmthSec,
+    maxWarmthSec,
     dormant: false,
     cracked: false,
     refreshSconcesNeeded: 0,
