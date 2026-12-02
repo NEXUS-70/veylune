@@ -15,6 +15,7 @@ import {
   type DirectorState,
 } from '../lib/dreadDirector';
 import { perfMetrics, type PerfMetrics } from '../lib/perfMetrics';
+import { getFloorSummaryTag } from '../lib/floorProfile';
 import { getSurfaceAt, type SurfaceKind } from '../lib/world';
 import { useVeyluneStore } from '../store/useVeyluneStore';
 
@@ -156,6 +157,9 @@ export function DebugOverlay() {
         <span>
           C({snap.chunkX}, {snap.floor}, {snap.chunkZ})
         </span>
+      </div>
+      <div className="mb-1 text-[10px] text-[#9c92a6]" data-testid="debug-floor-profile">
+        F{snap.floor}: {getFloorSummaryTag(snap.floor)}
       </div>
       <div className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 tabular-nums">
         <span className="text-[#8e8299]">FPS</span>

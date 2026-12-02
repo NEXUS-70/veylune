@@ -90,3 +90,5 @@
 2026-12-02 | 3.2 | src/lib/world.ts, src/store/useVeyluneStore.ts, src/game/Hauntings.tsx, src/game/Jonakis.tsx, .agents/memory/PROGRESS.md, .agents/memory/LOG.md, .agents/memory/CODEMAP.md | Cache discipline: 64-room LRU layoutCache + 256 DB letter cap + 8-book pooled InstancedMesh & unmount disposal (300 rooms walked -> layout:64, lore:64, letters:256)
 
 2026-12-02 | 3.3 | src/lib/world.ts, src/lib/supabase.ts, supabase/migrations/20261202_02_floor_coordinates.sql, src/store/useVeyluneStore.ts, src/components/CoordinateNavigator.tsx, src/components/DebugOverlay.tsx, src/components/LedgerModal.tsx, src/routes/index.tsx, src/game/VeyluneCanvas.tsx, src/game/InfiniteLibrary.tsx, src/game/PlayerController.tsx | Extended (x, floor, z) coordinates across world, DB queries, Navigator (3 inputs), Ledger, Debug F3, and chunk streamer while keeping floor 0 identical
+
+2026-12-02 | 3.4 | src/lib/floorProfile.ts, src/components/DebugOverlay.tsx, .agents/memory/PROGRESS.md, .agents/memory/LOG.md, .agents/memory/CODEMAP.md | Seeded Floor Profile generator (24 themes, 8 rules, 5 grammars, 5 palettes, props, scares, depth baseline 2*depth cap 25) + printable F3 summary
