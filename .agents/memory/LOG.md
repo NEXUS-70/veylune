@@ -68,3 +68,5 @@
   18. [Archivist IV] Observation 14: the air near the clock landing drops four degrees after midnight. Crouching halves stride speed and shields the flame, letting you slip under low fallen beams. Pace your sprint; breath sells your position faster than light.
   19. [M.] I kept your seat clear beside the south window. All six scribes looked down at their sleeves when your name was read aloud. Did you hear the book fall on row three?
   20. [Pell] Do not take the east stairs when the sconces flicker green. I dropped my matchbox down the Well and listened four seconds before it whispered against stone. Will you look out for a grey scarf along the rail?
+
+2026-12-02 | 2.9 | src/lib/letterEngine.ts, src/lib/lore.ts, src/lib/letterSchema.ts, src/lib/supabase.ts, src/store/useVeyluneStore.ts, src/components/LetterReader.tsx, .agents/memory/PROGRESS.md, .agents/memory/LOG.md, .agents/memory/CODEMAP.md | Letter Engine v1: 141/141 distinct letters across 100 rooms, LRU cap=64, reload-deterministic anchors+grammar, session second-read margin notes

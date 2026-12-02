@@ -279,6 +279,8 @@ interface VeyluneState {
   editedBooks: Record<string, BookRecord>;
 
   readingLetter: Letter | null;
+  readLetterCounts: Record<string, number>;
+  readAnchorIds: string[];
   openBook: OpenBookState | null;
   placementDraft: PlacementDraft | null;
   navigatorOpen: boolean;
@@ -508,6 +510,8 @@ export const useVeyluneStore = create<VeyluneState>((set, get) => ({
   editedBooks: {},
 
   readingLetter: null,
+  readLetterCounts: {},
+  readAnchorIds: [],
   openBook: null,
   placementDraft: null,
   navigatorOpen: false,
@@ -906,14 +910,31 @@ export const useVeyluneStore = create<VeyluneState>((set, get) => ({
 
   openLetter: (readingLetter) => {
     dismissActiveHaunting(directorEngine, 'blocked');
-    set({
-      readingLetter,
-      openBook: null,
-      placementDraft: null,
-      navigatorOpen: false,
-      settingsOpen: false,
-      activeHaunting: null,
+    set((s) => {
+      const nextCount = (s.readLetterCounts[readingLetter.id] ?? 0) + 1;
+      const anchorId = readingLetter.meta?.anchorId;
+      const nextAnchors =
+        anchorId && !s.readAnchorIds.includes(anchorId)
+          ? [...s.readAnchorIds, anchorId]
+          : s.readAnchorIds;
+      return {
+        readingLetter,
+        readLetterCounts: { ...s.readLetterCounts, [readingLetter.id]: nextCount },
+        readAnchorIds: nextAnchors,
+        openBook: null,
+        placementDraft: null,
+        navigatorOpen: false,
+        settingsOpen: false,
+        activeHaunting: null,
+      };
     });
+    if (readingLetter.meta?.mood === 'eerie' || (readingLetter.meta?.intensity ?? 0) >= 2) {
+      get().triggerDreadSignal(
+        'eerie_letter',
+        `Eerie letter (${readingLetter.meta?.voice ?? 'unknown'})`,
+        `letter:${readingLetter.id}`
+      );
+    }
   },
   closeLetter: () => set({ readingLetter: null }),
   startWriting: (placementDraft) => {

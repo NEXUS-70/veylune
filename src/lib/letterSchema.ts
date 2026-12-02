@@ -55,6 +55,20 @@ export interface AnchorCoords {
   placement?: 'surface' | 'floating';
 }
 
+export interface LetterMeta {
+  anchorId?: string;
+  isAnchor?: boolean;
+  thread?: LetterThread;
+  voice?: LetterVoice;
+  mood?: LetterMood;
+  intensity?: 0 | 1 | 2 | 3;
+  paper?: LetterPaper;
+  length?: LetterLength;
+  floor?: number;
+  prereqs?: string[];
+  secondReadMargin?: string;
+}
+
 export interface AnchorLetter {
   id: string;
   thread: LetterThread;
