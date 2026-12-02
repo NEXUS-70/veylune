@@ -308,6 +308,19 @@ export function createDirectorEventsController(host: DirectorEventsHost) {
         primaryEndNode = addNoise(0.05, 1.65, 'lowpass', 380, 240, 0.8, 0.04, 0.35);
         break;
       }
+      case 'hell_tomas': {
+        // Burned Archive set piece: deep brass bell resonance + low ash surge at beat 0,
+        // then quiet penitential ember whispers on subsequent Brother Tomas beats.
+        if ((cue.beatIndex ?? 0) === 0) {
+          addOsc(0, 1.7, 'sine', 110 * jitter, 82.4 * jitter, 0.14);
+          addOsc(0.04, 1.45, 'triangle', 220 * jitter, 164.8, 0.06, 640, 2.8);
+          primaryEndNode = addNoise(0, 1.65, 'bandpass', 420 * jitter, 210, 1.4, 0.13, 0.25);
+        } else {
+          addOsc(0, 0.65, 'sine', 164.8 * jitter, 146.8, 0.05);
+          primaryEndNode = addNoise(0, 0.85, 'bandpass', 680 * jitter, 390, 2.1, 0.065, 0.22);
+        }
+        break;
+      }
     }
 
     eventCount += 1;

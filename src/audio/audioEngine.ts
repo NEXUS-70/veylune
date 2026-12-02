@@ -333,6 +333,8 @@ export function playDirectorCue(cue: DirectorCue): boolean {
     roomToneController.pulseDuck(0.25, 1.0, 1.1);
   } else if (cue.kind === 'tier4_ward_saved') {
     roomToneController.pulseDuck(0.35, 0.25, 0.85);
+  } else if (cue.kind === 'hell_tomas' && (cue.beatIndex ?? 0) === 0) {
+    roomToneController.pulseDuck(0.25, 0.4, 2.2);
   }
   return directorEventsController.play(cue);
 }

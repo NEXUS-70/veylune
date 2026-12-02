@@ -1,11 +1,13 @@
 import { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
+import { useVeyluneStore } from '../store/useVeyluneStore';
 
 const FLAME_VERTEX = /* glsl */ `
   uniform float uTime;
   uniform float uFixedPhase;
   uniform float uZigZag;
+  uniform float uPhotoSafe;
   uniform vec2 uLean;
   varying vec2 vUv;
   varying float vFlicker;
@@ -26,21 +28,26 @@ const FLAME_VERTEX = /* glsl */ `
       : fract(sin(dot(worldCenter.xz + worldCenter.y, vec2(12.9898, 78.233))) * 43758.5453) * 6.2831;
 
     float h = clamp(uv.y, 0.0, 1.0);
+    float anim = 1.0 - step(0.5, uPhotoSafe);
 
-    // Calm, steady natural candlelight when standing still
-    float gentleBreath = sin(uTime * 2.1 + phase) * 0.01 * h * h;
-    float stretch = 1.0 + sin(uTime * 3.0 + phase) * 0.032 * h;
+    // Calm, steady natural candlelight when standing still (zero flicker in photosensitivity mode)
+    float gentleBreath = sin(uTime * 2.1 + phase) * 0.01 * h * h * anim;
+    float stretch = 1.0 + sin(uTime * 3.0 + phase) * 0.032 * h * anim;
 
     // Zig-zag flutter ONLY when walking or swinging (uZigZag > 0)
     float walkZigZag = (
       sin(uTime * 11.2 + phase + h * 7.2) * 0.13 +
       sin(uTime * 17.6 + phase * 1.4 - h * 5.0) * 0.055
-    ) * uZigZag * h * h;
+    ) * uZigZag * h * h * anim;
 
     pos.x += gentleBreath + walkZigZag + uLean.x * h * h;
-    pos.y *= stretch + uZigZag * 0.055 * sin(uTime * 13.5) * h;
+    pos.y *= stretch + uZigZag * 0.055 * sin(uTime * 13.5) * h * anim;
 
-    vFlicker = 0.94 + 0.06 * sin(uTime * 4.0 + phase) + 0.05 * uZigZag * sin(uTime * 14.5 + phase);
+    vFlicker = mix(
+      0.94 + 0.06 * sin(uTime * 4.0 + phase) + 0.05 * uZigZag * sin(uTime * 14.5 + phase),
+      1.0,
+      step(0.5, uPhotoSafe)
+    );
 
     // Billboard horizontally toward camera while keeping flame upright
     vec4 mvOrigin = viewMatrix * instModel * vec4(0.0, 0.0, 0.0, 1.0);
@@ -107,6 +114,7 @@ export function getSharedWorldFlameMaterial(): THREE.ShaderMaterial {
         uTime: { value: 0 },
         uFixedPhase: { value: -1.0 },
         uZigZag: { value: 0.0 },
+        uPhotoSafe: { value: 0.0 },
         uLean: { value: new THREE.Vector2(0, 0) },
       },
       transparent: true,
@@ -127,6 +135,7 @@ export function createHandFlameMaterial(): THREE.ShaderMaterial {
       uTime: { value: 0 },
       uFixedPhase: { value: 1.73 },
       uZigZag: { value: 0.0 },
+      uPhotoSafe: { value: 0.0 },
       uLean: { value: new THREE.Vector2(0, 0) },
     },
     transparent: true,
@@ -140,12 +149,20 @@ export function createHandFlameMaterial(): THREE.ShaderMaterial {
 export function GlobalFlameClock() {
   const mat = useMemo(() => getSharedWorldFlameMaterial(), []);
   useFrame(({ clock }) => {
-    mat.uniforms.uTime.value = clock.getElapsedTime();
+    const photoSafe = useVeyluneStore.getState().photosensitivityMode;
+    mat.uniforms.uPhotoSafe.value = photoSafe ? 1.0 : 0.0;
+    mat.uniforms.uTime.value = photoSafe ? 0 : clock.getElapsedTime();
   });
   return null;
 }
 
-export function sampleCandleFlicker(t: number, offset = 0, motion = 0): number {
+export function sampleCandleFlicker(
+  t: number,
+  offset = 0,
+  motion = 0,
+  photoSafe = false
+): number {
+  if (photoSafe) return 1.0;
   const calm = 1.0 + Math.sin(t * 3.0 + offset) * 0.032 + Math.sin(t * 6.5 + offset * 1.4) * 0.018;
   const active = motion * (Math.sin(t * 14.2 + offset) * 0.075);
   return calm + active;

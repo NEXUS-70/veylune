@@ -412,10 +412,12 @@ export function HandCandle() {
     }
 
     // Lively visible flame inside cage: calm when still or shielded in crouch, zig-zags when walking
+    const photoSafe = storeState.photosensitivityMode;
     const walkEnergy = smoothSpeed.current;
     const shieldedMotion = walkEnergy * (1 - 0.75 * cp);
-    flameMat.uniforms.uTime.value = t;
-    flameMat.uniforms.uZigZag.value = shieldedMotion * 0.9;
+    flameMat.uniforms.uPhotoSafe.value = photoSafe ? 1.0 : 0.0;
+    flameMat.uniforms.uTime.value = photoSafe ? 0 : t;
+    flameMat.uniforms.uZigZag.value = photoSafe ? 0 : shieldedMotion * 0.9;
     flameMat.uniforms.uLean.value.set(-swingZ.current * 0.55 * (1 - 0.5 * cp), 0);
 
     const p = litProgress.current;
@@ -490,12 +492,13 @@ export function HandCandle() {
       }
     }
 
-    const rawFlicker = sampleCandleFlicker(t, 1.3, shieldedMotion);
+    const rawFlicker = sampleCandleFlicker(t, 1.3, shieldedMotion, photoSafe);
     const flicker = THREE.MathUtils.lerp(rawFlicker, 1.0, 0.45 * cp);
 
     // Pulsing hot ember coals glow
     if (coalGlowMatRef.current) {
-      coalGlowMatRef.current.emissiveIntensity = (1.1 + Math.sin(t * 3.4) * 0.25) * p * flicker;
+      coalGlowMatRef.current.emissiveIntensity =
+        (photoSafe ? 1.1 : 1.1 + Math.sin(t * 3.4) * 0.25) * p * flicker;
     }
 
     if (lightRef.current) {

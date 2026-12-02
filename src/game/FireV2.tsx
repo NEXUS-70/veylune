@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { setFireAudioSource } from '../audio/audioEngine';
 import { getFireQualityConfig, sampleFireNoise } from '../lib/fireQuality';
 import { getFloorProfile } from '../lib/floorProfile';
+import { computeHellVisualState } from '../lib/hellSetPiece';
 import { WALL_HEIGHT } from '../lib/world';
 import { useVeyluneStore } from '../store/useVeyluneStore';
 
@@ -425,8 +426,8 @@ export function FireV2() {
   useFrame(({ clock }) => {
     if (!fireActive) return;
     const t = clock.getElapsedTime();
-    heroFlameMat.uniforms.uTime.value = t;
-    if (config.hazeEnabled) hazeMat.uniforms.uTime.value = t;
+    heroFlameMat.uniforms.uTime.value = photosensitivityMode ? 0 : t;
+    if (config.hazeEnabled) hazeMat.uniforms.uTime.value = photosensitivityMode ? 0 : t;
 
     if (hellActive && rootRef.current) {
       rootRef.current.position.set(
@@ -504,7 +505,9 @@ export function FireV2() {
     const lt = fireLightRef.current;
     if (lt) {
       const noise = photosensitivityMode ? 0.65 : sampleFireNoise(t);
-      lt.intensity = (hellActive ? 26 : 11.5) * (0.65 + noise * 0.65);
+      const hellVis = hellActive ? computeHellVisualState(t, photosensitivityMode) : null;
+      const baseIntensity = hellActive ? 26 * (hellVis?.lightScale ?? 1.0) : 11.5;
+      lt.intensity = baseIntensity * (0.65 + noise * 0.65);
       lt.color.copy(lightBaseColor.current).lerp(lightHotColor.current, noise);
     }
   });
@@ -546,8 +549,8 @@ export function FireV2() {
         frustumCulled={false}
       />
 
-      {/* Refracting heat haze shimmer above flames (disabled automatically on Low preset) */}
-      {config.hazeEnabled && (
+      {/* Refracting heat haze shimmer above flames (disabled on Low preset or photosensitivity mode) */}
+      {config.hazeEnabled && !photosensitivityMode && (
         <mesh
           geometry={hazeGeo}
           material={hazeMat}

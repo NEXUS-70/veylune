@@ -38,6 +38,11 @@ import {
   stepActiveInkThing,
   type ActiveInkThing,
 } from '../lib/floorCreatures';
+import {
+  TOMAS_HELL_LEDGER_LINE,
+  TOMAS_HELL_LEDGER_THREAD,
+  getHellSetPieceBeat,
+} from '../lib/hellSetPiece';
 import type { HintStrength } from '../lib/ledger';
 import type { QualityPreset } from '../lib/fireQuality';
 import {
@@ -488,11 +493,15 @@ const CUE_SUBTITLES: Partial<Record<DirectorCueKind, string>> = {
   tier3_still_reader: '[something stands still in the aisle]',
   tier4_contact: '[cold hands catch your sleeve in the dark]',
   tier4_ward_saved: '[your ward flares gold and turns the dark aside]',
+  hell_tomas: getHellSetPieceBeat(0).subtitle,
   peak_hush: '[the library falls dead silent]',
   relief_warm: '[warmth returns to the aisle]',
 };
 
 function getCueSubtitle(cue: DirectorCue): string | undefined {
+  if (cue.kind === 'hell_tomas') {
+    return cue.beatSubtitle ?? getHellSetPieceBeat(0).subtitle;
+  }
   if (cue.kind === 'tier3_still_reader') {
     if (cue.variant === 'seated') return '[something sits hunched in the dark]';
     if (cue.variant === 'hanging') return '[chains creak overhead]';
@@ -507,14 +516,19 @@ function getCueSubtitle(cue: DirectorCue): string | undefined {
 function flushDirectorCues(includeSubtitles: boolean): {
   openedDrawerId?: string;
   subtitleText?: string;
+  hellTomasTriggered: boolean;
 } {
   let openedDrawerId: string | undefined;
   let subtitleText: string | undefined;
+  let hellTomasTriggered = false;
   for (let i = 0; i < directorEngine.pendingCues.length; i++) {
     const cue = directorEngine.pendingCues[i];
     playDirectorCue(cue);
     if (cue.kind === 'tier1_door_open' && cue.drawerId) {
       openedDrawerId = cue.drawerId;
+    }
+    if (cue.kind === 'hell_tomas') {
+      hellTomasTriggered = true;
     }
     if (includeSubtitles) {
       const caption = getCueSubtitle(cue);
@@ -522,7 +536,17 @@ function flushDirectorCues(includeSubtitles: boolean): {
     }
   }
   directorEngine.pendingCues.length = 0;
-  return { openedDrawerId, subtitleText };
+  return { openedDrawerId, subtitleText, hellTomasTriggered };
+}
+
+function appendLedgerLineIfMissing(
+  ledgerLines: Partial<Record<LetterThread, string[]>>,
+  thread: LetterThread,
+  line: string
+): Partial<Record<LetterThread, string[]>> | null {
+  const existing = ledgerLines[thread] ?? [];
+  if (existing.includes(line)) return null;
+  return { ...ledgerLines, [thread]: [...existing, line] };
 }
 
 function updateAccessFields(
@@ -830,7 +854,7 @@ export const useVeyluneStore = create<VeyluneState>((set, get) => ({
     const prevDuck = s.directorAmbienceDuck;
     const prevState = s.directorState;
     const stepRes = stepDreadDirector(directorEngine, signals, dt);
-    const { openedDrawerId, subtitleText } = flushDirectorCues(s.whisperSubtitles);
+    const { openedDrawerId, subtitleText, hellTomasTriggered } = flushDirectorCues(s.whisperSubtitles);
     syncAmbienceDuckFromDirector(prevDuck, prevState);
 
     const wardRes = stepRes.wardResolution;
@@ -866,6 +890,10 @@ export const useVeyluneStore = create<VeyluneState>((set, get) => ({
     const stillReaderChanged = directorEngine.activeStillReader !== s.activeStillReader;
     const fallingBooksChanged = directorEngine.activeFallingBooks !== s.fallingBooks;
     const hellChanged = directorEngine.hellActive !== s.hellActive;
+    const nextTomasLedgerLines =
+      (hellChanged && directorEngine.hellActive) || hellTomasTriggered
+        ? appendLedgerLineIfMissing(s.ledgerLines, TOMAS_HELL_LEDGER_THREAD, TOMAS_HELL_LEDGER_LINE)
+        : null;
     const lastEventChanged = directorEngine.lastEventSummary !== s.lastDirectorEvent;
     const drawerChanged = Boolean(openedDrawerId && !s.openDrawers[openedDrawerId]);
     const eventsChanged =
@@ -892,6 +920,7 @@ export const useVeyluneStore = create<VeyluneState>((set, get) => ({
       !stillReaderChanged &&
       !fallingBooksChanged &&
       !hellChanged &&
+      !nextTomasLedgerLines &&
       !lastEventChanged &&
       !drawerChanged &&
       !eventsChanged &&
@@ -948,6 +977,7 @@ export const useVeyluneStore = create<VeyluneState>((set, get) => ({
       ...(stillReaderChanged ? { activeStillReader: directorEngine.activeStillReader } : {}),
       ...(fallingBooksChanged ? { fallingBooks: directorEngine.activeFallingBooks } : {}),
       ...(hellChanged ? { hellActive: directorEngine.hellActive } : {}),
+      ...(nextTomasLedgerLines ? { ledgerLines: nextTomasLedgerLines } : {}),
       ...(lastEventChanged ? { lastDirectorEvent: directorEngine.lastEventSummary } : {}),
       ...(drawerChanged && openedDrawerId
         ? { openDrawers: { ...s.openDrawers, [openedDrawerId]: true } }
@@ -972,9 +1002,16 @@ export const useVeyluneStore = create<VeyluneState>((set, get) => ({
       !s.navigatorOpen &&
       !s.settingsOpen &&
       !s.ledgerOpen;
-    const applied = applyDreadSignal(directorEngine, kind, note, dedupeKey, { allowHell });
+    const applied = applyDreadSignal(directorEngine, kind, note, dedupeKey, {
+      allowHell,
+      floor: s.currentFloor,
+    });
     if (!applied) return;
-    const { subtitleText } = flushDirectorCues(s.whisperSubtitles);
+    const { subtitleText, hellTomasTriggered } = flushDirectorCues(s.whisperSubtitles);
+    const nextTomasLedgerLines =
+      hellTomasTriggered || directorEngine.hellActive
+        ? appendLedgerLineIfMissing(s.ledgerLines, TOMAS_HELL_LEDGER_THREAD, TOMAS_HELL_LEDGER_LINE)
+        : null;
     syncAmbienceDuckFromDirector(prevDuck, prevState);
     set({
       dread: round2(directorEngine.dread),
@@ -986,6 +1023,7 @@ export const useVeyluneStore = create<VeyluneState>((set, get) => ({
       activeHaunting: directorEngine.activeHaunting,
       activeStillReader: directorEngine.activeStillReader,
       hellActive: directorEngine.hellActive,
+      ...(nextTomasLedgerLines ? { ledgerLines: nextTomasLedgerLines } : {}),
       lastDirectorEvent: directorEngine.lastEventSummary,
       directorHushActive: directorEngine.prePeakHushActive || directorEngine.state === 'Peak',
       directorAmbienceDuck: directorEngine.ambienceDuckTarget,
@@ -1351,11 +1389,8 @@ export const useVeyluneStore = create<VeyluneState>((set, get) => ({
     set((s) => updateAccessFields(s, { hintStrength })),
   addLedgerLine: (thread, line) =>
     set((s) => {
-      const existing = s.ledgerLines[thread] ?? [];
-      if (existing.includes(line)) return s;
-      return {
-        ledgerLines: { ...s.ledgerLines, [thread]: [...existing, line] },
-      };
+      const next = appendLedgerLineIfMissing(s.ledgerLines, thread, line);
+      return next ? { ledgerLines: next } : s;
     }),
   dispatchTaskEvent: (event) => {
     const res = processTaskEvent(get().taskState, event);

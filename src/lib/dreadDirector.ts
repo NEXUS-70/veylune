@@ -12,6 +12,14 @@ import {
 } from './world';
 import { getFloorProfile } from './floorProfile';
 import {
+  HELL_SET_PIECE_COOLDOWN_SEC,
+  HELL_SET_PIECE_COST,
+  HELL_SET_PIECE_DURATION_SEC,
+  HELL_SET_PIECE_MIN_SESSION_SEC,
+  canTriggerHellSetPiece,
+  getHellSetPieceBeat,
+} from './hellSetPiece';
+import {
   STILL_READER_HANGING_MAX_DROP_M,
   STILL_READER_HANGING_MIN_DROP_M,
   STILL_READER_LOOK_DOT_THRESHOLD,
@@ -50,6 +58,7 @@ export type Tier1EventKind =
 export type Tier3EventKind = 'still_reader';
 export type Tier4EventKind = 'tier4_contact' | 'tier4_ward_saved';
 export type WatcherCueKind = 'watcher_blink';
+export type HellCueKind = 'hell_tomas';
 export type DirectorStateCueKind = 'tier2_fakeout' | 'peak_hush' | 'relief_warm';
 export type DirectorCueKind =
   | 'tier0_creak'
@@ -66,6 +75,7 @@ export type DirectorCueKind =
   | 'tier3_still_reader'
   | 'tier4_contact'
   | 'tier4_ward_saved'
+  | 'hell_tomas'
   | DirectorStateCueKind;
 export type HauntingDismissReason =
   | 'looked_away'
@@ -144,7 +154,7 @@ export const SCARE_COSTS: Record<ScareTier, number> = {
   tier2: 3,
   tier3: 6,
   tier4: 10,
-  hell: 12,
+  hell: HELL_SET_PIECE_COST,
 };
 
 export const SCARE_COOLDOWN_SEC: Record<ScareTier, number> = {
@@ -152,13 +162,13 @@ export const SCARE_COOLDOWN_SEC: Record<ScareTier, number> = {
   tier2: 90,
   tier3: 240,
   tier4: 420,
-  hell: 480,
+  hell: HELL_SET_PIECE_COOLDOWN_SEC,
 };
 
-export const HELL_MIN_SESSION_SEC = 720;
+export const HELL_MIN_SESSION_SEC = HELL_SET_PIECE_MIN_SESSION_SEC;
 export const HELL_MIN_SESSION_SECONDS = HELL_MIN_SESSION_SEC;
 export const HELL_COOLDOWN_SECONDS = SCARE_COOLDOWN_SEC.hell;
-export const HELL_DURATION_SEC = 5.0;
+export const HELL_DURATION_SEC = HELL_SET_PIECE_DURATION_SEC;
 export const POST_PEAK_CONTACT_LOCK_SEC = 60;
 export const QUIET_TIME_THRESHOLD_SEC = 90;
 
@@ -226,6 +236,7 @@ export function setDirectorKnobs(
     engine.activeFollowingFootsteps = null;
     engine.hellActive = false;
     engine.hellElapsedSec = 0;
+    engine.hellBeatIndex = -1;
     engine.prePeakHushActive = false;
     engine.ambienceDuckTarget = 1;
     engine.dread = clampDread(0, engine.lastSignals.minDread);
@@ -295,7 +306,8 @@ export interface DirectorCue {
     | DirectorStateCueKind
     | Tier3EventKind
     | Tier4EventKind
-    | WatcherCueKind;
+    | WatcherCueKind
+    | HellCueKind;
   x: number;
   y: number;
   z: number;
@@ -308,6 +320,8 @@ export interface DirectorCue {
   contactOutcome?: ContactResolutionOutcome;
   usedWardId?: WardId | null;
   comicEffect?: boolean;
+  beatIndex?: number;
+  beatSubtitle?: string;
 }
 
 export interface DreadDirectorStepResult {
@@ -427,8 +441,10 @@ export interface DreadDirectorEngine {
   peakHadBigEvent: boolean;
   fakeoutCount: number;
   reliefCueCount: number;
+  currentFloor: number;
   hellActive: boolean;
   hellElapsedSec: number;
+  hellBeatIndex: number;
   hellCount: number;
 }
 
@@ -542,8 +558,10 @@ export function createDreadDirector(
     peakHadBigEvent: false,
     fakeoutCount: 0,
     reliefCueCount: 0,
+    currentFloor: 0,
     hellActive: false,
     hellElapsedSec: 0,
+    hellBeatIndex: -1,
     hellCount: 0,
   };
   engine.nextTier0AtSec = 8 + nextDirectorRandom(engine) * 8;
@@ -666,11 +684,13 @@ function transitionState(
     engine.activeFollowingFootsteps = null;
     engine.hellActive = false;
     engine.hellElapsedSec = 0;
+    engine.hellBeatIndex = -1;
   } else if (nextState === 'Peak') {
     engine.activeFollowingFootsteps = null;
   } else if (prev === 'Peak') {
     engine.hellActive = false;
     engine.hellElapsedSec = 0;
+    engine.hellBeatIndex = -1;
   }
   pushEvent(engine, eventType, `${prev} -> ${nextState} (${reason})`);
 }
@@ -1001,8 +1021,27 @@ export function stepDreadDirector(
   engine.sessionTimeSec += dt;
   engine.stateTimeSec += dt;
   engine.timeSinceLastEventSec += dt;
+  const floor = Math.trunc(input.floor ?? engine.currentFloor);
+  engine.currentFloor = floor;
   if (engine.hellActive) {
     engine.hellElapsedSec += dt;
+    const beat = getHellSetPieceBeat(engine.hellElapsedSec);
+    if (
+      beat.index > engine.hellBeatIndex &&
+      engine.hellElapsedSec + TIME_EPSILON < HELL_DURATION_SEC
+    ) {
+      engine.hellBeatIndex = beat.index;
+      emitCue(
+        engine,
+        4,
+        'hell_tomas',
+        'hell_tomas',
+        engine.lastPlayerX,
+        floorToBaseY(floor) + 1.4,
+        engine.lastPlayerZ,
+        { beatIndex: beat.index, beatSubtitle: beat.subtitle }
+      );
+    }
   }
   if (
     !engine.knobs.suppressScares &&
@@ -1109,6 +1148,7 @@ export function stepDreadDirector(
         if (engine.hellElapsedSec + TIME_EPSILON >= HELL_DURATION_SEC) {
           engine.hellActive = false;
           engine.hellElapsedSec = 0;
+          engine.hellBeatIndex = -1;
           transitionState(engine, 'Relief', 'hell complete');
         }
       } else if (engine.stateTimeSec + TIME_EPSILON >= engine.peakTargetSec) {
@@ -1132,7 +1172,6 @@ export function stepDreadDirector(
   updateAmbienceDuckState(engine);
 
   // Track room residency for the 4 s entry grace & previous-room exclusion rules.
-  const floor = Math.trunc(input.floor ?? 0);
   const baseY = floorToBaseY(floor);
   const px = input.playerX ?? 0;
   const pz = input.playerZ ?? 0;
@@ -1248,7 +1287,7 @@ export function stepDreadDirector(
     wardResolution !== null || engine.lastContactCue !== null && engine.timeSinceLastEventSec === 0;
 
   if (engine.state === 'Peak' && !engine.hellActive && !engine.peakHadBigEvent && !scareFiredThisTick) {
-    if (tryTriggerHellEvent(engine, 'Peak', allowHell, true)) {
+    if (tryTriggerHellEvent(engine, 'Peak', allowHell, true, floor)) {
       scareFiredThisTick = true;
     }
   }
@@ -1346,8 +1385,11 @@ export function applyDreadSignal(
   kind: DreadSignalEventKind,
   note?: string,
   dedupeKey?: string,
-  options?: { allowHell?: boolean }
+  options?: { allowHell?: boolean; floor?: number }
 ): boolean {
+  if (options?.floor !== undefined) {
+    engine.currentFloor = Math.trunc(options.floor);
+  }
   if (dedupeKey) {
     if (engine.dedupeKeys.has(dedupeKey)) return false;
     engine.dedupeKeys.add(dedupeKey);
@@ -1379,7 +1421,7 @@ export function applyDreadSignal(
         if (engine.state !== 'Peak') {
           transitionState(engine, 'Peak', note ?? 'rule broken');
         }
-        tryTriggerHellEvent(engine, note ?? 'rule broken', options?.allowHell ?? true);
+        tryTriggerHellEvent(engine, note ?? 'rule broken', options?.allowHell ?? true, true, engine.currentFloor);
       }
       break;
     }
@@ -1421,6 +1463,7 @@ export function forceDirectorState(
     engine.activeFollowingFootsteps = null;
     engine.hellActive = false;
     engine.hellElapsedSec = 0;
+    engine.hellBeatIndex = -1;
   } else if (targetState === 'Peak') {
     engine.peakHadBigEvent = false;
     engine.activeFollowingFootsteps = null;
@@ -1428,6 +1471,7 @@ export function forceDirectorState(
     engine.peakHadBigEvent = false;
     engine.hellActive = false;
     engine.hellElapsedSec = 0;
+    engine.hellBeatIndex = -1;
   }
 
   if (engine.state === targetState) {
@@ -1477,9 +1521,14 @@ export function canTriggerScare(engine: DreadDirectorEngine, tier: ScareTier): b
       );
     case 'hell':
       return (
-        cd.hell <= TIME_EPSILON &&
-        engine.sessionTimeSec + TIME_EPSILON >= HELL_MIN_SESSION_SEC &&
-        engine.state === 'Peak'
+        engine.state === 'Peak' &&
+        canTriggerHellSetPiece(
+          engine.currentFloor,
+          engine.sessionTimeSec,
+          engine.tokens,
+          cd.hell,
+          engine.knobs.suppressScares ? 'off' : 'full'
+        )
       );
   }
 }
@@ -1487,27 +1536,37 @@ export function canTriggerScare(engine: DreadDirectorEngine, tier: ScareTier): b
 export function canTriggerHellEvent(
   engine: DreadDirectorEngine,
   allowHell = true,
-  requireTokens = false
+  requireTokens = true,
+  floor = engine.currentFloor
 ): boolean {
   if (engine.knobs.suppressScares) return false;
   if (!allowHell || engine.hellActive) return false;
   if (engine.state !== 'Peak') return false;
-  if (engine.sessionTimeSec + TIME_EPSILON < HELL_MIN_SESSION_SEC) return false;
-  if (engine.cooldowns.hell > TIME_EPSILON) return false;
-  if (requireTokens && engine.tokens < SCARE_COSTS.hell) return false;
-  return true;
+  const effectiveTokens = requireTokens
+    ? engine.tokens
+    : Math.max(engine.tokens, HELL_SET_PIECE_COST);
+  return canTriggerHellSetPiece(
+    floor,
+    engine.sessionTimeSec,
+    effectiveTokens,
+    engine.cooldowns.hell,
+    engine.knobs.suppressScares ? 'off' : 'full'
+  );
 }
 
 function tryTriggerHellEvent(
   engine: DreadDirectorEngine,
   reason: string,
   allowHell = true,
-  requireTokens = false
+  requireTokens = true,
+  floor = engine.currentFloor
 ): boolean {
-  if (!canTriggerHellEvent(engine, allowHell, requireTokens)) return false;
+  if (!canTriggerHellEvent(engine, allowHell, requireTokens, floor)) return false;
 
+  engine.currentFloor = Math.trunc(floor);
   engine.hellActive = true;
   engine.hellElapsedSec = 0;
+  engine.hellBeatIndex = 0;
   engine.hellCount += 1;
   engine.peakHadBigEvent = true;
   engine.stillReaderDeferredTier3Cost = false;
@@ -1517,8 +1576,19 @@ function tryTriggerHellEvent(
   engine.tokens = Math.max(0, engine.tokens - SCARE_COSTS.hell);
   engine.cooldowns.hell = SCARE_COOLDOWN_SEC.hell * engine.knobs.cooldownMultiplier;
   engine.timeSinceLastEventSec = 0;
-  engine.lastEventSummary = `Hell (${reason})`;
-  pushEvent(engine, 'scare', `Hell event (${reason})`);
+  engine.lastEventSummary = `Hell: Brother Tomas (${reason})`;
+  pushEvent(engine, 'scare', `hell_tomas_set_piece (${reason})`);
+  const firstBeat = getHellSetPieceBeat(0);
+  emitCue(
+    engine,
+    4,
+    'hell_tomas',
+    'hell_tomas',
+    engine.lastPlayerX,
+    floorToBaseY(engine.currentFloor) + 1.4,
+    engine.lastPlayerZ,
+    { beatIndex: firstBeat.index, beatSubtitle: firstBeat.subtitle }
+  );
   return true;
 }
 
@@ -1688,7 +1758,8 @@ function emitCue(
     | DirectorStateCueKind
     | Tier3EventKind
     | Tier4EventKind
-    | WatcherCueKind,
+    | WatcherCueKind
+    | HellCueKind,
   x: number,
   y: number,
   z: number,

@@ -2109,9 +2109,11 @@ function ActiveRoomLightingAndMysteries() {
   useFrame(({ clock }, delta) => {
     const dt = Math.min(delta, 0.05);
     const t = clock.getElapsedTime();
-    BURN_SHADER_TIME.value = t;
+    const storeState = useVeyluneStore.getState();
+    const photoSafe = storeState.photosensitivityMode;
+    BURN_SHADER_TIME.value = photoSafe ? 0 : t;
     const ease = 1 - Math.exp(-8 * dt);
-    const hellActive = useVeyluneStore.getState().hellActive;
+    const hellActive = storeState.hellActive;
 
     // Secret Task 2 (Unguided): Sit in any chair with lantern lowered for 6s
     if (seatedChair && !candleLit) {
@@ -2161,7 +2163,7 @@ function ActiveRoomLightingAndMysteries() {
       if (bestA) {
         lightARef.current.position.set(bestA.x, bestA.y, bestA.z);
         lightARef.current.distance = bestA.distance;
-        const target = bestA.intensity * sampleCandleFlicker(t, bestA.phase);
+        const target = bestA.intensity * sampleCandleFlicker(t, bestA.phase, 0, photoSafe);
         lightARef.current.intensity = THREE.MathUtils.lerp(
           lightARef.current.intensity,
           target,
@@ -2177,7 +2179,7 @@ function ActiveRoomLightingAndMysteries() {
       if (!hellActive && bestB) {
         lightBRef.current.position.set(bestB.x, bestB.y, bestB.z);
         lightBRef.current.distance = bestB.distance;
-        const target = bestB.intensity * sampleCandleFlicker(t, bestB.phase);
+        const target = bestB.intensity * sampleCandleFlicker(t, bestB.phase, 0, photoSafe);
         lightBRef.current.intensity = THREE.MathUtils.lerp(
           lightBRef.current.intensity,
           target,
