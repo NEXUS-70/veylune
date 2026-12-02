@@ -1,4 +1,5 @@
 import type { ScareIntensity } from '../lib/dreadDirector';
+import type { QualityPreset } from '../lib/fireQuality';
 import type { HintStrength } from '../lib/ledger';
 import { useVeyluneStore } from '../store/useVeyluneStore';
 
@@ -30,6 +31,8 @@ export function SettingsModal() {
   const setWhisperSubtitles = useVeyluneStore((s) => s.setWhisperSubtitles);
   const hintStrength = useVeyluneStore((s) => s.hintStrength);
   const setHintStrength = useVeyluneStore((s) => s.setHintStrength);
+  const qualityPreset = useVeyluneStore((s) => s.qualityPreset);
+  const setQualityPreset = useVeyluneStore((s) => s.setQualityPreset);
 
   const masterVolume = useVeyluneStore((s) => s.masterVolume);
   const setMasterVolume = useVeyluneStore((s) => s.setMasterVolume);
@@ -170,6 +173,32 @@ export function SettingsModal() {
                     }`}
                   >
                     {h}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="flex items-center justify-between gap-3 pt-1">
+              <div>
+                <span className="block text-[#ebe2cf]">Visual quality</span>
+                <span className="text-[11px] text-[#8e8299]">
+                  Low disables heat haze and reduces fire particles
+                </span>
+              </div>
+              <div className="flex gap-1">
+                {(['low', 'medium', 'high'] as QualityPreset[]).map((q) => (
+                  <button
+                    key={q}
+                    type="button"
+                    data-testid={`settings-quality-${q}`}
+                    onClick={() => setQualityPreset(q)}
+                    className={`rounded-xs border px-2 py-0.5 font-mono text-[11px] uppercase ${
+                      qualityPreset === q
+                        ? 'border-[#d4b468] bg-[#9e8244]/25 text-[#f4ecdc]'
+                        : 'border-[#9e8244]/30 bg-[#07050c] text-[#a79c86]'
+                    }`}
+                  >
+                    {q}
                   </button>
                 ))}
               </div>

@@ -29,6 +29,7 @@ import {
   type ScareIntensity,
 } from '../lib/dreadDirector';
 import type { HintStrength } from '../lib/ledger';
+import type { QualityPreset } from '../lib/fireQuality';
 import {
   FIRST_FORK_PLAQUE,
   createAddressedToYouLetter,
@@ -89,6 +90,7 @@ interface PersistedAccessibilitySettings {
   reduceHeadBob: boolean;
   whisperSubtitles: boolean;
   hintStrength: HintStrength;
+  qualityPreset: QualityPreset;
 }
 
 const DEFAULT_ACCESS_SETTINGS: PersistedAccessibilitySettings = {
@@ -97,6 +99,7 @@ const DEFAULT_ACCESS_SETTINGS: PersistedAccessibilitySettings = {
   reduceHeadBob: false,
   whisperSubtitles: true,
   hintStrength: 'soft',
+  qualityPreset: 'high',
 };
 
 function loadAccessibilitySettings(): PersistedAccessibilitySettings {
@@ -132,6 +135,12 @@ function loadAccessibilitySettings(): PersistedAccessibilitySettings {
           ? parsed.whisperSubtitles
           : DEFAULT_ACCESS_SETTINGS.whisperSubtitles,
       hintStrength,
+      qualityPreset:
+        parsed.qualityPreset === 'low' ||
+        parsed.qualityPreset === 'medium' ||
+        parsed.qualityPreset === 'high'
+          ? parsed.qualityPreset
+          : DEFAULT_ACCESS_SETTINGS.qualityPreset,
     };
   } catch {
     return DEFAULT_ACCESS_SETTINGS;
@@ -350,6 +359,7 @@ interface VeyluneState {
   photosensitivityMode: boolean;
   reduceHeadBob: boolean;
   whisperSubtitles: boolean;
+  qualityPreset: QualityPreset;
   activeSubtitle: SubtitleState | null;
   shownHints: Record<string, boolean>;
   activeHintToast: SubtitleState | null;
@@ -424,6 +434,7 @@ interface VeyluneState {
   setPhotosensitivityMode: (enabled: boolean) => void;
   setReduceHeadBob: (enabled: boolean) => void;
   setWhisperSubtitles: (enabled: boolean) => void;
+  setQualityPreset: (preset: QualityPreset) => void;
   clearSubtitle: () => void;
 
   setMasterVolume: (volume: number) => void;
@@ -484,6 +495,7 @@ function updateAccessFields(
     reduceHeadBob: patch.reduceHeadBob ?? state.reduceHeadBob,
     whisperSubtitles: patch.whisperSubtitles ?? state.whisperSubtitles,
     hintStrength: patch.hintStrength ?? state.hintStrength,
+    qualityPreset: patch.qualityPreset ?? state.qualityPreset,
   };
   persistAccessibilitySettings(next);
   return next;
@@ -616,6 +628,7 @@ export const useVeyluneStore = create<VeyluneState>((set, get) => ({
   photosensitivityMode: initialAccess.photosensitivityMode,
   reduceHeadBob: initialAccess.reduceHeadBob,
   whisperSubtitles: initialAccess.whisperSubtitles,
+  qualityPreset: initialAccess.qualityPreset,
   activeSubtitle: null,
 
   masterVolume: initialAudio.masterVolume,
@@ -1424,6 +1437,8 @@ export const useVeyluneStore = create<VeyluneState>((set, get) => ({
       ...updateAccessFields(s, { whisperSubtitles }),
       ...(whisperSubtitles ? {} : { activeSubtitle: null }),
     })),
+  setQualityPreset: (qualityPreset) =>
+    set((s) => updateAccessFields(s, { qualityPreset })),
   clearSubtitle: () => set({ activeSubtitle: null }),
 
   setMasterVolume: (volume) => set((s) => updateAudioFields(s, { masterVolume: volume })),

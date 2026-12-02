@@ -105,3 +105,5 @@
 
 2026-12-02 | 3.10-3.11 | src/lib/stairs.ts, src/game/InfiniteLibrary.tsx, .agents/memory/PROGRESS.md, .agents/memory/LOG.md | Tightened Well/stair vertical streaming (9/13/9 chunks) + merged shelf/chair/candelabra/chain/rubble batches into room static geometry
 2026-12-02 | GATE 3 | .agents/memory/PROGRESS.md, .agents/memory/LOG.md | GATE 3 PASSED: tsc=0, vite build ok (15.96s+3.37s), live F3 Draws: origin=196 Well=163 F-7=190 (<200), Tris=65.9k-73.6k, 31 FPS SwiftShader, 0 console errors, 20/20 distinct floors, cache caps=64/64
+
+2026-12-02 | 4.1 | src/lib/fireQuality.ts, src/game/FireV2.tsx, src/game/HellEvent.tsx, src/game/VeyluneCanvas.tsx, src/store/useVeyluneStore.ts, src/components/SettingsModal.tsx, .agents/memory/PROGRESS.md, .agents/memory/LOG.md, .agents/memory/CODEMAP.md | Fire v2: 3D noise ray-march hero flame (6-14 steps), 40-220 curl embers, 4-12 fire-lit smoke sprites, heat haze disabled on Low preset, ONE shared fire pointLight

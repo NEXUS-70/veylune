@@ -4,6 +4,7 @@ import { EffectComposer, Bloom, Vignette, Noise } from '@react-three/postprocess
 import { BlendFunction } from 'postprocessing';
 import * as THREE from 'three';
 import { InfiniteLibrary } from './InfiniteLibrary';
+import { FireV2 } from './FireV2';
 import { Jonakis } from './Jonakis';
 import { HandCandle } from './HandCandle';
 import { Hauntings } from './Hauntings';
@@ -34,6 +35,7 @@ export default function VeyluneCanvas() {
   const currentFloor = useVeyluneStore((s) => s.currentFloor);
   const hovered = useVeyluneStore((s) => s.hoveredInteractable);
   const debugOverlayOpen = useVeyluneStore((s) => s.debugOverlayOpen);
+  const qualityPreset = useVeyluneStore((s) => s.qualityPreset);
   const mergeLetters = useVeyluneStore((s) => s.mergeLetters);
   const addLetter = useVeyluneStore((s) => s.addLetter);
   const mergeWorldStates = useVeyluneStore((s) => s.mergeWorldStates);
@@ -110,7 +112,7 @@ export default function VeyluneCanvas() {
   return (
     <Canvas
       shadows="soft"
-      dpr={[1, 1.35]}
+      dpr={qualityPreset === 'low' ? 1 : [1, 1.35]}
       gl={{
         antialias: true,
         powerPreference: 'high-performance',
@@ -125,6 +127,7 @@ export default function VeyluneCanvas() {
 
       <GlobalFlameClock />
       <InfiniteLibrary />
+      <FireV2 />
       <Jonakis />
       <HandCandle />
       <Hauntings />

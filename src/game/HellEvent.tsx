@@ -60,9 +60,7 @@ function getDemonAssets(): DemonAssets {
 
 export function HellEvent() {
   const { camera, scene } = useThree();
-  const hellActive = useVeyluneStore((s) => s.hellActive);
   const groupRef = useRef<THREE.Group>(null);
-  const hellLightRef = useRef<THREE.PointLight>(null);
   const flamesMeshRef = useRef<THREE.InstancedMesh>(null);
   const bodyMeshRef = useRef<THREE.InstancedMesh>(null);
   const skirtMeshRef = useRef<THREE.InstancedMesh>(null);
@@ -170,10 +168,6 @@ export function HellEvent() {
         }
       }
       if (groupRef.current) groupRef.current.visible = false;
-      if (hellLightRef.current) {
-        hellLightRef.current.intensity = 0;
-        hellLightRef.current.visible = false;
-      }
       return;
     }
 
@@ -195,14 +189,6 @@ export function HellEvent() {
       groupRef.current.position.copy(centerRef.current);
     }
 
-    if (hellLightRef.current) {
-      hellLightRef.current.visible = true;
-      hellLightRef.current.position.set(camera.position.x, 4.2, camera.position.z);
-      hellLightRef.current.intensity = photoSafe
-        ? 24
-        : 34 + Math.sin(t * 29) * 9 + Math.cos(t * 17) * 6;
-    }
-
     if (!photoSafe) {
       camera.position.x += Math.sin(t * 48) * 0.008;
       camera.position.z += Math.cos(t * 43) * 0.008;
@@ -211,9 +197,6 @@ export function HellEvent() {
 
   return (
     <group ref={groupRef} visible={false}>
-      {hellActive && (
-        <pointLight ref={hellLightRef} color="#ff3314" intensity={34} distance={28} decay={1.6} />
-      )}
 
       <instancedMesh
         ref={flamesMeshRef}
