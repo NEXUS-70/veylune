@@ -27,6 +27,7 @@ export function LedgerModal() {
   const readAnchorIds = useVeyluneStore((s) => s.readAnchorIds);
   const ledgerLines = useVeyluneStore((s) => s.ledgerLines);
   const taskState = useVeyluneStore((s) => s.taskState);
+  const wards = useVeyluneStore((s) => s.wards);
   const [px, pz] = useVeyluneStore((s) => s.playerCoords);
   const [cx, cz] = useVeyluneStore((s) => s.currentChunk);
 
@@ -62,6 +63,7 @@ export function LedgerModal() {
   const activeThreadTasks = Object.values(taskState.active)
     .map((t) => ({ state: t, def: getTaskDefinition(t.id) }))
     .filter((entry) => entry.def && entry.def.thread === spec.thread);
+  const threadWard = wards.find((w) => w.thread === spec.thread);
 
   const handleClose = () => {
     setLedgerOpen(false);
@@ -163,8 +165,26 @@ export function LedgerModal() {
               </div>
             </div>
 
-            <div className="mt-4 border-t border-[#9e8244]/30 pt-2.5 font-mono text-[11px] text-[#5e4832]">
-              Bookmark: X {px} · Z {pz} · Room C({cx}, {cz})
+            <div className="mt-4 space-y-1.5 border-t border-[#9e8244]/30 pt-2.5 font-mono text-[11px] text-[#5e4832]">
+              {threadWard && (
+                <div
+                  data-testid={`ledger-ward-${threadWard.id}`}
+                  className="flex items-center justify-between rounded-xs border border-[#8e7041]/40 bg-[#dfd0ae]/70 px-2.5 py-1 text-[10px]"
+                >
+                  <span>
+                    {threadWard.name} (T{threadWard.tier} · {threadWard.charges} chg
+                    {threadWard.cracked ? ' · cracked' : ''})
+                  </span>
+                  <span>
+                    {threadWard.dormant
+                      ? `dormant (relight ${threadWard.refreshSconcesNeeded})`
+                      : `${Math.ceil(threadWard.warmthSec)}s`}
+                  </span>
+                </div>
+              )}
+              <div>
+                Bookmark: X {px} · Z {pz} · Room C({cx}, {cz}) · Pages {taskState.pages}
+              </div>
             </div>
           </div>
 

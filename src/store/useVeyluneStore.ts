@@ -39,6 +39,19 @@ import {
   type TaskGameEvent,
   type TaskStepResult,
 } from '../lib/tasks';
+import {
+  addGiftCandleWarmth,
+  applyWardLossRule,
+  grantWard,
+  resolveContact,
+  tickWardWarmth,
+  warmWardsOnRelight,
+  type ActiveWard,
+  type ContactResolutionResult,
+  type ContactScareInput,
+  type WardId,
+  type WardLossTrigger,
+} from '../lib/wards';
 import { CHUNK_SIZE, getChunkCoords, getChunkLayout } from '../lib/world';
 import {
   upsertWorldState,
@@ -310,6 +323,8 @@ interface VeyluneState {
   hintStrength: HintStrength;
   ledgerLines: Partial<Record<LetterThread, string[]>>;
   taskState: TaskEngineState;
+  wards: ActiveWard[];
+  wardPulseCount: number;
   isPointerLocked: boolean;
   debugOverlayOpen: boolean;
 
@@ -372,6 +387,11 @@ interface VeyluneState {
   dispatchTaskEvent: (event: TaskGameEvent) => TaskStepResult;
   tickActiveTasks: (dt: number, cx: number, cz: number) => void;
   notifyLetterWritten: (body: string, cx: number, cz: number) => void;
+  grantWard: (wardId: WardId, tier?: 1 | 2 | 3) => ActiveWard | null;
+  tickWardWarmth: (dt: number) => void;
+  applyWardLoss: (trigger: WardLossTrigger) => void;
+  warmWardsGiftCandle: (seconds?: number) => void;
+  resolveContact: (scare: ContactScareInput) => ContactResolutionResult;
   setPointerLocked: (locked: boolean) => void;
   toggleDebugOverlay: () => void;
 
@@ -555,6 +575,8 @@ export const useVeyluneStore = create<VeyluneState>((set, get) => ({
   hintStrength: initialAccess.hintStrength,
   ledgerLines: {},
   taskState: createInitialTaskEngineState(),
+  wards: [],
+  wardPulseCount: 0,
   isPointerLocked: false,
   debugOverlayOpen: false,
 
@@ -913,8 +935,23 @@ export const useVeyluneStore = create<VeyluneState>((set, get) => ({
           `Room (${cx}, ${cz}) fully snuffed`,
           `snuff:${cx}_${cz}`
         );
+        get().applyWardLoss('room_snuffed');
       }
     } else {
+      const warmed = warmWardsOnRelight(get().wards);
+      if (warmed.nextWards !== get().wards) {
+        set((s) => ({
+          wards: warmed.nextWards,
+          ...(warmed.wokeWard && s.whisperSubtitles
+            ? {
+                activeSubtitle: {
+                  text: `[${warmed.wokeWard.name} grows warm again]`,
+                  expiresAt: directorEngine.sessionTimeSec + 3.0,
+                },
+              }
+            : {}),
+        }));
+      }
       get().dispatchTaskEvent({ kind: 'light_relit', lightId, cx, cz });
     }
     void upsertWorldState({
@@ -1177,7 +1214,52 @@ export const useVeyluneStore = create<VeyluneState>((set, get) => ({
 
     for (const done of res.completedTasks) {
       get().triggerDreadSignal('task_done', `Task done: ${done.title}`, `task:${done.id}`);
+      if (done.reward.wardId) {
+        const tier: 1 | 2 | 3 =
+          done.difficulty === 'ending' ? 3 : done.difficulty === 'long' ? 2 : 1;
+        get().grantWard(done.reward.wardId as WardId, tier);
+      }
     }
+    return res;
+  },
+  grantWard: (wardId, tier) => {
+    const res = grantWard(get().wards, wardId, tier);
+    if (!res.granted) return null;
+    set((s) => ({
+      wards: res.nextWards,
+      wardPulseCount: res.pulsed ? s.wardPulseCount + 1 : s.wardPulseCount,
+    }));
+    return res.granted;
+  },
+  tickWardWarmth: (dt) => {
+    const res = tickWardWarmth(get().wards, dt);
+    if (res.changed) {
+      set({ wards: res.nextWards });
+    }
+  },
+  applyWardLoss: (trigger) => {
+    const res = applyWardLossRule(get().wards, trigger);
+    if (res.lostWards.length > 0) {
+      set((s) => ({
+        wards: res.nextWards,
+        ...(s.whisperSubtitles
+          ? {
+              activeSubtitle: {
+                text: `[${res.lostWards[0].name} fractures and fades]`,
+                expiresAt: directorEngine.sessionTimeSec + 3.2,
+              },
+            }
+          : {}),
+      }));
+    }
+  },
+  warmWardsGiftCandle: (seconds = 90) => {
+    set((s) => ({ wards: addGiftCandleWarmth(s.wards, seconds) }));
+  },
+  resolveContact: (scare) => {
+    const res = resolveContact(get().wards, scare);
+    set({ wards: res.nextWards });
+    get().forceDirectorState('Relief');
     return res;
   },
   tickActiveTasks: (dt, cx, cz) => {

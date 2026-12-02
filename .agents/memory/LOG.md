@@ -78,3 +78,5 @@
 2026-12-02 | 2.12 | data/tasks/tasks.json, src/lib/tasks.ts, src/store/useVeyluneStore.ts, src/components/LedgerModal.tsx, .agents/memory/PROGRESS.md, .agents/memory/LOG.md, .agents/memory/CODEMAP.md | Data-driven task framework + Return, Deliver, Relight tasks wired to Ledger lines & task_done (-25 dread)
 
 2026-12-02 | 2.13 | data/tasks/tasks.json, src/lib/tasks.ts, src/store/useVeyluneStore.ts, src/game/DreadDirectorSystem.tsx, src/components/LetterWriter.tsx, .agents/memory/PROGRESS.md, .agents/memory/LOG.md | Added Vigil (6s dark sit), Reshelve (floor/drawer->shelf), Answer (reply letter spawns after 20s); all 6 task types verified
+
+2026-12-02 | 2.14 | src/lib/wards.ts, src/store/useVeyluneStore.ts, src/game/DreadDirectorSystem.tsx, src/game/HandCandle.tsx, src/components/LedgerModal.tsx, .agents/memory/PROGRESS.md, .agents/memory/LOG.md, .agents/memory/CODEMAP.md | Wards v1 (Elara, Archivist, Pell & Odo): max 3 wards, 300s warmth, 3-sconce wake, loss rules, candle glyph motes, resolveContact() unit test passed

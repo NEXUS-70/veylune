@@ -97,10 +97,16 @@ export function DreadDirectorSystem() {
     sig.roomHasLights = lightingRef.current.roomHasLights;
     sig.roomLitCount = lightingRef.current.roomLitCount;
     sig.nearestLitLightDist = lightingRef.current.nearestLitLightDist;
+    let warmWards = 0;
+    for (let i = 0; i < state.wards.length; i++) {
+      const w = state.wards[i];
+      if (!w.dormant && w.warmthSec > 0 && w.charges > 0) warmWards += 1;
+    }
+
     sig.sprinting = state.isSprinting;
     sig.seated = Boolean(state.seatedChair);
     sig.floor = 0;
-    sig.activeWards = 0;
+    sig.activeWards = warmWards;
     sig.markedObjectDist = Infinity;
     sig.markedObjectLineOfSight = false;
     sig.playerX = camera.position.x;
@@ -118,6 +124,7 @@ export function DreadDirectorSystem() {
       accumRef.current -= DIRECTOR_TICK_SEC;
       state.tickDreadDirector(DIRECTOR_TICK_SEC, sig);
       state.tickActiveTasks(DIRECTOR_TICK_SEC, cx, cz);
+      state.tickWardWarmth(DIRECTOR_TICK_SEC);
       steps += 1;
     }
     if (accumRef.current >= DIRECTOR_TICK_SEC) {

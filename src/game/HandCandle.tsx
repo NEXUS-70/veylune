@@ -74,6 +74,9 @@ export function HandCandle() {
   const tmpForward = useRef(new THREE.Vector3());
   const tmpRight = useRef(new THREE.Vector3());
   const tmpDelta = useRef(new THREE.Vector3());
+  const glyphsRef = useRef<THREE.InstancedMesh>(null);
+  const lastPulseCountRef = useRef(0);
+  const pulseTimerRef = useRef(0);
 
   const textures = useMemo(() => getDreamTextures(), []);
   const flameGeo = useMemo(() => getSharedFlameGeometry(), []);
@@ -257,6 +260,13 @@ export function HandCandle() {
     const hotCoalGeo = hotCollector.build();
     const sparkGeo = new THREE.SphereGeometry(1, 5, 5);
     const sparkMat = new THREE.MeshBasicMaterial({ color: '#e8b252', toneMapped: false });
+    const glyphGeo = new THREE.OctahedronGeometry(0.006, 0);
+    const glyphMat = new THREE.MeshBasicMaterial({
+      color: '#e6c57a',
+      transparent: true,
+      opacity: 0.72,
+      toneMapped: false,
+    });
     const hotCoalMat = new THREE.MeshStandardMaterial({
       color: '#1f1109',
       emissive: '#d47b1e',
@@ -271,6 +281,8 @@ export function HandCandle() {
       hotCoalGeo,
       sparkGeo,
       sparkMat,
+      glyphGeo,
+      glyphMat,
       hotCoalMat,
     };
   }, []);
@@ -283,6 +295,8 @@ export function HandCandle() {
       geometryData.hotCoalGeo?.dispose();
       geometryData.sparkGeo.dispose();
       geometryData.sparkMat.dispose();
+      geometryData.glyphGeo.dispose();
+      geometryData.glyphMat.dispose();
       geometryData.hotCoalMat.dispose();
     };
   }, [geometryData]);
@@ -435,6 +449,47 @@ export function HandCandle() {
       }
     }
 
+    if (storeState.wardPulseCount > lastPulseCountRef.current) {
+      lastPulseCountRef.current = storeState.wardPulseCount;
+      pulseTimerRef.current = 1.2;
+    }
+    if (pulseTimerRef.current > 0) {
+      pulseTimerRef.current = Math.max(0, pulseTimerRef.current - dt);
+    }
+
+    if (glyphsRef.current) {
+      let warmCount = 0;
+      for (let i = 0; i < storeState.wards.length; i++) {
+        const w = storeState.wards[i];
+        if (!w.dormant && w.warmthSec > 0 && w.charges > 0) warmCount += 1;
+      }
+      const showGlyphs = p > 0.15 && warmCount > 0;
+      glyphsRef.current.visible = showGlyphs;
+      if (showGlyphs) {
+        const dummy = tmpSparkObj.current;
+        const pulseScale = 1 + Math.sin((pulseTimerRef.current / 1.2) * Math.PI) * 0.55;
+        for (let i = 0; i < 3; i++) {
+          if (i < warmCount) {
+            const angle = t * 1.1 + (i / warmCount) * Math.PI * 2;
+            const radius = 0.056 * pulseScale;
+            dummy.position.set(
+              Math.cos(angle) * radius,
+              -0.175 + Math.sin(t * 2.2 + i * 2.1) * 0.01,
+              Math.sin(angle) * radius
+            );
+            dummy.rotation.set(t * 0.9, angle, 0);
+            dummy.scale.setScalar(p * pulseScale);
+          } else {
+            dummy.position.set(0, -10, 0);
+            dummy.scale.setScalar(0.0001);
+          }
+          dummy.updateMatrix();
+          glyphsRef.current.setMatrixAt(i, dummy.matrix);
+        }
+        glyphsRef.current.instanceMatrix.needsUpdate = true;
+      }
+    }
+
     const rawFlicker = sampleCandleFlicker(t, 1.3, shieldedMotion);
     const flicker = THREE.MathUtils.lerp(rawFlicker, 1.0, 0.45 * cp);
 
@@ -495,6 +550,13 @@ export function HandCandle() {
             ref={sparksRef}
             args={[geometryData.sparkGeo, geometryData.sparkMat, 6]}
             frustumCulled={false}
+          />
+          {/* Faint circling glyph motes per active warm ward */}
+          <instancedMesh
+            ref={glyphsRef}
+            args={[geometryData.glyphGeo, geometryData.glyphMat, 3]}
+            frustumCulled={false}
+            visible={false}
           />
 
           <mesh position={[0, -0.3, 0]}>
