@@ -7,6 +7,7 @@ import {
 import {
   DIRECTOR_MAX_TOKENS,
   HELL_MIN_SESSION_SEC,
+  getKnobsForScareIntensity,
   type ActiveHaunting,
   type DirectorCooldowns,
   type DirectorEventLogEntry,
@@ -115,6 +116,8 @@ export function DebugOverlay() {
   const audioMuted = useVeyluneStore((s) => s.audioMuted);
   const masterVolume = useVeyluneStore((s) => s.masterVolume);
   const toggleAudioMuted = useVeyluneStore((s) => s.toggleAudioMuted);
+  const scareIntensity = useVeyluneStore((s) => s.scareIntensity);
+  const accessKnobs = getKnobsForScareIntensity(scareIntensity);
   const forceDirectorState = useVeyluneStore((s) => s.forceDirectorState);
   const [snap, setSnap] = useState<OverlaySnapshot>(readSnapshot);
 
@@ -238,6 +241,10 @@ export function DebugOverlay() {
         <span className="text-[#8e8299]">Last Cue</span>
         <span className="text-right" data-testid="debug-director-last-event">
           {snap.lastDirectorEvent ?? 'none'} (sfx:{snap.audio.directorSfxCount} · fake:{snap.directorFakeoutCount} · rel:{snap.directorReliefCueCount})
+        </span>
+        <span className="text-[#8e8299]">Access</span>
+        <span className="text-right" data-testid="debug-access">
+          {scareIntensity} (gain x{accessKnobs.dreadGainMultiplier} · contact {Math.round(accessKnobs.contactChance * 100)}%)
         </span>
       </div>
       {snap.directorEvents.length > 0 && (

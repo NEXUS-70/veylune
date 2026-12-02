@@ -6,6 +6,8 @@ import { LetterWriter } from '../components/LetterWriter';
 import { BookReader } from '../components/BookReader';
 import { CoordinateNavigator } from '../components/CoordinateNavigator';
 import { DebugOverlay } from '../components/DebugOverlay';
+import { SettingsModal } from '../components/SettingsModal';
+import { SubtitleBar } from '../components/SubtitleBar';
 import { useVeyluneStore } from '../store/useVeyluneStore';
 
 const VeyluneCanvas = lazy(() => import('../game/VeyluneCanvas'));
@@ -31,9 +33,13 @@ function VeylunePage() {
   const openBook = useVeyluneStore((s) => s.openBook);
   const placementDraft = useVeyluneStore((s) => s.placementDraft);
   const navigatorOpen = useVeyluneStore((s) => s.navigatorOpen);
+  const settingsOpen = useVeyluneStore((s) => s.settingsOpen);
+  const setSettingsOpen = useVeyluneStore((s) => s.setSettingsOpen);
   const [px, pz] = useVeyluneStore((s) => s.playerCoords);
 
-  const modalOpen = Boolean(readingLetter || openBook || placementDraft || navigatorOpen);
+  const modalOpen = Boolean(
+    readingLetter || openBook || placementDraft || navigatorOpen || settingsOpen
+  );
 
   return (
     <div
@@ -105,7 +111,20 @@ function VeylunePage() {
           onClick={enterLibrary}
           className="absolute inset-0 z-20 flex cursor-pointer flex-col items-center justify-between bg-[radial-gradient(circle_at_center,rgba(14,10,22,0.24)_0%,rgba(5,4,8,0.82)_78%,#040307_100%)] py-14"
         >
-          <div />
+          <div className="flex w-full justify-end px-6">
+            <button
+              type="button"
+              data-testid="open-settings-btn"
+              onClick={(e) => {
+                e.stopPropagation();
+                unlockAudioOnGesture();
+                setSettingsOpen(true);
+              }}
+              className="rounded-xs border border-[#9e8244]/40 bg-[#07050b]/75 px-3 py-1.5 font-serif text-[11px] tracking-[0.2em] text-[#d6c8ad] uppercase transition-colors hover:border-[#d4b468] hover:text-[#f0e7d5]"
+            >
+              Settings [O]
+            </button>
+          </div>
 
           <h1
             className="pl-[0.34em] font-serif text-6xl font-light text-[#f0e7d5] drop-shadow-[0_6px_30px_rgba(0,0,0,0.92)] sm:text-7xl"
@@ -127,6 +146,8 @@ function VeylunePage() {
       <LetterWriter />
       <BookReader />
       <CoordinateNavigator />
+      <SettingsModal />
+      <SubtitleBar />
       <DebugOverlay />
     </div>
   );

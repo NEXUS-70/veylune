@@ -161,11 +161,12 @@ export function PlayerController() {
   const openBook = useVeyluneStore((s) => s.openBook);
   const placementDraft = useVeyluneStore((s) => s.placementDraft);
   const navigatorOpen = useVeyluneStore((s) => s.navigatorOpen);
+  const settingsOpen = useVeyluneStore((s) => s.settingsOpen);
   const teleportRequest = useVeyluneStore((s) => s.teleportRequest);
   const clearTeleport = useVeyluneStore((s) => s.clearTeleport);
   const setPointerLocked = useVeyluneStore((s) => s.setPointerLocked);
 
-  const modalOpen = Boolean(readingLetter || openBook || placementDraft || navigatorOpen);
+  const modalOpen = Boolean(readingLetter || openBook || placementDraft || navigatorOpen || settingsOpen);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -225,7 +226,8 @@ export function PlayerController() {
         state.readingLetter ||
         state.openBook ||
         state.placementDraft ||
-        state.navigatorOpen
+        state.navigatorOpen ||
+        state.settingsOpen
       ) {
         return;
       }
@@ -349,11 +351,18 @@ export function PlayerController() {
 
       if (e.code === 'Escape') {
         if (state.navigatorOpen) state.setNavigatorOpen(false);
+        if (state.settingsOpen) state.setSettingsOpen(false);
         if (state.openBook) state.closeBook();
         return;
       }
 
-      if (state.readingLetter || state.openBook || state.placementDraft || state.navigatorOpen) {
+      if (
+        state.readingLetter ||
+        state.openBook ||
+        state.placementDraft ||
+        state.navigatorOpen ||
+        state.settingsOpen
+      ) {
         return;
       }
 
@@ -375,6 +384,12 @@ export function PlayerController() {
       if (code === 'KeyG') {
         keysRef.current.clear();
         state.setNavigatorOpen(true);
+        return;
+      }
+
+      if (code === 'KeyO') {
+        keysRef.current.clear();
+        state.setSettingsOpen(true);
         return;
       }
 
@@ -516,7 +531,8 @@ export function PlayerController() {
       state.readingLetter ||
       state.openBook ||
       state.placementDraft ||
-      state.navigatorOpen
+      state.navigatorOpen ||
+      state.settingsOpen
     ) {
       if (state.isSprinting) state.setSprinting(false);
       return;
@@ -683,12 +699,15 @@ export function PlayerController() {
       } else {
         lastStepIndexRef.current = Math.floor(walkCycleRef.current / Math.PI);
       }
+      const bobScale = state.reduceHeadBob ? 0 : 1;
       const bob =
-        grounded && speedMag > 0.2 ? Math.sin(walkCycleRef.current) * mode.bobAmplitude : 0;
+        grounded && speedMag > 0.2
+          ? Math.sin(walkCycleRef.current) * mode.bobAmplitude * bobScale
+          : 0;
       const heightAlpha = 1 - Math.exp(-14.0 * dt);
       camera.position.y = THREE.MathUtils.lerp(
         camera.position.y,
-        mode.eyeHeight + footY.current + bob + breathOffset,
+        mode.eyeHeight + footY.current + bob + breathOffset * bobScale,
         heightAlpha
       );
 

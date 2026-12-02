@@ -108,6 +108,7 @@ export function Hauntings() {
       state.openBook ||
       state.placementDraft ||
       state.navigatorOpen ||
+      state.settingsOpen ||
       state.hellActive ||
       state.seatedChair
     ) {

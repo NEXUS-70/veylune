@@ -17,7 +17,7 @@ Format: `- [ ] id title | skill: <name> | done-when: <test>`. Tags: USER = needs
 - [x] 1.8 Tier 0 and Tier 1 events: creaks, paper rustle, book falls, door found open, footsteps that stop when you stop; each with sound. | skill: veylune-dread-director | done-when: 6 distinct Tier 1 events fire in a 10 minute run
 - [x] 1.9 Fake-outs and breathers (1 in 5 Tier 2), silence before Peak, Relief state cues. | skill: veylune-dread-director | done-when: Peak always goes to Relief; fake-out has no visual
 - [x] 1.10 Move the hell event under the director: fires only at Peak or on a broken rule, never before minute 12 of a session, 8 min gap. | skill: veylune-dread-director | done-when: no timer triggers it
-- [ ] 1.11 Accessibility v1: scare intensity (Off, Gentle, Full), photosensitivity mode (no rapid fog/light flicker in hell event), reduce head bob, subtitles for whispers, volume sliders. | skill: veylune-ux-access | done-when: Gentle sets contact chance 0 and dread gain x0.6
+- [x] 1.11 Accessibility v1: scare intensity (Off, Gentle, Full), photosensitivity mode (no rapid fog/light flicker in hell event), reduce head bob, subtitles for whispers, volume sliders. | skill: veylune-ux-access | done-when: Gentle sets contact chance 0 and dread gain x0.6
 - [ ] GATE 1 Feel: 10 min run shows 6-10 Tier 1, 2-4 Tier 2, 0-1 Tier 3, no timers, 60 fps desktop, sound on first gesture works.
 
 ## Phase 2 — Meaning (story, letters, tasks, wards)

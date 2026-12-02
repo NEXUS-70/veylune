@@ -156,7 +156,8 @@ export function HellEvent() {
       !state.readingLetter &&
       !state.openBook &&
       !state.placementDraft &&
-      !state.navigatorOpen;
+      !state.navigatorOpen &&
+      !state.settingsOpen;
 
     if (!canRender) {
       if (wasActiveRef.current) {
@@ -180,10 +181,12 @@ export function HellEvent() {
       centerRef.current.set(camera.position.x, 0, camera.position.z);
     }
 
+    const photoSafe = state.photosensitivityMode;
+
     scene.background = hellBg;
     if (scene.fog instanceof THREE.FogExp2) {
       scene.fog.color.copy(hellFog);
-      scene.fog.density = 0.085 + Math.sin(t * 22) * 0.012;
+      scene.fog.density = photoSafe ? 0.085 : 0.085 + Math.sin(t * 22) * 0.012;
     }
 
     if (groupRef.current) {
@@ -194,11 +197,15 @@ export function HellEvent() {
     if (hellLightRef.current) {
       hellLightRef.current.visible = true;
       hellLightRef.current.position.set(camera.position.x, 4.2, camera.position.z);
-      hellLightRef.current.intensity = 34 + Math.sin(t * 29) * 9 + Math.cos(t * 17) * 6;
+      hellLightRef.current.intensity = photoSafe
+        ? 24
+        : 34 + Math.sin(t * 29) * 9 + Math.cos(t * 17) * 6;
     }
 
-    camera.position.x += Math.sin(t * 48) * 0.008;
-    camera.position.z += Math.cos(t * 43) * 0.008;
+    if (!photoSafe) {
+      camera.position.x += Math.sin(t * 48) * 0.008;
+      camera.position.z += Math.cos(t * 43) * 0.008;
+    }
   });
 
   return (

@@ -125,12 +125,15 @@ export interface DirectorCooldowns {
   postPeakContact: number;
 }
 
+export type ScareIntensity = 'off' | 'gentle' | 'full';
+
 export interface DirectorKnobs {
   dreadGainMultiplier: number;
   cooldownMultiplier: number;
   contactChance: number;
   peakLengthSec: number;
   depthSlope: number;
+  suppressScares?: boolean;
 }
 
 export const DEFAULT_DIRECTOR_KNOBS: DirectorKnobs = {
@@ -139,7 +142,49 @@ export const DEFAULT_DIRECTOR_KNOBS: DirectorKnobs = {
   contactChance: 0.3,
   peakLengthSec: 12,
   depthSlope: 2,
+  suppressScares: false,
 };
+
+export function getKnobsForScareIntensity(intensity: ScareIntensity): DirectorKnobs {
+  switch (intensity) {
+    case 'off':
+      return {
+        ...DEFAULT_DIRECTOR_KNOBS,
+        dreadGainMultiplier: 0,
+        contactChance: 0,
+        suppressScares: true,
+      };
+    case 'gentle':
+      return {
+        ...DEFAULT_DIRECTOR_KNOBS,
+        dreadGainMultiplier: 0.6,
+        contactChance: 0,
+        suppressScares: false,
+      };
+    case 'full':
+    default:
+      return { ...DEFAULT_DIRECTOR_KNOBS };
+  }
+}
+
+export function setDirectorKnobs(
+  engine: DreadDirectorEngine,
+  patch: Partial<DirectorKnobs>
+): void {
+  Object.assign(engine.knobs, patch);
+  if (engine.knobs.suppressScares) {
+    engine.activeHaunting = null;
+    engine.activeFollowingFootsteps = null;
+    engine.hellActive = false;
+    engine.hellElapsedSec = 0;
+    engine.prePeakHushActive = false;
+    engine.ambienceDuckTarget = 1;
+    engine.dread = clampDread(0, engine.lastSignals.minDread);
+    if (engine.state !== 'Calm') {
+      transitionState(engine, 'Calm', 'scares off');
+    }
+  }
+}
 
 export type DreadSignalEventKind =
   | 'hard_landing'
@@ -752,11 +797,14 @@ export function stepDreadDirector(
     engine.timeInRoomSec += dt;
   }
 
-  const allowHell = !input.seated && (input.canTriggerHell ?? input.canSpawnHaunting ?? true);
+  const scaresSuppressed = Boolean(engine.knobs.suppressScares);
+  const allowHell =
+    !scaresSuppressed && !input.seated && (input.canTriggerHell ?? input.canSpawnHaunting ?? true);
   if (engine.state === 'Peak' && !engine.hellActive) {
     tryTriggerHellEvent(engine, 'Peak', allowHell);
   }
-  const allowActiveEvents = !engine.hellActive && (input.canSpawnHaunting ?? true) && !input.seated;
+  const allowActiveEvents =
+    !scaresSuppressed && !engine.hellActive && (input.canSpawnHaunting ?? true) && !input.seated;
   const allowAmbient = !engine.hellActive && (input.canSpawnHaunting ?? true);
   const moving = Boolean(input.playerMoving) && allowActiveEvents;
 
@@ -853,15 +901,17 @@ export function applyDreadSignal(
     case 'rule_broken': {
       engine.dread = clampDread(engine.dread + 15 * gainMult, minDread);
       pushEvent(engine, 'signal', note ?? 'Rule broken (+15)');
-      if (engine.state !== 'Peak') {
-        transitionState(engine, 'Peak', note ?? 'rule broken');
+      if (!engine.knobs.suppressScares) {
+        if (engine.state !== 'Peak') {
+          transitionState(engine, 'Peak', note ?? 'rule broken');
+        }
+        tryTriggerHellEvent(engine, note ?? 'rule broken', options?.allowHell ?? true);
       }
-      tryTriggerHellEvent(engine, note ?? 'rule broken', options?.allowHell ?? true);
       break;
     }
     case 'set_piece': {
       pushEvent(engine, 'signal', note ?? 'Set piece');
-      if (engine.state !== 'Peak') {
+      if (!engine.knobs.suppressScares && engine.state !== 'Peak') {
         transitionState(engine, 'Peak', note ?? 'set piece');
       }
       break;
@@ -924,6 +974,7 @@ export function forceDirectorState(
 }
 
 export function canTriggerScare(engine: DreadDirectorEngine, tier: ScareTier): boolean {
+  if (engine.knobs.suppressScares) return false;
   if (engine.tokens < SCARE_COSTS[tier]) return false;
   const cd = engine.cooldowns;
 
@@ -954,6 +1005,7 @@ export function canTriggerScare(engine: DreadDirectorEngine, tier: ScareTier): b
 }
 
 export function canTriggerHellEvent(engine: DreadDirectorEngine, allowHell = true): boolean {
+  if (engine.knobs.suppressScares) return false;
   if (!allowHell || engine.hellActive) return false;
   if (engine.state !== 'Peak') return false;
   if (engine.sessionTimeSec + TIME_EPSILON < HELL_MIN_SESSION_SEC) return false;

@@ -36,6 +36,8 @@
 - `src/components/BookReader.tsx` — Modal to read and rewrite shelf/floor books — `BookReader`
 - `src/components/CoordinateNavigator.tsx` — Teleport UI modal by `(x, y, z)` coordinates — `CoordinateNavigator`
 - `src/components/DebugOverlay.tsx` — Toggleable F3 performance, light, cache, audio, noise, and Dread Director HUD overlay — `DebugOverlay`
+- `src/components/SettingsModal.tsx` — Comfort & audio settings modal (scare intensity, photosensitivity, head bob, subtitles, volume sliders) — `SettingsModal`
+- `src/components/SubtitleBar.tsx` — Bottom-center whisper and ambient cue subtitle caption bar — `SubtitleBar`
 - `src/components/Header.tsx` — Template navigation header — `Header`
 - `src/components/Footer.tsx` — Template footer — `Footer`
 - `src/components/ThemeToggle.tsx` — Template light/dark/auto theme toggle — `ThemeToggle`

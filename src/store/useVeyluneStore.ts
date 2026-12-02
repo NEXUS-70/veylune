@@ -11,17 +11,21 @@ import {
   createDreadDirector,
   dismissActiveHaunting,
   forceDirectorState as forceDirectorEngineState,
+  getKnobsForScareIntensity,
   markHauntingLookedAt as markDirectorHauntingLookedAt,
+  setDirectorKnobs,
   stepDreadDirector,
   type ActiveFallingBook,
   type ActiveHaunting,
   type DirectorCooldowns,
+  type DirectorCueKind,
   type DirectorEventLogEntry,
   type DirectorSignalSummary,
   type DirectorState,
   type DreadSignalEventKind,
   type DreadSignalsInput,
   type HauntingDismissReason,
+  type ScareIntensity,
 } from '../lib/dreadDirector';
 import { FORBIDDEN_BOOK_KEY } from '../lib/lore';
 import { getChunkLayout } from '../lib/world';
@@ -33,6 +37,69 @@ import {
 } from '../lib/supabase';
 
 const AUDIO_STORAGE_KEY = 'veylune.audio.v1';
+const ACCESS_STORAGE_KEY = 'veylune.access.v1';
+
+export interface SubtitleState {
+  text: string;
+  expiresAt: number;
+}
+
+interface PersistedAccessibilitySettings {
+  scareIntensity: ScareIntensity;
+  photosensitivityMode: boolean;
+  reduceHeadBob: boolean;
+  whisperSubtitles: boolean;
+}
+
+const DEFAULT_ACCESS_SETTINGS: PersistedAccessibilitySettings = {
+  scareIntensity: 'full',
+  photosensitivityMode: false,
+  reduceHeadBob: false,
+  whisperSubtitles: true,
+};
+
+function loadAccessibilitySettings(): PersistedAccessibilitySettings {
+  if (typeof window === 'undefined') return DEFAULT_ACCESS_SETTINGS;
+  try {
+    const raw = window.localStorage.getItem(ACCESS_STORAGE_KEY);
+    if (!raw) return DEFAULT_ACCESS_SETTINGS;
+    const parsed = JSON.parse(raw) as Partial<PersistedAccessibilitySettings>;
+    const intensity: ScareIntensity =
+      parsed.scareIntensity === 'off' ||
+      parsed.scareIntensity === 'gentle' ||
+      parsed.scareIntensity === 'full'
+        ? parsed.scareIntensity
+        : DEFAULT_ACCESS_SETTINGS.scareIntensity;
+    return {
+      scareIntensity: intensity,
+      photosensitivityMode:
+        typeof parsed.photosensitivityMode === 'boolean'
+          ? parsed.photosensitivityMode
+          : DEFAULT_ACCESS_SETTINGS.photosensitivityMode,
+      reduceHeadBob:
+        typeof parsed.reduceHeadBob === 'boolean'
+          ? parsed.reduceHeadBob
+          : DEFAULT_ACCESS_SETTINGS.reduceHeadBob,
+      whisperSubtitles:
+        typeof parsed.whisperSubtitles === 'boolean'
+          ? parsed.whisperSubtitles
+          : DEFAULT_ACCESS_SETTINGS.whisperSubtitles,
+    };
+  } catch {
+    return DEFAULT_ACCESS_SETTINGS;
+  }
+}
+
+function persistAccessibilitySettings(next: PersistedAccessibilitySettings): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(ACCESS_STORAGE_KEY, JSON.stringify(next));
+  } catch {
+    // Ignore storage quota/private mode errors.
+  }
+}
+
+const initialAccess = loadAccessibilitySettings();
 
 interface PersistedAudioSettings {
   masterVolume: number;
@@ -215,8 +282,15 @@ interface VeyluneState {
   openBook: OpenBookState | null;
   placementDraft: PlacementDraft | null;
   navigatorOpen: boolean;
+  settingsOpen: boolean;
   isPointerLocked: boolean;
   debugOverlayOpen: boolean;
+
+  scareIntensity: ScareIntensity;
+  photosensitivityMode: boolean;
+  reduceHeadBob: boolean;
+  whisperSubtitles: boolean;
+  activeSubtitle: SubtitleState | null;
 
   masterVolume: number;
   sfxVolume: number;
@@ -262,8 +336,15 @@ interface VeyluneState {
   startWriting: (draft: PlacementDraft) => void;
   cancelWriting: () => void;
   setNavigatorOpen: (open: boolean) => void;
+  setSettingsOpen: (open: boolean) => void;
   setPointerLocked: (locked: boolean) => void;
   toggleDebugOverlay: () => void;
+
+  setScareIntensity: (intensity: ScareIntensity) => void;
+  setPhotosensitivityMode: (enabled: boolean) => void;
+  setReduceHeadBob: (enabled: boolean) => void;
+  setWhisperSubtitles: (enabled: boolean) => void;
+  clearSubtitle: () => void;
 
   setMasterVolume: (volume: number) => void;
   setSfxVolume: (volume: number) => void;
@@ -272,19 +353,59 @@ interface VeyluneState {
   toggleAudioMuted: () => void;
 }
 
-const directorEngine = createDreadDirector();
+const directorEngine = createDreadDirector(
+  getKnobsForScareIntensity(initialAccess.scareIntensity)
+);
 
-function flushDirectorCues(): string | undefined {
+const CUE_SUBTITLES: Partial<Record<DirectorCueKind, string>> = {
+  tier0_creak: '[distant timber creaks]',
+  tier0_wind_sigh: '[cold draft whispers along the shelves]',
+  tier0_settle: '[old stone settles overhead]',
+  tier1_creak: '[floorboard groans nearby]',
+  tier1_paper_rustle: '[pages flutter in the dark]',
+  tier1_book_fall: '[a heavy book drops from a shelf]',
+  tier1_door_open: '[a drawer slides open nearby]',
+  tier1_footsteps_behind: '[footsteps echo behind you]',
+  tier1_peripheral_glimpse: '[something shifts at the edge of the light]',
+  shadow_footstep: '[soft step behind you]',
+  tier2_fakeout: '[a sharp exhale fades into creaking wood]',
+  peak_hush: '[the library falls dead silent]',
+  relief_warm: '[warmth returns to the aisle]',
+};
+
+function flushDirectorCues(includeSubtitles: boolean): {
+  openedDrawerId?: string;
+  subtitleText?: string;
+} {
   let openedDrawerId: string | undefined;
+  let subtitleText: string | undefined;
   for (let i = 0; i < directorEngine.pendingCues.length; i++) {
     const cue = directorEngine.pendingCues[i];
     playDirectorCue(cue);
     if (cue.kind === 'tier1_door_open' && cue.drawerId) {
       openedDrawerId = cue.drawerId;
     }
+    if (includeSubtitles) {
+      const caption = CUE_SUBTITLES[cue.kind];
+      if (caption) subtitleText = caption;
+    }
   }
   directorEngine.pendingCues.length = 0;
-  return openedDrawerId;
+  return { openedDrawerId, subtitleText };
+}
+
+function updateAccessFields(
+  state: VeyluneState,
+  patch: Partial<PersistedAccessibilitySettings>
+): PersistedAccessibilitySettings {
+  const next: PersistedAccessibilitySettings = {
+    scareIntensity: patch.scareIntensity ?? state.scareIntensity,
+    photosensitivityMode: patch.photosensitivityMode ?? state.photosensitivityMode,
+    reduceHeadBob: patch.reduceHeadBob ?? state.reduceHeadBob,
+    whisperSubtitles: patch.whisperSubtitles ?? state.whisperSubtitles,
+  };
+  persistAccessibilitySettings(next);
+  return next;
 }
 
 function syncAmbienceDuckFromDirector(prevDuck: number, prevState: DirectorState): void {
@@ -390,8 +511,15 @@ export const useVeyluneStore = create<VeyluneState>((set, get) => ({
   openBook: null,
   placementDraft: null,
   navigatorOpen: false,
+  settingsOpen: false,
   isPointerLocked: false,
   debugOverlayOpen: false,
+
+  scareIntensity: initialAccess.scareIntensity,
+  photosensitivityMode: initialAccess.photosensitivityMode,
+  reduceHeadBob: initialAccess.reduceHeadBob,
+  whisperSubtitles: initialAccess.whisperSubtitles,
+  activeSubtitle: null,
 
   masterVolume: initialAudio.masterVolume,
   sfxVolume: initialAudio.sfxVolume,
@@ -508,8 +636,17 @@ export const useVeyluneStore = create<VeyluneState>((set, get) => ({
     const prevDuck = s.directorAmbienceDuck;
     const prevState = s.directorState;
     stepDreadDirector(directorEngine, signals, dt);
-    const openedDrawerId = flushDirectorCues();
+    const { openedDrawerId, subtitleText } = flushDirectorCues(s.whisperSubtitles);
     syncAmbienceDuckFromDirector(prevDuck, prevState);
+
+    const nextSubtitle: SubtitleState | null = !s.whisperSubtitles
+      ? null
+      : subtitleText
+        ? { text: subtitleText, expiresAt: directorEngine.sessionTimeSec + 3.2 }
+        : s.activeSubtitle && directorEngine.sessionTimeSec >= s.activeSubtitle.expiresAt
+          ? null
+          : s.activeSubtitle;
+    const subtitleChanged = nextSubtitle !== s.activeSubtitle;
 
     const nextDread = round2(directorEngine.dread);
     const nextCooldowns = snapshotCooldowns(directorEngine.cooldowns);
@@ -546,6 +683,7 @@ export const useVeyluneStore = create<VeyluneState>((set, get) => ({
       !lastEventChanged &&
       !drawerChanged &&
       !eventsChanged &&
+      !subtitleChanged &&
       nextSessionSec === s.directorSessionTimeSec &&
       nextStateSec === s.directorStateTimeSec
     ) {
@@ -553,6 +691,7 @@ export const useVeyluneStore = create<VeyluneState>((set, get) => ({
     }
 
     set({
+      ...(subtitleChanged ? { activeSubtitle: nextSubtitle } : {}),
       ...(nextDread !== s.dread ? { dread: nextDread } : {}),
       ...(directorEngine.state !== s.directorState ? { directorState: directorEngine.state } : {}),
       ...(directorEngine.tokens !== s.directorTokens
@@ -603,10 +742,11 @@ export const useVeyluneStore = create<VeyluneState>((set, get) => ({
       !s.readingLetter &&
       !s.openBook &&
       !s.placementDraft &&
-      !s.navigatorOpen;
+      !s.navigatorOpen &&
+      !s.settingsOpen;
     const applied = applyDreadSignal(directorEngine, kind, note, dedupeKey, { allowHell });
     if (!applied) return;
-    flushDirectorCues();
+    const { subtitleText } = flushDirectorCues(s.whisperSubtitles);
     syncAmbienceDuckFromDirector(prevDuck, prevState);
     set({
       dread: round2(directorEngine.dread),
@@ -622,6 +762,9 @@ export const useVeyluneStore = create<VeyluneState>((set, get) => ({
       directorAmbienceDuck: directorEngine.ambienceDuckTarget,
       directorFakeoutCount: directorEngine.fakeoutCount,
       directorReliefCueCount: directorEngine.reliefCueCount,
+      ...(subtitleText && s.whisperSubtitles
+        ? { activeSubtitle: { text: subtitleText, expiresAt: directorEngine.sessionTimeSec + 3.2 } }
+        : {}),
     });
   },
   forceDirectorState: (targetState) => {
@@ -629,7 +772,7 @@ export const useVeyluneStore = create<VeyluneState>((set, get) => ({
     const prevDuck = s.directorAmbienceDuck;
     const prevState = s.directorState;
     forceDirectorEngineState(directorEngine, targetState);
-    flushDirectorCues();
+    const { subtitleText } = flushDirectorCues(s.whisperSubtitles);
     syncAmbienceDuckFromDirector(prevDuck, prevState);
     set({
       dread: round2(directorEngine.dread),
@@ -645,10 +788,16 @@ export const useVeyluneStore = create<VeyluneState>((set, get) => ({
       directorAmbienceDuck: directorEngine.ambienceDuckTarget,
       directorFakeoutCount: directorEngine.fakeoutCount,
       directorReliefCueCount: directorEngine.reliefCueCount,
+      ...(subtitleText && s.whisperSubtitles
+        ? { activeSubtitle: { text: subtitleText, expiresAt: directorEngine.sessionTimeSec + 3.2 } }
+        : {}),
     });
   },
   resetDreadDirector: () => {
-    Object.assign(directorEngine, createDreadDirector());
+    Object.assign(
+      directorEngine,
+      createDreadDirector(getKnobsForScareIntensity(get().scareIntensity))
+    );
     setAmbienceDuck(1, 0.15);
     set({
       dread: 0,
@@ -667,6 +816,7 @@ export const useVeyluneStore = create<VeyluneState>((set, get) => ({
       directorAmbienceDuck: 1,
       directorFakeoutCount: 0,
       directorReliefCueCount: 0,
+      activeSubtitle: null,
     });
   },
   markHauntingLookedAt: () => {
@@ -745,6 +895,7 @@ export const useVeyluneStore = create<VeyluneState>((set, get) => ({
       readingLetter: null,
       placementDraft: null,
       navigatorOpen: false,
+      settingsOpen: false,
       activeHaunting: null,
     });
     if (openBook.bookKey === FORBIDDEN_BOOK_KEY) {
@@ -760,6 +911,7 @@ export const useVeyluneStore = create<VeyluneState>((set, get) => ({
       openBook: null,
       placementDraft: null,
       navigatorOpen: false,
+      settingsOpen: false,
       activeHaunting: null,
     });
   },
@@ -771,6 +923,7 @@ export const useVeyluneStore = create<VeyluneState>((set, get) => ({
       readingLetter: null,
       openBook: null,
       navigatorOpen: false,
+      settingsOpen: false,
       activeHaunting: null,
     });
   },
@@ -782,12 +935,60 @@ export const useVeyluneStore = create<VeyluneState>((set, get) => ({
     set({
       navigatorOpen,
       ...(navigatorOpen
-        ? { readingLetter: null, openBook: null, placementDraft: null, activeHaunting: null }
+        ? {
+            readingLetter: null,
+            openBook: null,
+            placementDraft: null,
+            settingsOpen: false,
+            activeHaunting: null,
+          }
+        : {}),
+    });
+  },
+  setSettingsOpen: (settingsOpen) => {
+    if (settingsOpen) {
+      dismissActiveHaunting(directorEngine, 'blocked');
+    }
+    set({
+      settingsOpen,
+      ...(settingsOpen
+        ? {
+            readingLetter: null,
+            openBook: null,
+            placementDraft: null,
+            navigatorOpen: false,
+            activeHaunting: null,
+          }
         : {}),
     });
   },
   setPointerLocked: (isPointerLocked) => set({ isPointerLocked }),
   toggleDebugOverlay: () => set((s) => ({ debugOverlayOpen: !s.debugOverlayOpen })),
+
+  setScareIntensity: (scareIntensity) => {
+    setDirectorKnobs(directorEngine, getKnobsForScareIntensity(scareIntensity));
+    set((s) => ({
+      ...updateAccessFields(s, { scareIntensity }),
+      dread: round2(directorEngine.dread),
+      directorState: directorEngine.state,
+      directorTokens: directorEngine.tokens,
+      activeHaunting: directorEngine.activeHaunting,
+      hellActive: directorEngine.hellActive,
+      directorHushActive: directorEngine.prePeakHushActive || directorEngine.state === 'Peak',
+      directorAmbienceDuck: directorEngine.ambienceDuckTarget,
+      directorEvents: [...directorEngine.events],
+    }));
+  },
+  setPhotosensitivityMode: (photosensitivityMode) =>
+    set((s) => updateAccessFields(s, { photosensitivityMode })),
+  setReduceHeadBob: (reduceHeadBob) =>
+    set((s) => updateAccessFields(s, { reduceHeadBob })),
+  setWhisperSubtitles: (whisperSubtitles) =>
+    set((s) => ({
+      ...updateAccessFields(s, { whisperSubtitles }),
+      ...(whisperSubtitles ? {} : { activeSubtitle: null }),
+    })),
+  clearSubtitle: () => set({ activeSubtitle: null }),
 
   setMasterVolume: (volume) => set((s) => updateAudioFields(s, { masterVolume: volume })),
   setSfxVolume: (volume) => set((s) => updateAudioFields(s, { sfxVolume: volume })),
