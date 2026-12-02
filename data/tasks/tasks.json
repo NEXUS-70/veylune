@@ -57,5 +57,58 @@
       "pages": 1,
       "ledgerLine": "Relit three snuffed sconces in the western hall; steady amber pushed back the draft."
     }
+  },
+  {
+    "id": "task_vigil_plum_chair",
+    "thread": "grief",
+    "giver": "N.",
+    "type": "vigil",
+    "title": "Keep N.'s Quiet Vigil",
+    "description": "Sit on a velvet chair with your candle extinguished for 6 steady seconds.",
+    "difficulty": "medium",
+    "unlockOnAnchorId": "anc_n_01",
+    "params": {
+      "requiredSeconds": 6
+    },
+    "reward": {
+      "pages": 1,
+      "ledgerLine": "Sat six silent seconds in darkness until the room's pulse steadied beside the empty chair."
+    }
+  },
+  {
+    "id": "task_reshelve_folio",
+    "thread": "friendship",
+    "giver": "Pell",
+    "type": "reshelve",
+    "title": "Reshelve Pell's Misplaced Folio",
+    "description": "Retrieve the catalogue slip from any desk drawer or floor volume, then return it to a bookshelf.",
+    "difficulty": "medium",
+    "unlockOnAnchorId": "anc_pell_01",
+    "params": {
+      "itemLabel": "Misplaced Folio (Shelf B)"
+    },
+    "reward": {
+      "wardId": "ward_pell_odo",
+      "pages": 1,
+      "ledgerLine": "Matched Pell's misplaced folio back to its bay; Odo left two mint wrappers as a bookmark."
+    }
+  },
+  {
+    "id": "task_answer_elara_reply",
+    "thread": "love",
+    "giver": "Elara",
+    "type": "answer",
+    "title": "Send a Reply to Elara",
+    "description": "Write and place a letter (right-click), then wait ~20 seconds for Elara's reply to arrive.",
+    "difficulty": "medium",
+    "unlockOnAnchorId": "anc_m_02",
+    "params": {
+      "itemLabel": "Reply Note",
+      "requiredSeconds": 20
+    },
+    "reward": {
+      "pages": 1,
+      "ledgerLine": "Mailed a written answer into the stacks; Elara's reply arrived warm upon the air."
+    }
   }
 ]

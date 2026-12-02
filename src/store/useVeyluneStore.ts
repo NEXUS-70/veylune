@@ -28,16 +28,18 @@ import {
   type ScareIntensity,
 } from '../lib/dreadDirector';
 import type { HintStrength } from '../lib/ledger';
+import { composeDeterministicLetter } from '../lib/letterEngine';
 import type { LetterThread } from '../lib/letterSchema';
 import { FORBIDDEN_BOOK_KEY } from '../lib/lore';
 import {
   createInitialTaskEngineState,
+  needsTaskTick,
   processTaskEvent,
   type TaskEngineState,
   type TaskGameEvent,
   type TaskStepResult,
 } from '../lib/tasks';
-import { getChunkCoords, getChunkLayout } from '../lib/world';
+import { CHUNK_SIZE, getChunkCoords, getChunkLayout } from '../lib/world';
 import {
   upsertWorldState,
   type BookRecord,
@@ -368,6 +370,8 @@ interface VeyluneState {
   setHintStrength: (strength: HintStrength) => void;
   addLedgerLine: (thread: LetterThread, line: string) => void;
   dispatchTaskEvent: (event: TaskGameEvent) => TaskStepResult;
+  tickActiveTasks: (dt: number, cx: number, cz: number) => void;
+  notifyLetterWritten: (body: string, cx: number, cz: number) => void;
   setPointerLocked: (locked: boolean) => void;
   toggleDebugOverlay: () => void;
 
@@ -951,6 +955,13 @@ export const useVeyluneStore = create<VeyluneState>((set, get) => ({
     if (openBook.bookKey === FORBIDDEN_BOOK_KEY) {
       get().triggerDreadSignal('rule_broken', 'Forbidden book opened', 'forbidden_book');
     }
+    get().dispatchTaskEvent({
+      kind: 'book_opened',
+      bookKey: openBook.bookKey,
+      shelfId: openBook.shelfId,
+      cx: openBook.cx,
+      cz: openBook.cz,
+    });
   },
   closeBook: () => set({ openBook: null }),
 
@@ -1108,18 +1119,59 @@ export const useVeyluneStore = create<VeyluneState>((set, get) => ({
         }
       }
 
+      let nextSecrets = s.secretLetters;
+      for (const rep of res.spawnedReplies) {
+        const replyId = `reply_${rep.taskId}`;
+        if (!nextSecrets.some((l) => l.id === replyId)) {
+          const layout = getChunkLayout(rep.cx, rep.cz);
+          const composed = composeDeterministicLetter(rep.cx, 0, rep.cz, 9, layout.archetype);
+          const replyLetter: Letter = {
+            id: replyId,
+            chunk_x: rep.cx,
+            chunk_y: 0,
+            chunk_z: rep.cz,
+            pos_x: rep.cx * CHUNK_SIZE + 0.6,
+            pos_y: 1.45,
+            pos_z: rep.cz * CHUNK_SIZE + 0.6,
+            rot_x: 0,
+            rot_y: 0.4,
+            rot_z: 0,
+            placement_type: 'floating',
+            body: `An answer arrived for you:\n\n${composed.body}`,
+            signature: rep.giver,
+            created_at: new Date().toISOString(),
+            expires_at: null,
+            meta: {
+              ...composed.meta,
+              thread: rep.thread,
+              voice: rep.giver as Letter['meta'] extends { voice?: infer V } ? V : never,
+              mood: 'warm',
+            },
+          };
+          nextSecrets = [...nextSecrets, replyLetter];
+        }
+      }
+
       return {
         taskState: res.nextState,
         ledgerLines: nextLines,
+        ...(nextSecrets !== s.secretLetters ? { secretLetters: nextSecrets } : {}),
         ...(nextLights !== s.extinguishedLights ? { extinguishedLights: nextLights } : {}),
-        ...(res.completedTasks.length > 0 && s.whisperSubtitles
+        ...(res.spawnedReplies.length > 0 && s.whisperSubtitles
           ? {
               activeSubtitle: {
-                text: `[Ledger entered: ${res.completedTasks[0].title}]`,
-                expiresAt: directorEngine.sessionTimeSec + 3.2,
+                text: `[A reply from ${res.spawnedReplies[0].giver} drifts nearby]`,
+                expiresAt: directorEngine.sessionTimeSec + 3.6,
               },
             }
-          : {}),
+          : res.completedTasks.length > 0 && s.whisperSubtitles
+            ? {
+                activeSubtitle: {
+                  text: `[Ledger entered: ${res.completedTasks[0].title}]`,
+                  expiresAt: directorEngine.sessionTimeSec + 3.2,
+                },
+              }
+            : {}),
       };
     });
 
@@ -1127,6 +1179,28 @@ export const useVeyluneStore = create<VeyluneState>((set, get) => ({
       get().triggerDreadSignal('task_done', `Task done: ${done.title}`, `task:${done.id}`);
     }
     return res;
+  },
+  tickActiveTasks: (dt, cx, cz) => {
+    const s = get();
+    if (!needsTaskTick(s.taskState)) return;
+    get().dispatchTaskEvent({
+      kind: 'vigil_tick',
+      dt,
+      sessionSec: directorEngine.sessionTimeSec,
+      seated: Boolean(s.seatedChair),
+      candleLit: s.candleLit,
+      cx,
+      cz,
+    });
+  },
+  notifyLetterWritten: (body, cx, cz) => {
+    get().dispatchTaskEvent({
+      kind: 'letter_answered',
+      body,
+      cx,
+      cz,
+      sessionSec: directorEngine.sessionTimeSec,
+    });
   },
   setPointerLocked: (isPointerLocked) => set({ isPointerLocked }),
   toggleDebugOverlay: () => set((s) => ({ debugOverlayOpen: !s.debugOverlayOpen })),

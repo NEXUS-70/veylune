@@ -34,7 +34,7 @@ Format: `- [ ] id title | skill: <name> | done-when: <test>`. Tags: USER = needs
 - [x] 2.10 Letter look: 5 paper types, ink colors, 4 handwriting fonts (system/web-safe or small files), shakier text deeper. | skill: veylune-letters | done-when: visible variety across 10 letters
 - [x] 2.11 Ledger of Hours: diegetic leather ledger UI (key L), one page per thread, soft hints, settings for hint strength. | skill: veylune-tasks-wards | done-when: opens and closes without breaking pointer lock
 - [x] 2.12 Task framework (data-driven) + Deliver, Return, Relight. | skill: veylune-tasks-wards | done-when: each completes and writes a ledger line
-- [ ] 2.13 Tasks Vigil, Reshelve, Answer (reply letter arrives later). | skill: veylune-tasks-wards | done-when: 6 task types working
+- [x] 2.13 Tasks Vigil, Reshelve, Answer (reply letter arrives later). | skill: veylune-tasks-wards | done-when: 6 task types working
 - [ ] 2.14 Wards: store, charges, warmth timer, glyph around candle, tiers, loss rules, 3 wards (Elara, Archivist, Pell and Odo). Contact scares do not exist yet; expose `resolveContact()`. | skill: veylune-tasks-wards | done-when: unit test of resolveContact matches the table
 - [ ] 2.15 Scripted first 15 minutes (spectacles task, first ward, first fork stairs up/down placeholder, first Page). | skill: veylune-tasks-wards | done-when: new player reaches first ward in <=5 min
 - [ ] 2.16 Progress persistence: anonymous account saves Ledger, wards, read letters. Migration file only. USER: run the migration. | skill: veylune-community | done-when: reload keeps progress

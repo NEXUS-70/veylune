@@ -43,6 +43,7 @@ export interface ActiveTaskState {
   carriedItem: string | null;
   visitedIds: string[];
   startedAtSec: number;
+  replyDueAtSec?: number;
 }
 
 export interface TaskEngineState {
@@ -52,20 +53,44 @@ export interface TaskEngineState {
   carriedItems: string[];
 }
 
+export interface PendingReplyLetter {
+  taskId: string;
+  thread: LetterThread;
+  giver: string;
+  cx: number;
+  cz: number;
+}
+
 export type TaskGameEvent =
-  | { kind: 'letter_read'; letterId: string; anchorId?: string; cx: number; cz: number; sessionSec?: number }
+  | {
+      kind: 'letter_read';
+      letterId: string;
+      anchorId?: string;
+      cx: number;
+      cz: number;
+      sessionSec?: number;
+    }
   | { kind: 'drawer_opened'; drawerId: string; cx: number; cz: number; isOpen: boolean }
   | { kind: 'chair_sat'; chairId: string; cx: number; cz: number }
   | { kind: 'light_relit'; lightId: string; cx: number; cz: number }
-  | { kind: 'vigil_tick'; dt: number; seated: boolean; candleLit: boolean; roomLit: boolean }
-  | { kind: 'book_reshelved'; bookKey: string; cx: number; cz: number }
-  | { kind: 'letter_answered'; body: string; cx: number; cz: number };
+  | {
+      kind: 'vigil_tick';
+      dt: number;
+      sessionSec: number;
+      seated: boolean;
+      candleLit: boolean;
+      cx: number;
+      cz: number;
+    }
+  | { kind: 'book_opened'; bookKey: string; shelfId: string; cx: number; cz: number }
+  | { kind: 'letter_answered'; body: string; cx: number; cz: number; sessionSec: number };
 
 export interface TaskStepResult {
   nextState: TaskEngineState;
   activatedTasks: TaskDefinition[];
   completedTasks: TaskDefinition[];
   ledgerEntries: Array<{ thread: LetterThread; line: string }>;
+  spawnedReplies: PendingReplyLetter[];
 }
 
 const ALL_TASKS = tasksJson as TaskDefinition[];
@@ -129,7 +154,7 @@ export function activateTask(
     initialStage = 'deliver';
     initialCarried = def.params.itemLabel ?? def.title;
     if (!nextCarried.includes(initialCarried)) nextCarried.push(initialCarried);
-  } else if (def.type === 'return') {
+  } else if (def.type === 'return' || def.type === 'reshelve') {
     initialStage = 'find';
     target = 2;
   } else if (def.type === 'relight') {
@@ -138,6 +163,9 @@ export function activateTask(
   } else if (def.type === 'vigil') {
     initialStage = 'progress';
     target = def.params.requiredSeconds ?? 6;
+  } else if (def.type === 'answer') {
+    initialStage = 'progress';
+    target = 2;
   }
 
   const nextTask: ActiveTaskState = {
@@ -183,8 +211,20 @@ function completeTask(
   };
 }
 
+export function needsTaskTick(state: TaskEngineState): boolean {
+  for (const id of Object.keys(state.active)) {
+    const def = TASK_BY_ID.get(id);
+    if (!def) continue;
+    if (def.type === 'vigil' || (def.type === 'answer' && state.active[id].stage === 'waiting_reply')) {
+      return true;
+    }
+  }
+  return false;
+}
+
 /**
- * Pure data-driven task state reducer for Deliver, Return, Relight (and Phase 2.13 tasks).
+ * Pure data-driven task state reducer for all 6 Phase 2 task types:
+ * Deliver, Return, Relight, Vigil, Reshelve, Answer.
  */
 export function processTaskEvent(
   state: TaskEngineState,
@@ -194,6 +234,7 @@ export function processTaskEvent(
   const activatedTasks: TaskDefinition[] = [];
   const completedTasks: TaskDefinition[] = [];
   const ledgerEntries: Array<{ thread: LetterThread; line: string }> = [];
+  const spawnedReplies: PendingReplyLetter[] = [];
 
   if (event.kind === 'letter_read' && event.anchorId) {
     for (const def of ALL_TASKS) {
@@ -284,6 +325,101 @@ export function processTaskEvent(
           };
         }
       }
+    } else if (def.type === 'vigil') {
+      if (event.kind === 'vigil_tick') {
+        if (event.seated && !event.candleLit) {
+          const nextProgress = Math.min(task.target, Number((task.progress + event.dt).toFixed(2)));
+          if (nextProgress >= task.target) {
+            working = completeTask(working, def);
+            completedTasks.push(def);
+            ledgerEntries.push({ thread: def.thread, line: def.reward.ledgerLine });
+          } else {
+            working = {
+              ...working,
+              active: {
+                ...working.active,
+                [id]: { ...task, progress: nextProgress },
+              },
+            };
+          }
+        } else if (task.progress > 0) {
+          working = {
+            ...working,
+            active: {
+              ...working.active,
+              [id]: { ...task, progress: 0 },
+            },
+          };
+        }
+      }
+    } else if (def.type === 'reshelve') {
+      if (
+        task.stage === 'find' &&
+        ((event.kind === 'drawer_opened' && event.isOpen) ||
+          (event.kind === 'book_opened' && event.shelfId === 'floor_book'))
+      ) {
+        const label = def.params.itemLabel ?? 'Misplaced Folio';
+        const nextCarried = working.carriedItems.includes(label)
+          ? working.carriedItems
+          : [...working.carriedItems, label];
+        working = {
+          ...working,
+          carriedItems: nextCarried,
+          active: {
+            ...working.active,
+            [id]: {
+              ...task,
+              stage: 'deliver',
+              progress: 1,
+              carriedItem: label,
+            },
+          },
+        };
+      } else if (
+        task.stage === 'deliver' &&
+        event.kind === 'book_opened' &&
+        event.shelfId !== 'floor_book'
+      ) {
+        working = completeTask(working, def);
+        completedTasks.push(def);
+        ledgerEntries.push({ thread: def.thread, line: def.reward.ledgerLine });
+      }
+    } else if (def.type === 'answer') {
+      if (
+        task.stage === 'progress' &&
+        event.kind === 'letter_answered' &&
+        event.body.trim().length > 0
+      ) {
+        const delay = def.params.requiredSeconds ?? 20;
+        working = {
+          ...working,
+          active: {
+            ...working.active,
+            [id]: {
+              ...task,
+              stage: 'waiting_reply',
+              progress: 1,
+              replyDueAtSec: event.sessionSec + delay,
+            },
+          },
+        };
+      } else if (
+        task.stage === 'waiting_reply' &&
+        event.kind === 'vigil_tick' &&
+        task.replyDueAtSec !== undefined &&
+        event.sessionSec >= task.replyDueAtSec
+      ) {
+        working = completeTask(working, def);
+        completedTasks.push(def);
+        ledgerEntries.push({ thread: def.thread, line: def.reward.ledgerLine });
+        spawnedReplies.push({
+          taskId: def.id,
+          thread: def.thread,
+          giver: def.giver,
+          cx: event.cx,
+          cz: event.cz,
+        });
+      }
     }
   }
 
@@ -292,5 +428,6 @@ export function processTaskEvent(
     activatedTasks,
     completedTasks,
     ledgerEntries,
+    spawnedReplies,
   };
 }

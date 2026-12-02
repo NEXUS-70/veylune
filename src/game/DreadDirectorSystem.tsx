@@ -117,6 +117,7 @@ export function DreadDirectorSystem() {
     while (accumRef.current >= DIRECTOR_TICK_SEC && steps < 5) {
       accumRef.current -= DIRECTOR_TICK_SEC;
       state.tickDreadDirector(DIRECTOR_TICK_SEC, sig);
+      state.tickActiveTasks(DIRECTOR_TICK_SEC, cx, cz);
       steps += 1;
     }
     if (accumRef.current >= DIRECTOR_TICK_SEC) {
