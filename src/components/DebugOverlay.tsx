@@ -13,9 +13,11 @@ import {
   type DirectorEventLogEntry,
   type DirectorSignalSummary,
   type DirectorState,
+  type Tier4EventKind,
 } from '../lib/dreadDirector';
 import { perfMetrics, type PerfMetrics } from '../lib/perfMetrics';
 import type { ActiveStillReader } from '../lib/stillReaders';
+import type { ContactResolutionOutcome } from '../lib/wards';
 import { getFloorProfile, getFloorSummaryTag } from '../lib/floorProfile';
 import { getEchoRoomAt, getSeventhFloorLandmark } from '../lib/landmarks';
 import { getSurfaceAt, type SurfaceKind } from '../lib/world';
@@ -49,6 +51,10 @@ interface OverlaySnapshot extends PerfMetrics {
   directorAmbienceDuck: number;
   directorFakeoutCount: number;
   directorReliefCueCount: number;
+  directorTier4Count: number;
+  directorPitySec: number;
+  lastContactCue: Tier4EventKind | null;
+  lastContactOutcome: ContactResolutionOutcome | null;
 }
 
 function formatCooldowns(cd: DirectorCooldowns): string {
@@ -113,6 +119,10 @@ function readSnapshot(): OverlaySnapshot {
     directorAmbienceDuck: s.directorAmbienceDuck,
     directorFakeoutCount: s.directorFakeoutCount,
     directorReliefCueCount: s.directorReliefCueCount,
+    directorTier4Count: s.directorTier4Count,
+    directorPitySec: s.directorPitySec,
+    lastContactCue: s.lastContactCue,
+    lastContactOutcome: s.lastContactOutcome,
   };
 }
 
@@ -274,6 +284,15 @@ export function DebugOverlay() {
         <span className="text-[#8e8299]">Last Cue</span>
         <span className="text-right" data-testid="debug-director-last-event">
           {snap.lastDirectorEvent ?? 'none'} (sfx:{snap.audio.directorSfxCount} · fake:{snap.directorFakeoutCount} · rel:{snap.directorReliefCueCount})
+        </span>
+        <span className="text-[#8e8299]">Contact</span>
+        <span className="text-right" data-testid="debug-contact">
+          T4:{snap.directorTier4Count} · pity {snap.directorPitySec}s ·{' '}
+          {snap.lastContactCue === 'tier4_ward_saved'
+            ? `tier4_ward_saved (${snap.lastContactOutcome ?? 'softened'})`
+            : snap.lastContactCue === 'tier4_contact'
+              ? `tier4_contact (${snap.lastContactOutcome ?? 'full'})`
+              : 'none'}
         </span>
         <span className="text-[#8e8299]">Access</span>
         <span className="text-right" data-testid="debug-access">

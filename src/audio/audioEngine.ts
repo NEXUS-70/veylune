@@ -331,6 +331,8 @@ export function playBreath(intensity: number, phase: BreathPhase = 'exhale'): bo
 export function playDirectorCue(cue: DirectorCue): boolean {
   if (cue.kind === 'tier2_fakeout') {
     roomToneController.pulseDuck(0.25, 1.0, 1.1);
+  } else if (cue.kind === 'tier4_ward_saved') {
+    roomToneController.pulseDuck(0.35, 0.25, 0.85);
   }
   return directorEventsController.play(cue);
 }

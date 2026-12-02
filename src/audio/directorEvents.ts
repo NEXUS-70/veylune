@@ -61,7 +61,7 @@ function createEventNoiseBuffer(ctx: AudioContext): AudioBuffer {
 }
 
 /**
- * Synthesizes spatialized HRTF SFX for Tier 0 and Tier 1 Dread Director events on the SFX bus.
+ * Synthesizes spatialized HRTF SFX for Tier 0–4 Dread Director events on the SFX bus.
  * Uses only Web Audio timeline scheduling (no setTimeout/setInterval) and the shared 16-voice cap.
  */
 export function createDirectorEventsController(host: DirectorEventsHost) {
@@ -264,6 +264,27 @@ export function createDirectorEventsController(host: DirectorEventsHost) {
         addNoise(0, 0.42, 'bandpass', 1650 * jitter, 980, 2.4, 0.13, 0.14);
         addOsc(0.06, 0.14, 'triangle', 340 * jitter, 145, 0.11, 780, 3.2);
         primaryEndNode = addNoise(0.18, 0.72, 'bandpass', 540 * jitter, 320, 1.9, 0.08, 0.25);
+        break;
+      }
+      case 'tier4_contact': {
+        // Sudden close contact sting: low sub impact + sharp transient + cold rush.
+        addOsc(0, 0.42, 'triangle', 98 * jitter, 34, 0.28);
+        addOsc(0.01, 0.34, 'sawtooth', 310 * jitter, 142 * jitter, 0.14, 920, 3.2);
+        primaryEndNode = addNoise(0, 0.68, 'bandpass', 1950 * jitter, 420, 1.9, 0.24, 0.05);
+        break;
+      }
+      case 'tier4_ward_saved': {
+        // Soft protective ward chime (or comic trill for Pell & Odo's Ward), no harsh flash/impact.
+        if (cue.comicEffect) {
+          addOsc(0, 0.16, 'triangle', 523.25 * jitter, 659.25, 0.12, 1400, 2.2);
+          addOsc(0.14, 0.22, 'triangle', 659.25 * jitter, 392.0, 0.11, 1200, 2.2);
+          primaryEndNode = addNoise(0.04, 0.36, 'lowpass', 780, 280, 1.0, 0.05, 0.2);
+        } else {
+          const gainScale = cue.contactOutcome === 'half_strength' ? 0.85 : 1.0;
+          addOsc(0, 0.95, 'sine', 587.33 * jitter, 587.33, 0.095 * gainScale);
+          addOsc(0.06, 1.05, 'triangle', 880 * jitter, 876, 0.045 * gainScale, 1500, 2.0);
+          primaryEndNode = addNoise(0.02, 0.85, 'lowpass', 620, 240, 0.9, 0.045 * gainScale, 0.25);
+        }
         break;
       }
       case 'tier2_fakeout': {

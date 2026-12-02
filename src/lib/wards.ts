@@ -16,6 +16,7 @@ export type ContactScareKind =
   | 'hanger'
   | 'watcher'
   | 'fire'
+  | 'tier4_contact'
   | 'generic';
 
 export type ContactResolutionOutcome = 'softened' | 'half_strength' | 'full';
@@ -49,6 +50,7 @@ export interface ActiveWard {
 }
 
 export interface ContactScareInput {
+  scareId?: string;
   kind: ContactScareKind;
   floor: number;
   candleLit: boolean;

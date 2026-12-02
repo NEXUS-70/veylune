@@ -17,6 +17,7 @@ import {
   STILL_READER_LOOK_DOT_THRESHOLD,
   STILL_READER_MIN_DIST_M,
   STILL_READER_STOP_MOTION_FPS,
+  hasActiveArchivistWard,
   isPlayerLookingAtTarget,
   pickStillReaderVariant,
   shouldDismissStillReader,
@@ -25,6 +26,14 @@ import {
   type ActiveStillReader,
   type StillReaderVariant,
 } from './stillReaders';
+import {
+  resolveContact,
+  type ActiveWard,
+  type ContactResolutionOutcome,
+  type ContactResolutionResult,
+  type ContactScareKind,
+  type WardId,
+} from './wards';
 
 export type DirectorState = 'Calm' | 'Unease' | 'Stalk' | 'Peak' | 'Relief';
 export type ScareTier = 'tier1' | 'tier2' | 'tier3' | 'tier4' | 'hell';
@@ -39,6 +48,7 @@ export type Tier1EventKind =
   | 'footsteps_behind'
   | 'peripheral_glimpse';
 export type Tier3EventKind = 'still_reader';
+export type Tier4EventKind = 'tier4_contact' | 'tier4_ward_saved';
 export type WatcherCueKind = 'watcher_blink';
 export type DirectorStateCueKind = 'tier2_fakeout' | 'peak_hush' | 'relief_warm';
 export type DirectorCueKind =
@@ -54,6 +64,8 @@ export type DirectorCueKind =
   | 'shadow_footstep'
   | 'watcher_blink'
   | 'tier3_still_reader'
+  | 'tier4_contact'
+  | 'tier4_ward_saved'
   | DirectorStateCueKind;
 export type HauntingDismissReason =
   | 'looked_away'
@@ -83,6 +95,18 @@ export const HAUNTING_MAX_ANGLE_RAD = (70 * Math.PI) / 180;
 export const HAUNTING_ROOM_GRACE_SEC = 4;
 export const HAUNTING_MAX_LIFETIME_SEC = 14;
 export const FIRST_CONTACT_MIN_SESSION_SEC = 900;
+export const CONTACT_TRIGGER_DIST_M = 1.8;
+export const CONTACT_MIN_GAP_SEC = 360;
+export const CONTACT_MAX_GAP_SEC = 480;
+export const CONTACT_FAIL_DREAD_BUMP = 10;
+export const CONTACT_FAIL_LOCK_SEC = 120;
+export const CONTACT_PITY_START_SEC = 720;
+export const CONTACT_PITY_RAMP_SEC = 600;
+export const CONTACT_PITY_MAX_BONUS = 0.45;
+export const CONTACT_PITY_MIN_DREAD = 50;
+export const CONTACT_DEPTH_BONUS_PER_FLOOR = 0.015;
+export const CONTACT_DEPTH_MAX_BONUS = 0.15;
+export const CONTACT_MAX_CHANCE = 0.9;
 export const TIER0_MIN_GAP_SEC = 16;
 export const TIER0_MAX_GAP_SEC = 32;
 export const TIER1_UNEASE_MIN_GAP_SEC = 25;
@@ -197,6 +221,8 @@ export function setDirectorKnobs(
   if (engine.knobs.suppressScares) {
     engine.activeHaunting = null;
     engine.activeStillReader = null;
+    engine.stillReaderDeferredTier3Cost = false;
+    engine.peakHadBigEvent = false;
     engine.activeFollowingFootsteps = null;
     engine.hellActive = false;
     engine.hellElapsedSec = 0;
@@ -227,6 +253,7 @@ export interface DreadSignalsInput {
   seated: boolean;
   floor?: number;
   activeWards?: number;
+  wards?: readonly ActiveWard[];
   archivistWardActive?: boolean;
   markedObjectDist?: number;
   markedObjectLineOfSight?: boolean;
@@ -234,6 +261,11 @@ export interface DreadSignalsInput {
   playerZ?: number;
   playerYaw?: number;
   playerMoving?: boolean;
+  readingOrMenu?: boolean;
+  contactThreatDist?: number;
+  movingTowardThreat?: boolean;
+  contactThreatKind?: ContactScareKind;
+  contactThreatId?: string;
   chunkX?: number;
   chunkZ?: number;
   canSpawnHaunting?: boolean;
@@ -255,13 +287,14 @@ export interface ActiveHaunting {
 
 export interface DirectorCue {
   id: number;
-  tier: 0 | 1 | 2 | 3;
+  tier: 0 | 1 | 2 | 3 | 4;
   kind: DirectorCueKind;
   eventKind:
     | Tier0EventKind
     | Tier1EventKind
     | DirectorStateCueKind
     | Tier3EventKind
+    | Tier4EventKind
     | WatcherCueKind;
   x: number;
   y: number;
@@ -272,6 +305,13 @@ export interface DirectorCue {
   drawerChunkZ?: number;
   hauntingKind?: HauntingKind;
   variant?: StillReaderVariant;
+  contactOutcome?: ContactResolutionOutcome;
+  usedWardId?: WardId | null;
+  comicEffect?: boolean;
+}
+
+export interface DreadDirectorStepResult {
+  wardResolution: ContactResolutionResult | null;
 }
 
 export interface ActiveFallingBook {
@@ -376,6 +416,15 @@ export interface DreadDirectorEngine {
   tier1Count: number;
   tier2Count: number;
   tier3Count: number;
+  tier4Count: number;
+  tier4WardSavedCount: number;
+  tier4FakeoutCount: number;
+  activePlayWithoutT4Sec: number;
+  lastContactOutcome: ContactResolutionOutcome | null;
+  lastContactCue: Tier4EventKind | null;
+  lastContactResolution: ContactResolutionResult | null;
+  stillReaderDeferredTier3Cost: boolean;
+  peakHadBigEvent: boolean;
   fakeoutCount: number;
   reliefCueCount: number;
   hellActive: boolean;
@@ -482,6 +531,15 @@ export function createDreadDirector(
     tier1Count: 0,
     tier2Count: 0,
     tier3Count: 0,
+    tier4Count: 0,
+    tier4WardSavedCount: 0,
+    tier4FakeoutCount: 0,
+    activePlayWithoutT4Sec: 0,
+    lastContactOutcome: null,
+    lastContactCue: null,
+    lastContactResolution: null,
+    stillReaderDeferredTier3Cost: false,
+    peakHadBigEvent: false,
     fakeoutCount: 0,
     reliefCueCount: 0,
     hellActive: false,
@@ -572,6 +630,7 @@ function transitionState(
   engine.stateTimeSec = 0;
   if (nextState === 'Peak') {
     engine.peakTargetSec = clampPeakLength(engine.knobs.peakLengthSec);
+    engine.peakHadBigEvent = false;
     engine.timeSinceLastEventSec = 0;
     engine.prePeakHushActive = false;
     engine.ambienceDuckTarget = 0;
@@ -584,6 +643,9 @@ function transitionState(
       POST_PEAK_CONTACT_LOCK_SEC * engine.knobs.cooldownMultiplier
     );
   }
+  if (prev === 'Peak' && nextState !== 'Peak') {
+    engine.peakHadBigEvent = false;
+  }
   if (nextState === 'Relief') {
     engine.prePeakHushActive = false;
     engine.ambienceDuckTarget = 1;
@@ -594,10 +656,11 @@ function transitionState(
     engine.prePeakHushActive = false;
     engine.ambienceDuckTarget = 1;
   }
-  if (nextState === 'Calm' || nextState === 'Peak' || nextState === 'Relief') {
-    engine.tokenRefillSec = 0;
-  }
   if (nextState === 'Calm' || nextState === 'Relief') {
+    if (engine.stillReaderDeferredTier3Cost) {
+      engine.tokens = Math.max(0, engine.tokens - SCARE_COSTS.tier3);
+      engine.stillReaderDeferredTier3Cost = false;
+    }
     engine.activeHaunting = null;
     engine.activeStillReader = null;
     engine.activeFollowingFootsteps = null;
@@ -610,6 +673,45 @@ function transitionState(
     engine.hellElapsedSec = 0;
   }
   pushEvent(engine, eventType, `${prev} -> ${nextState} (${reason})`);
+}
+
+function countActiveWarmWards(wards: readonly ActiveWard[]): number {
+  let count = 0;
+  for (let i = 0; i < wards.length; i++) {
+    const w = wards[i];
+    if (!w.dormant && w.warmthSec > 0 && w.charges > 0) {
+      count += 1;
+    }
+  }
+  return count;
+}
+
+/**
+ * Computes current Tier 4 contact probability (base + pity after 12-15m when dread >= 50 + depth bonus).
+ */
+export function computeTier4ContactChance(
+  engine: DreadDirectorEngine,
+  floor = 0
+): number {
+  const base = engine.knobs.contactChance;
+  if (engine.knobs.suppressScares || base <= 0) return 0;
+  let pityBonus = 0;
+  if (
+    engine.activePlayWithoutT4Sec > CONTACT_PITY_START_SEC &&
+    engine.dread >= CONTACT_PITY_MIN_DREAD
+  ) {
+    const progress = Math.min(
+      1,
+      (engine.activePlayWithoutT4Sec - CONTACT_PITY_START_SEC) / CONTACT_PITY_RAMP_SEC
+    );
+    pityBonus = progress * CONTACT_PITY_MAX_BONUS;
+  }
+  const depth = Math.max(0, -Math.trunc(floor));
+  const depthBonus = Math.min(
+    CONTACT_DEPTH_MAX_BONUS,
+    depth * CONTACT_DEPTH_BONUS_PER_FLOOR
+  );
+  return Math.min(CONTACT_MAX_CHANCE, base + pityBonus + depthBonus);
 }
 
 /**
@@ -649,7 +751,9 @@ export function evaluateSignals(
   let lowerPerSec = 0;
   if (roomLit) lowerPerSec += 1.5;
   if (input.seated) lowerPerSec += 3.0;
-  const wardReduction = Math.min(3, Math.max(0, input.activeWards ?? 0));
+  const activeWardCount =
+    input.wards !== undefined ? countActiveWarmWards(input.wards) : (input.activeWards ?? 0);
+  const wardReduction = Math.min(3, Math.max(0, activeWardCount));
   lowerPerSec += wardReduction;
   if (quietTimeActive) lowerPerSec += 0.5;
   if (state === 'Relief') lowerPerSec += 4.0;
@@ -671,6 +775,215 @@ export function evaluateSignals(
   return out;
 }
 
+function settleDeferredStillReaderCost(engine: DreadDirectorEngine): void {
+  if (!engine.stillReaderDeferredTier3Cost) return;
+  engine.tokens = Math.max(0, engine.tokens - SCARE_COSTS.tier3);
+  engine.stillReaderDeferredTier3Cost = false;
+}
+
+function findContactThreat(
+  engine: DreadDirectorEngine,
+  input: DreadSignalsInput,
+  px: number,
+  pz: number,
+  prevPlayerX: number,
+  prevPlayerZ: number,
+  playerYaw: number,
+  moving: boolean
+): {
+  scareId: string;
+  kind: ContactScareKind;
+  x: number;
+  z: number;
+  clearActive: boolean;
+} | null {
+  const fx = Math.sin(playerYaw);
+  const fz = Math.cos(playerYaw);
+
+  const isApproachingTarget = (tx: number, tz: number): boolean => {
+    const dx = tx - px;
+    const dz = tz - pz;
+    const dist = Math.hypot(dx, dz);
+    if (dist > CONTACT_TRIGGER_DIST_M) return false;
+    if (input.movingTowardThreat === true) return true;
+    if (!moving) return false;
+    const prevDist = Math.hypot(tx - prevPlayerX, tz - prevPlayerZ);
+    if (prevDist - dist > 0.002) return true;
+    const forwardDot = dist > 1e-4 ? (fx * dx + fz * dz) / dist : 1;
+    return forwardDot >= 0.35;
+  };
+
+  if (engine.activeStillReader !== null) {
+    const r = engine.activeStillReader;
+    if (isApproachingTarget(r.x, r.z)) {
+      return {
+        scareId: r.id,
+        kind: r.variant === 'hanging' ? 'hanger' : 'still_reader',
+        x: r.x,
+        z: r.z,
+        clearActive: true,
+      };
+    }
+  }
+
+  if (engine.activeHaunting !== null) {
+    const h = engine.activeHaunting;
+    if (isApproachingTarget(h.x, h.z)) {
+      return {
+        scareId: h.id,
+        kind: h.kind === 'eyes' ? 'watcher' : 'dark_contact',
+        x: h.x,
+        z: h.z,
+        clearActive: true,
+      };
+    }
+  }
+
+  if (
+    input.contactThreatDist !== undefined &&
+    input.contactThreatDist <= CONTACT_TRIGGER_DIST_M &&
+    Boolean(input.movingTowardThreat)
+  ) {
+    return {
+      scareId: input.contactThreatId ?? `tier4_trap_${Math.round(engine.sessionTimeSec * 10)}`,
+      kind: input.contactThreatKind ?? 'tier4_contact',
+      x: px + fx * Math.max(0.5, input.contactThreatDist),
+      z: pz + fz * Math.max(0.5, input.contactThreatDist),
+      clearActive: false,
+    };
+  }
+
+  return null;
+}
+
+function tryResolveTier4Contact(
+  engine: DreadDirectorEngine,
+  input: DreadSignalsInput,
+  px: number,
+  pz: number,
+  prevPlayerX: number,
+  prevPlayerZ: number,
+  playerYaw: number,
+  floor: number,
+  moving: boolean,
+  allowActiveEvents: boolean,
+  minDread: number
+): ContactResolutionResult | null {
+  if (!allowActiveEvents || input.readingOrMenu || engine.peakHadBigEvent) return null;
+  if (!canTriggerScare(engine, 'tier4')) return null;
+
+  const threat = findContactThreat(
+    engine,
+    input,
+    px,
+    pz,
+    prevPlayerX,
+    prevPlayerZ,
+    playerYaw,
+    moving
+  );
+  if (!threat) return null;
+
+  const chance = computeTier4ContactChance(engine, floor);
+  const roll = nextDirectorRandom(engine);
+
+  if (roll >= chance) {
+    engine.stillReaderDeferredTier3Cost = false;
+    if (threat.clearActive) {
+      engine.activeStillReader = null;
+      engine.activeHaunting = null;
+    }
+    engine.tier4FakeoutCount += 1;
+    engine.fakeoutCount += 1;
+    engine.dread = clampDread(
+      engine.dread + CONTACT_FAIL_DREAD_BUMP * engine.knobs.dreadGainMultiplier,
+      minDread
+    );
+    updateAmbienceDuckState(engine);
+    engine.cooldowns.tier4 = Math.max(
+      engine.cooldowns.tier4,
+      CONTACT_FAIL_LOCK_SEC * engine.knobs.cooldownMultiplier
+    );
+    engine.timeSinceLastEventSec = 0;
+    engine.lastEventSummary = 'T4 fake-out (+10 dread, 2m lock)';
+    pushEvent(engine, 'scare', 'T4 fake-out (dread +10, contact blocked 120s)');
+    emitCue(engine, 2, 'tier2_fakeout', 'tier2_fakeout', threat.x, 1.4, threat.z);
+    return null;
+  }
+
+  engine.tokens = Math.max(0, engine.tokens - SCARE_COSTS.tier4);
+  engine.cooldowns.tier4 =
+    (CONTACT_MIN_GAP_SEC +
+      nextDirectorRandom(engine) * (CONTACT_MAX_GAP_SEC - CONTACT_MIN_GAP_SEC)) *
+    engine.knobs.cooldownMultiplier;
+  engine.activePlayWithoutT4Sec = 0;
+  engine.stillReaderDeferredTier3Cost = false;
+  if (threat.clearActive) {
+    engine.activeStillReader = null;
+    engine.activeHaunting = null;
+  }
+
+  const resolution = resolveContact(input.wards ?? [], {
+    scareId: threat.scareId,
+    kind: threat.kind,
+    floor,
+    candleLit: input.candleLit,
+  });
+  engine.lastContactResolution = resolution;
+  engine.tier4Count += 1;
+  engine.lastContactOutcome = resolution.outcome;
+  engine.timeSinceLastEventSec = 0;
+
+  if (resolution.outcome !== 'full') {
+    engine.tier4WardSavedCount += 1;
+    engine.lastContactCue = 'tier4_ward_saved';
+    transitionState(engine, 'Relief', 'ward softened contact');
+    engine.cooldowns.postPeakContact = Math.max(
+      engine.cooldowns.postPeakContact,
+      POST_PEAK_CONTACT_LOCK_SEC * engine.knobs.cooldownMultiplier
+    );
+    engine.lastEventSummary = resolution.comicEffect
+      ? 'T4 ward saved (comic)'
+      : resolution.crackedWard
+        ? 'T4 ward saved (cracked)'
+        : 'T4 ward saved';
+    pushEvent(
+      engine,
+      'scare',
+      `T4 ward saved (${resolution.usedWardId ?? 'ward'}, ${resolution.outcome})`
+    );
+    emitCue(engine, 4, 'tier4_ward_saved', 'tier4_ward_saved', threat.x, 1.4, threat.z, {
+      contactOutcome: resolution.outcome,
+      usedWardId: resolution.usedWardId,
+      comicEffect: resolution.comicEffect,
+    });
+    updateAmbienceDuckState(engine);
+    return resolution;
+  }
+
+  engine.lastContactCue = 'tier4_contact';
+  engine.dread = clampDread(Math.max(engine.dread, 80), minDread);
+  if (engine.state !== 'Peak') {
+    transitionState(engine, 'Peak', 'tier4 contact');
+    engine.peakTargetSec = STATE_MIN_DURATION_SEC.PeakMin;
+  } else {
+    engine.peakTargetSec = Math.min(
+      engine.peakTargetSec,
+      engine.stateTimeSec + STATE_MIN_DURATION_SEC.PeakMin
+    );
+  }
+  engine.peakHadBigEvent = true;
+  engine.lastEventSummary = 'T4 contact';
+  pushEvent(engine, 'scare', `T4 contact (${threat.kind}) (-${SCARE_COSTS.tier4} tok)`);
+  emitCue(engine, 4, 'tier4_contact', 'tier4_contact', threat.x, 1.4, threat.z, {
+    contactOutcome: 'full',
+    usedWardId: null,
+    comicEffect: false,
+  });
+  updateAmbienceDuckState(engine);
+  return resolution;
+}
+
 /**
  * Advances the Dread Director by `dt` seconds (typically 0.1 s at 10 Hz).
  */
@@ -678,16 +991,29 @@ export function stepDreadDirector(
   engine: DreadDirectorEngine,
   input: DreadSignalsInput,
   dt: number
-): void {
-  if (!Number.isFinite(dt) || dt <= 0) return;
+): DreadDirectorStepResult {
+  if (!Number.isFinite(dt) || dt <= 0) {
+    return { wardResolution: null };
+  }
 
   engine.pendingCues.length = 0;
+  engine.lastContactResolution = null;
   engine.sessionTimeSec += dt;
   engine.stateTimeSec += dt;
   engine.timeSinceLastEventSec += dt;
   if (engine.hellActive) {
     engine.hellElapsedSec += dt;
   }
+  if (
+    !engine.knobs.suppressScares &&
+    engine.knobs.contactChance > 0 &&
+    !input.seated &&
+    !input.readingOrMenu
+  ) {
+    engine.activePlayWithoutT4Sec += dt;
+  }
+  const prevPlayerX = engine.lastPlayerX;
+  const prevPlayerZ = engine.lastPlayerZ;
   engine.lastPlayerX = input.playerX ?? engine.lastPlayerX;
   engine.lastPlayerZ = input.playerZ ?? engine.lastPlayerZ;
 
@@ -729,7 +1055,7 @@ export function stepDreadDirector(
   );
   engine.dread = clampDread(engine.dread + sig.netPerSec * dt, sig.minDread);
 
-  // Refill scare tokens in Unease (1 / 40s) and Stalk (1 / 25s)
+  // Refill scare tokens in Unease (1 / 40s) and Stalk (1 / 25s); pause progress in Calm/Peak/Relief.
   const refillInterval = TOKEN_REFILL_INTERVAL_SEC[engine.state];
   if (refillInterval > 0 && engine.tokens < DIRECTOR_MAX_TOKENS) {
     engine.tokenRefillSec += dt;
@@ -743,7 +1069,7 @@ export function stepDreadDirector(
     if (engine.tokens >= DIRECTOR_MAX_TOKENS) {
       engine.tokenRefillSec = 0;
     }
-  } else {
+  } else if (engine.tokens >= DIRECTOR_MAX_TOKENS) {
     engine.tokenRefillSec = 0;
   }
 
@@ -837,13 +1163,16 @@ export function stepDreadDirector(
   const scaresSuppressed = Boolean(engine.knobs.suppressScares);
   const allowHell =
     !scaresSuppressed && !input.seated && (input.canTriggerHell ?? input.canSpawnHaunting ?? true);
-  if (engine.state === 'Peak' && !engine.hellActive) {
-    tryTriggerHellEvent(engine, 'Peak', allowHell);
-  }
   const allowActiveEvents =
-    !scaresSuppressed && !engine.hellActive && (input.canSpawnHaunting ?? true) && !input.seated;
+    !scaresSuppressed &&
+    !engine.hellActive &&
+    (input.canSpawnHaunting ?? true) &&
+    !input.seated &&
+    !input.readingOrMenu;
   const allowAmbient = !engine.hellActive && (input.canSpawnHaunting ?? true);
   const moving = Boolean(input.playerMoving) && allowActiveEvents;
+  const archivistWardActive =
+    input.wards !== undefined ? hasActiveArchivistWard(input.wards) : input.archivistWardActive;
 
   stepFollowingFootsteps(engine, px, pz, playerYaw, moving, dt);
 
@@ -868,6 +1197,7 @@ export function stepDreadDirector(
       engine.state === 'Relief' ||
       reader.floor !== floor
     ) {
+      settleDeferredStillReaderCost(engine);
       engine.activeStillReader = null;
     } else {
       const fx = Math.sin(playerYaw);
@@ -889,10 +1219,11 @@ export function stepDreadDirector(
         dt,
         isSeen,
         minStopDistM: STILL_READER_MIN_DIST_M,
-        archivistWardActive: input.archivistWardActive,
+        archivistWardActive,
         canMoveTo: (nx, nz) => !isWorldBlocked(nx, nz, PLAYER_STAND_HEIGHT, baseY),
       });
       if (shouldDismissStillReader(nextReader) !== null) {
+        settleDeferredStillReaderCost(engine);
         engine.activeStillReader = null;
       } else {
         engine.activeStillReader = nextReader;
@@ -900,24 +1231,63 @@ export function stepDreadDirector(
     }
   }
 
-  let scareFiredThisTick = false;
-  if (allowActiveEvents) {
+  const wardResolution = tryResolveTier4Contact(
+    engine,
+    input,
+    px,
+    pz,
+    prevPlayerX,
+    prevPlayerZ,
+    playerYaw,
+    floor,
+    moving,
+    allowActiveEvents,
+    sig.minDread
+  );
+  let scareFiredThisTick =
+    wardResolution !== null || engine.lastContactCue !== null && engine.timeSinceLastEventSec === 0;
+
+  if (engine.state === 'Peak' && !engine.hellActive && !engine.peakHadBigEvent && !scareFiredThisTick) {
+    if (tryTriggerHellEvent(engine, 'Peak', allowHell, true)) {
+      scareFiredThisTick = true;
+    }
+  }
+
+  const allowSpawnsNow = allowActiveEvents && !engine.hellActive && !engine.peakHadBigEvent;
+  const savingForTier4 =
+    engine.knobs.contactChance > 0 &&
+    engine.sessionTimeSec + TIME_EPSILON >= FIRST_CONTACT_MIN_SESSION_SEC - 120 &&
+    cd.tier4 <= 0 &&
+    cd.postPeakContact <= 0 &&
+    engine.tokens >= 2;
+
+  if (allowSpawnsNow && !scareFiredThisTick) {
     const floorProfile = getFloorProfile(floor);
     const allowStillReaders =
       floor !== 0 &&
       (floorProfile.scareProfile.allowStillReaders || floorProfile.scareProfile.allowHangers);
+    const armStillReaderForT4 = canTriggerScare(engine, 'tier4');
     if (
       allowStillReaders &&
       engine.activeStillReader === null &&
       engine.activeHaunting === null &&
       engine.timeInRoomSec + TIME_EPSILON >= HAUNTING_ROOM_GRACE_SEC &&
-      canTriggerScare(engine, 'tier3')
+      canTriggerScare(engine, 'tier3') &&
+      (armStillReaderForT4 || !savingForTier4)
     ) {
-      scareFiredThisTick = trySpawnTier3StillReader(engine, px, pz, playerYaw, floor);
+      scareFiredThisTick = trySpawnTier3StillReader(
+        engine,
+        px,
+        pz,
+        playerYaw,
+        floor,
+        armStillReaderForT4
+      );
     }
 
     if (
       !scareFiredThisTick &&
+      !savingForTier4 &&
       engine.activeHaunting === null &&
       engine.activeStillReader === null &&
       engine.timeInRoomSec + TIME_EPSILON >= HAUNTING_ROOM_GRACE_SEC &&
@@ -926,8 +1296,16 @@ export function stepDreadDirector(
       scareFiredThisTick = trySpawnHauntingForTier(engine, 2, px, pz, playerYaw, floor);
     }
 
+    const allowTier1UnderSave =
+      !savingForTier4 ||
+      engine.tokens >= SCARE_COSTS.tier4 + 1 ||
+      (engine.state === 'Unease' &&
+        engine.tokens >= 4 &&
+        engine.sessionTimeSec < FIRST_CONTACT_MIN_SESSION_SEC);
+
     if (
       !scareFiredThisTick &&
+      allowTier1UnderSave &&
       canTriggerScare(engine, 'tier1') &&
       engine.sessionTimeSec + TIME_EPSILON >= engine.nextTier1AtSec &&
       engine.timeInRoomSec + TIME_EPSILON >= 1.5 &&
@@ -956,6 +1334,8 @@ export function stepDreadDirector(
   ) {
     triggerTier0Event(engine, px, pz, playerYaw);
   }
+
+  return { wardResolution };
 }
 
 /**
@@ -1034,14 +1414,18 @@ export function forceDirectorState(
   }
 
   if (targetState === 'Calm' || targetState === 'Relief') {
+    engine.stillReaderDeferredTier3Cost = false;
+    engine.peakHadBigEvent = false;
     engine.activeHaunting = null;
     engine.activeStillReader = null;
     engine.activeFollowingFootsteps = null;
     engine.hellActive = false;
     engine.hellElapsedSec = 0;
   } else if (targetState === 'Peak') {
+    engine.peakHadBigEvent = false;
     engine.activeFollowingFootsteps = null;
   } else {
+    engine.peakHadBigEvent = false;
     engine.hellActive = false;
     engine.hellElapsedSec = 0;
   }
@@ -1100,25 +1484,33 @@ export function canTriggerScare(engine: DreadDirectorEngine, tier: ScareTier): b
   }
 }
 
-export function canTriggerHellEvent(engine: DreadDirectorEngine, allowHell = true): boolean {
+export function canTriggerHellEvent(
+  engine: DreadDirectorEngine,
+  allowHell = true,
+  requireTokens = false
+): boolean {
   if (engine.knobs.suppressScares) return false;
   if (!allowHell || engine.hellActive) return false;
   if (engine.state !== 'Peak') return false;
   if (engine.sessionTimeSec + TIME_EPSILON < HELL_MIN_SESSION_SEC) return false;
   if (engine.cooldowns.hell > TIME_EPSILON) return false;
+  if (requireTokens && engine.tokens < SCARE_COSTS.hell) return false;
   return true;
 }
 
 function tryTriggerHellEvent(
   engine: DreadDirectorEngine,
   reason: string,
-  allowHell = true
+  allowHell = true,
+  requireTokens = false
 ): boolean {
-  if (!canTriggerHellEvent(engine, allowHell)) return false;
+  if (!canTriggerHellEvent(engine, allowHell, requireTokens)) return false;
 
   engine.hellActive = true;
   engine.hellElapsedSec = 0;
   engine.hellCount += 1;
+  engine.peakHadBigEvent = true;
+  engine.stillReaderDeferredTier3Cost = false;
   engine.activeHaunting = null;
   engine.activeStillReader = null;
   engine.activeFollowingFootsteps = null;
@@ -1288,13 +1680,14 @@ const drawerTargetOut = {
 
 function emitCue(
   engine: DreadDirectorEngine,
-  tier: 0 | 1 | 2 | 3,
+  tier: 0 | 1 | 2 | 3 | 4,
   kind: DirectorCueKind,
   eventKind:
     | Tier0EventKind
     | Tier1EventKind
     | DirectorStateCueKind
     | Tier3EventKind
+    | Tier4EventKind
     | WatcherCueKind,
   x: number,
   y: number,
@@ -1356,19 +1749,29 @@ function trySpawnTier3StillReader(
   px: number,
   pz: number,
   playerYaw: number,
-  floor = 0
+  floor = 0,
+  deferTokenSpendForContact = false
 ): boolean {
   if (!findStillReaderSpawnPosition(engine, px, pz, playerYaw, floor)) return false;
 
   const floorProfile = getFloorProfile(floor);
   const variant = pickStillReaderVariant(floorProfile.scareProfile, nextDirectorRandom(engine));
   const seed = Math.floor(nextDirectorRandom(engine) * 0xffffffff) >>> 0;
-  const ok = consumeScareBudget(
-    engine,
-    'tier3',
-    `T3 still_reader (${variant}) (-${SCARE_COSTS.tier3} tok)`
-  );
-  if (!ok) return false;
+  if (deferTokenSpendForContact) {
+    if (!canTriggerScare(engine, 'tier3')) return false;
+    engine.cooldowns.tier3 = SCARE_COOLDOWN_SEC.tier3 * engine.knobs.cooldownMultiplier;
+    engine.timeSinceLastEventSec = 0;
+    engine.stillReaderDeferredTier3Cost = true;
+    pushEvent(engine, 'scare', `T3 still_reader (${variant}) (armed T4)`);
+  } else {
+    const ok = consumeScareBudget(
+      engine,
+      'tier3',
+      `T3 still_reader (${variant}) (-${SCARE_COSTS.tier3} tok)`
+    );
+    if (!ok) return false;
+    engine.stillReaderDeferredTier3Cost = false;
+  }
 
   const baseY = floorToBaseY(floor);
   const ceilingY = baseY + WALL_HEIGHT;
@@ -1943,6 +2346,7 @@ export function dismissActiveHaunting(
 
 export function dismissActiveStillReader(engine: DreadDirectorEngine): boolean {
   if (!engine.activeStillReader) return false;
+  settleDeferredStillReaderCost(engine);
   engine.activeStillReader = null;
   return true;
 }

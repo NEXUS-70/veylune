@@ -29,6 +29,7 @@ import {
   type DreadSignalsInput,
   type HauntingDismissReason,
   type ScareIntensity,
+  type Tier4EventKind,
 } from '../lib/dreadDirector';
 import type { ActiveStillReader } from '../lib/stillReaders';
 import {
@@ -62,6 +63,7 @@ import {
   tickWardWarmth,
   warmWardsOnRelight,
   type ActiveWard,
+  type ContactResolutionOutcome,
   type ContactResolutionResult,
   type ContactScareInput,
   type WardId,
@@ -344,6 +346,10 @@ interface VeyluneState {
   directorAmbienceDuck: number;
   directorFakeoutCount: number;
   directorReliefCueCount: number;
+  directorTier4Count: number;
+  directorPitySec: number;
+  lastContactCue: Tier4EventKind | null;
+  lastContactOutcome: ContactResolutionOutcome | null;
 
   extinguishedLights: Record<string, boolean>;
   openDrawers: Record<string, boolean>;
@@ -480,6 +486,8 @@ const CUE_SUBTITLES: Partial<Record<DirectorCueKind, string>> = {
   watcher_blink: '[dry lids blink in the dark]',
   tier2_fakeout: '[a sharp exhale fades into creaking wood]',
   tier3_still_reader: '[something stands still in the aisle]',
+  tier4_contact: '[cold hands catch your sleeve in the dark]',
+  tier4_ward_saved: '[your ward flares gold and turns the dark aside]',
   peak_hush: '[the library falls dead silent]',
   relief_warm: '[warmth returns to the aisle]',
 };
@@ -488,6 +496,10 @@ function getCueSubtitle(cue: DirectorCue): string | undefined {
   if (cue.kind === 'tier3_still_reader') {
     if (cue.variant === 'seated') return '[something sits hunched in the dark]';
     if (cue.variant === 'hanging') return '[chains creak overhead]';
+  }
+  if (cue.kind === 'tier4_ward_saved') {
+    if (cue.comicEffect) return '[a ward chimes brightly—the figure pauses and waves]';
+    if (cue.contactOutcome === 'half_strength') return '[a ward cracks as it halves the blow]';
   }
   return CUE_SUBTITLES[cue.kind];
 }
@@ -633,6 +645,10 @@ export const useVeyluneStore = create<VeyluneState>((set, get) => ({
   directorAmbienceDuck: directorEngine.ambienceDuckTarget,
   directorFakeoutCount: directorEngine.fakeoutCount,
   directorReliefCueCount: directorEngine.reliefCueCount,
+  directorTier4Count: directorEngine.tier4Count,
+  directorPitySec: Math.floor(directorEngine.activePlayWithoutT4Sec),
+  lastContactCue: directorEngine.lastContactCue,
+  lastContactOutcome: directorEngine.lastContactOutcome,
 
   extinguishedLights: {},
   openDrawers: {},
@@ -813,9 +829,14 @@ export const useVeyluneStore = create<VeyluneState>((set, get) => ({
     const s = get();
     const prevDuck = s.directorAmbienceDuck;
     const prevState = s.directorState;
-    stepDreadDirector(directorEngine, signals, dt);
+    const stepRes = stepDreadDirector(directorEngine, signals, dt);
     const { openedDrawerId, subtitleText } = flushDirectorCues(s.whisperSubtitles);
     syncAmbienceDuckFromDirector(prevDuck, prevState);
+
+    const wardRes = stepRes.wardResolution;
+    const wardAbsorbed = Boolean(wardRes && wardRes.outcome !== 'full');
+    const wardsChanged = Boolean(wardAbsorbed && wardRes && wardRes.nextWards !== s.wards);
+    const nextPitySec = Math.floor(directorEngine.activePlayWithoutT4Sec);
 
     const nextSubtitle: SubtitleState | null = !s.whisperSubtitles
       ? null
@@ -860,6 +881,11 @@ export const useVeyluneStore = create<VeyluneState>((set, get) => ({
       nextAmbienceDuck === s.directorAmbienceDuck &&
       directorEngine.fakeoutCount === s.directorFakeoutCount &&
       directorEngine.reliefCueCount === s.directorReliefCueCount &&
+      directorEngine.tier4Count === s.directorTier4Count &&
+      nextPitySec === s.directorPitySec &&
+      directorEngine.lastContactCue === s.lastContactCue &&
+      directorEngine.lastContactOutcome === s.lastContactOutcome &&
+      !wardsChanged &&
       !cooldownsChanged &&
       !signalsChanged &&
       !hauntingChanged &&
@@ -895,6 +921,18 @@ export const useVeyluneStore = create<VeyluneState>((set, get) => ({
       ...(directorEngine.reliefCueCount !== s.directorReliefCueCount
         ? { directorReliefCueCount: directorEngine.reliefCueCount }
         : {}),
+      ...(directorEngine.tier4Count !== s.directorTier4Count
+        ? { directorTier4Count: directorEngine.tier4Count }
+        : {}),
+      ...(nextPitySec !== s.directorPitySec ? { directorPitySec: nextPitySec } : {}),
+      ...(directorEngine.lastContactCue !== s.lastContactCue
+        ? { lastContactCue: directorEngine.lastContactCue }
+        : {}),
+      ...(directorEngine.lastContactOutcome !== s.lastContactOutcome
+        ? { lastContactOutcome: directorEngine.lastContactOutcome }
+        : {}),
+      ...(wardsChanged && wardRes ? { wards: wardRes.nextWards } : {}),
+      ...(wardAbsorbed ? { wardPulseCount: s.wardPulseCount + 1 } : {}),
       ...(cooldownsChanged ? { directorCooldowns: nextCooldowns } : {}),
       ...(signalsChanged
         ? {
@@ -1009,6 +1047,10 @@ export const useVeyluneStore = create<VeyluneState>((set, get) => ({
       directorAmbienceDuck: 1,
       directorFakeoutCount: 0,
       directorReliefCueCount: 0,
+      directorTier4Count: 0,
+      directorPitySec: 0,
+      lastContactCue: null,
+      lastContactOutcome: null,
       activeSubtitle: null,
     });
   },

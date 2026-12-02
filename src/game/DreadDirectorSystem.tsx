@@ -37,6 +37,7 @@ export function DreadDirectorSystem() {
     seated: false,
     floor: 0,
     activeWards: 0,
+    wards: undefined,
     archivistWardActive: false,
     markedObjectDist: Infinity,
     markedObjectLineOfSight: false,
@@ -44,6 +45,7 @@ export function DreadDirectorSystem() {
     playerZ: 4,
     playerYaw: 0,
     playerMoving: false,
+    readingOrMenu: false,
     chunkX: 0,
     chunkZ: 0,
     canSpawnHaunting: true,
@@ -115,6 +117,7 @@ export function DreadDirectorSystem() {
     sig.seated = Boolean(state.seatedChair);
     sig.floor = state.currentFloor;
     sig.activeWards = warmWards;
+    sig.wards = state.wards;
     sig.archivistWardActive = hasArchivistWard;
     sig.markedObjectDist = Infinity;
     sig.markedObjectLineOfSight = false;
@@ -122,6 +125,7 @@ export function DreadDirectorSystem() {
     sig.playerZ = camera.position.z;
     sig.playerYaw = yaw;
     sig.playerMoving = !state.seatedChair && (state.isSprinting || movedDist > 0.03);
+    sig.readingOrMenu = false;
     sig.chunkX = cx;
     sig.chunkZ = cz;
     sig.canSpawnHaunting = !state.seatedChair && !state.hellActive;
