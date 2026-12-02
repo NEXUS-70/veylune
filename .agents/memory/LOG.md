@@ -84,3 +84,5 @@
 2026-12-02 | 2.15 | src/lib/firstFifteen.ts, src/lib/lore.ts, src/lib/dreadDirector.ts, src/lib/supabase.ts, src/game/InfiniteLibrary.tsx, src/game/PlayerController.tsx, src/store/useVeyluneStore.ts, src/routes/index.tsx, .agents/memory/PROGRESS.md, .agents/memory/LOG.md, .agents/memory/CODEMAP.md | Scripted first 15 min: in-voice controls note in (0,0), spectacles->ward_elara+Page 1+addressed letter, (1,0) Act I/II stair fork placeholder & plaque, contact grace >=900s
 
 2026-12-02 | 2.16 | supabase/migrations/20261202_01_player_progress.sql, src/lib/progressPersistence.ts, src/store/useVeyluneStore.ts, src/routes/index.tsx, .agents/memory/CODEMAP.md, .agents/memory/LOG.md | Progress persistence SQL migration (RLS auth.uid()=user_id, pending USER run) + anonymous session & localStorage sync for Ledger/wards/read letters
+
+2026-12-02 | GATE 2 | .agents/memory/PROGRESS.md, .agents/memory/LOG.md | GATE 2 PASSED: tsc=0, vite build ok (7.75s+1.61s), 60 anchors valid, 141/141 distinct across 100 rooms, live F3=203 draws 4/4 lights 0 console errors

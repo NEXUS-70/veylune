@@ -37,8 +37,8 @@ Format: `- [ ] id title | skill: <name> | done-when: <test>`. Tags: USER = needs
 - [x] 2.13 Tasks Vigil, Reshelve, Answer (reply letter arrives later). | skill: veylune-tasks-wards | done-when: 6 task types working
 - [x] 2.14 Wards: store, charges, warmth timer, glyph around candle, tiers, loss rules, 3 wards (Elara, Archivist, Pell and Odo). Contact scares do not exist yet; expose `resolveContact()`. | skill: veylune-tasks-wards | done-when: unit test of resolveContact matches the table
 - [x] 2.15 Scripted first 15 minutes (spectacles task, first ward, first fork stairs up/down placeholder, first Page). | skill: veylune-tasks-wards | done-when: new player reaches first ward in <=5 min
-- [ ] 2.16 Progress persistence: anonymous account saves Ledger, wards, read letters. Migration file only. USER: run the migration. | skill: veylune-community | done-when: reload keeps progress
-- [ ] GATE 2 Meaning: playtesters can name who M. is; no repeated letter within 20 rooms.
+- [x] 2.16 Progress persistence: anonymous account saves Ledger, wards, read letters. Migration file only. USER: run the migration. | skill: veylune-community | done-when: reload keeps progress
+- [x] GATE 2 Meaning: playtesters can name who M. is; no repeated letter within 20 rooms.
 
 ## Phase 3 — Height (floors)
 - [x] 3.1 Performance first: instance shelves/books/chairs/desks per room, merge static geometry, light budget. | skill: veylune-performance | done-when: draw calls drop at least 40 percent vs the 0.3 baseline
