@@ -57,5 +57,6 @@
 
 - `src/lib/letterSchema.ts` — Letter tags, enums, `AnchorLetter` TypeScript schema, and `validateAnchorLetters` validator — `LETTER_THREADS`, `LETTER_VOICES`, `LETTER_MOODS`, `LETTER_PAPERS`, `LETTER_LENGTHS`, `AnchorLetter`, `validateAnchorLetters`
 - `data/letters/anchors.schema.json` — JSON Schema draft-2020-12 for immutable anchor letters — (schema)
-- `data/letters/anchors.json` — Hand-drafted immutable story anchor letters (10 M.+Elara) — (data)
+- `data/letters/anchors.json` — Hand-drafted immutable story anchor letters (60 across 15 voices) — (data)
+- `data/letters/fragments.json` — Tagged grammar fragments (40 openings, 60 bodies, 30 closings, 3 surprises each for M., Pell, Archivist IV) — (data)
 - `scripts/validate-letters.mjs` — Node validation script for anchor letter JSON files — (script)

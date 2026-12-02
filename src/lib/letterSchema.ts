@@ -184,3 +184,149 @@ export function validateAnchorLetters(records: unknown): string[] {
 
   return errors;
 }
+
+export const GRAMMAR_VOICES = ['M.', 'Pell', 'Archivist IV'] as const;
+export type GrammarVoice = (typeof GRAMMAR_VOICES)[number];
+
+export interface GrammarFragment {
+  id: string;
+  mood: LetterMood;
+  intensity: 0 | 1 | 2 | 3;
+  floorMin: number;
+  floorMax: number;
+  text: string;
+  slots?: string[];
+}
+
+export interface VoiceGrammarDeck {
+  voice: GrammarVoice;
+  thread: LetterThread;
+  defaultPaper: LetterPaper;
+  openings: GrammarFragment[];
+  bodies: GrammarFragment[];
+  closings: GrammarFragment[];
+  surprises: GrammarFragment[];
+}
+
+export interface GrammarFragmentsFile {
+  version: number;
+  slots: {
+    object: string[];
+    place: string[];
+    figure: string[];
+  };
+  voices: Record<GrammarVoice, VoiceGrammarDeck>;
+}
+
+function validateFragmentList(
+  list: unknown,
+  label: string,
+  minCount: number,
+  seenIds: Set<string>,
+  errors: string[]
+): void {
+  if (!Array.isArray(list)) {
+    errors.push(`${label}: expected array`);
+    return;
+  }
+  if (list.length < minCount) {
+    errors.push(`${label}: expected at least ${minCount} items, got ${list.length}`);
+  }
+  list.forEach((raw, idx) => {
+    const p = `${label}[${idx}]`;
+    if (!raw || typeof raw !== 'object') {
+      errors.push(`${p}: expected object`);
+      return;
+    }
+    const r = raw as Record<string, unknown>;
+    if (typeof r.id !== 'string' || !r.id.trim()) {
+      errors.push(`${p}: invalid id`);
+    } else if (seenIds.has(r.id)) {
+      errors.push(`${p}: duplicate id "${r.id}"`);
+    } else {
+      seenIds.add(r.id);
+    }
+    if (!LETTER_MOODS.includes(r.mood as LetterMood)) {
+      errors.push(`${p}: invalid mood "${String(r.mood)}"`);
+    }
+    if (
+      typeof r.intensity !== 'number' ||
+      !Number.isInteger(r.intensity) ||
+      r.intensity < 0 ||
+      r.intensity > 3
+    ) {
+      errors.push(`${p}: intensity must be 0..3`);
+    }
+    if (typeof r.floorMin !== 'number' || !Number.isInteger(r.floorMin)) {
+      errors.push(`${p}: floorMin must be integer`);
+    }
+    if (typeof r.floorMax !== 'number' || !Number.isInteger(r.floorMax)) {
+      errors.push(`${p}: floorMax must be integer`);
+    }
+    if (
+      typeof r.floorMin === 'number' &&
+      typeof r.floorMax === 'number' &&
+      r.floorMin > r.floorMax
+    ) {
+      errors.push(`${p}: floorMin > floorMax`);
+    }
+    if (typeof r.text !== 'string' || !r.text.trim()) {
+      errors.push(`${p}: empty text`);
+    }
+    if (r.slots !== undefined && (!Array.isArray(r.slots) || r.slots.some((s) => typeof s !== 'string'))) {
+      errors.push(`${p}: slots must be string[]`);
+    }
+  });
+}
+
+export function validateGrammarFragments(data: unknown): string[] {
+  const errors: string[] = [];
+  if (!data || typeof data !== 'object') {
+    return ['fragments root must be an object'];
+  }
+  const root = data as Record<string, unknown>;
+  if (typeof root.version !== 'number') {
+    errors.push('fragments.version must be a number');
+  }
+  const slots = root.slots as Record<string, unknown> | undefined;
+  if (!slots || typeof slots !== 'object') {
+    errors.push('fragments.slots missing');
+  } else {
+    for (const k of ['object', 'place', 'figure']) {
+      if (!Array.isArray(slots[k]) || (slots[k] as unknown[]).length < 4) {
+        errors.push(`fragments.slots.${k} must have at least 4 entries`);
+      }
+    }
+  }
+  const voices = root.voices as Record<string, unknown> | undefined;
+  if (!voices || typeof voices !== 'object') {
+    errors.push('fragments.voices missing');
+    return errors;
+  }
+
+  const seenIds = new Set<string>();
+  for (const voiceName of GRAMMAR_VOICES) {
+    const deck = voices[voiceName] as Record<string, unknown> | undefined;
+    if (!deck || typeof deck !== 'object') {
+      errors.push(`voices["${voiceName}"] missing`);
+      continue;
+    }
+    if (deck.voice !== voiceName) {
+      errors.push(`voices["${voiceName}"].voice mismatch`);
+    }
+    if (!LETTER_THREADS.includes(deck.thread as LetterThread)) {
+      errors.push(`voices["${voiceName}"].thread invalid`);
+    }
+    if (!LETTER_PAPERS.includes(deck.defaultPaper as LetterPaper)) {
+      errors.push(`voices["${voiceName}"].defaultPaper invalid`);
+    }
+    validateFragmentList(deck.openings, `${voiceName}.openings`, 40, seenIds, errors);
+    validateFragmentList(deck.bodies, `${voiceName}.bodies`, 60, seenIds, errors);
+    validateFragmentList(deck.closings, `${voiceName}.closings`, 30, seenIds, errors);
+    if (deck.surprises !== undefined) {
+      validateFragmentList(deck.surprises, `${voiceName}.surprises`, 1, seenIds, errors);
+    }
+  }
+
+  return errors;
+}

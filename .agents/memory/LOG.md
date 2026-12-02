@@ -46,3 +46,25 @@
 2026-12-02 | 2.6 | data/letters/anchors.json, .agents/memory/PROGRESS.md, .agents/memory/LOG.md | Added 10 anchors batch E (4 Ines, 2 Wren, 4 N.; 50 total); needs human curation
 
 2026-12-02 | 2.7 | data/letters/anchors.json, .agents/memory/PROGRESS.md, .agents/memory/LOG.md | Added 10 anchors batch F (3 L.K., 4 The Binder, 3 The Seventh Scribe; 60 total across 15 voices); needs human curation
+
+2026-12-02 | 2.8 | data/letters/fragments.json, src/lib/letterSchema.ts, scripts/validate-letters.mjs, .agents/memory/PROGRESS.md, .agents/memory/LOG.md | Validated 3 voices (M., Pell, Archivist IV: 40 openings, 60 bodies, 30 closings, 3 surprises each = 72,000 combos/voice); needs human curation. Sample 20 letters:
+  1. [M.] The corridor clock ticked backward twice before stopping. The books on row three carry yesterday's soot even though no lamp has stood beneath them since winter. Which of us extinguished the lamp in the north aisle?
+  2. [Pell] I sat alone on the bench until the tea turned bitter. For an hour I talked to an empty velvet armchair pretending Odo was simply stubbornly silent. Did he leave any chalk marks past the fourth arch?
+  3. [Archivist IV] Two eyes glinting past ten meters rarely survive a steady glance. Still Readers advance only while unseen; keep them framed in peripheral light if you must pass. Compare this floor against your notes from floor zero.
+  4. [M.] I mistook a closed shutter for morning. I remember the quiet clink of your teacup better than any sermon preached here. Will you forgive a man who packed his coat too soon?
+  5. [Pell] I waved at a clerk without a lamp thinking it was Odo in his winter coat. I spotted a clerk without a lamp leaning over the rail, listening without breathing. How many dictionaries does it take to prop one crooked desk?
+  6. [Archivist IV] A ward glyph dims around the flame minutes before its warmth gives out. Standing inside a room with at least one lit sconce lowers dread steadily, whereas dark hallways push pulse upward. Should I fail to sign entry five, look near floor minus three.
+  7. [M.] I write on the margin of an old timetable. I walked six galleries calling only your initials, and each echo came back smaller. Until the thirteenth hour settles, I wait here.
+  8. [Pell] Whoever invented three-story ladders forgot clerks have knees. Only one scarf hung from the brass hook where two coats usually dry. Wait—did that bookshelf just clear its throat?
+  9. [Archivist IV] Most clerks lose their nerve three minutes before reaching a lit chair. Do not stare blindly into dark corners while ignoring what creeps behind your shoulder. Relight a sconce for whoever walks behind you.
+  10. [M.] The Keeper stamped my cuff instead of my pass. Had I reached the stair two minutes sooner, neither of us would have feared the roof. When you are ready to step outside, blow once on the wick.
+  11. [Pell] Official bulletin: the shelf labeled 'Short Essays' weighs forty stone. A page fluttered across the corner sconce like a moth and landed face-down in wet soot. Why do the chairs keep facing the corners when we leave?
+  12. [Archivist IV] Field memo, fourth revision: check the brass sconces before crossing. Roughly one in five apparitions is pure breath and draft—noise without substance meant to bait a sprint. Treat every false wind as a reminder to slow down.
+  13. [M.] My ink froze along the nib halfway through the date. I tried to rewrite my apology in plainer ink, yet the nib caught on every honest phrase. With every courtesy I failed to speak aloud, M.
+  14. [Pell] Written quickly on the back of a laundry bill. My peppermint tin rattled empty on floor minus two, and nothing sweet grew down there. May your pocket never run short of peppermint or wax.
+  15. [Archivist IV] A book fell from row five behind me while every shelf stood level. Archivist I wrote only one line before disappearing: 'Never snuff the hearth alone.' Keep your flame high and your heels quiet.
+  16. [M.] Keep the flame steady before reading the postscript. The silver nib scratched through the page where my hand trembled. Carry the brass spectacles safely to the upper desk.
+  17. [Pell] If you spot a chipped tea saucer, Odo cannot be more than two rooms off. I left a chipped tea saucer at the south gallery so whoever follows us does not have to grope around the desk. Have you seen a short clerk muttering about commas?
+  18. [Archivist IV] Observation 14: the air near the clock landing drops four degrees after midnight. Crouching halves stride speed and shields the flame, letting you slip under low fallen beams. Pace your sprint; breath sells your position faster than light.
+  19. [M.] I kept your seat clear beside the south window. All six scribes looked down at their sleeves when your name was read aloud. Did you hear the book fall on row three?
+  20. [Pell] Do not take the east stairs when the sconces flicker green. I dropped my matchbox down the Well and listened four seconds before it whispered against stone. Will you look out for a grey scarf along the rail?
