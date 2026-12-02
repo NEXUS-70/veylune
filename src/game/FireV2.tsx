@@ -2,11 +2,12 @@ import { useEffect, useMemo, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { setFireAudioSource } from '../audio/audioEngine';
-import { getFireQualityConfig, sampleFireNoise } from '../lib/fireQuality';
+import { getFireQualityConfig, isFireV2ActiveAt, sampleFireNoise } from '../lib/fireQuality';
 import { getFloorProfile } from '../lib/floorProfile';
 import { computeHellVisualState } from '../lib/hellSetPiece';
 import { WALL_HEIGHT } from '../lib/world';
 import { useVeyluneStore } from '../store/useVeyluneStore';
+import { GeoCollector, normalizeForMerge } from './geometryUtils';
 
 const MAX_EMBERS = 220;
 const MAX_SMOKE = 12;
@@ -91,24 +92,26 @@ const HERO_FLAME_FRAG = /* glsl */ `
     if (tFar <= tNear) discard;
 
     float stepSize = (tFar - tNear) / float(uSteps);
+    float dither = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
     vec3 accumColor = vec3(0.0);
     float accumAlpha = 0.0;
 
     for (int i = 0; i < 14; i++) {
       if (i >= uSteps || accumAlpha > 0.96) break;
-      float t = tNear + (float(i) + 0.5) * stepSize;
+      float t = tNear + (float(i) + dither) * stepSize;
       vec3 p = vCamLocal + rayDir * t;
 
       float h = clamp(p.y / 1.4, 0.0, 1.0);
       float taper = mix(0.42, 0.08, pow(h, 0.85));
       float rDist = length(p.xz) / max(0.04, taper);
 
-      // Slow swirl at base root, stretched upward licks toward tips
-      float riseSpeed = mix(1.4, 3.3, h);
-      vec3 np = vec3(p.x * 3.1, p.y * 2.2 - uTime * riseSpeed, p.z * 3.1);
+      // Constant upward scroll prevents time-dependent vertical noise compression
+      float stretchY = mix(2.4, 1.5, h);
+      vec3 np = vec3(p.x * 3.2, p.y * stretchY - uTime * 1.9, p.z * 3.2);
       float n = fbm3(np);
 
-      float density = smoothstep(1.05, 0.12, rDist + (n - 0.5) * 0.95);
+      float edgeSoft = smoothstep(0.5, 0.22, max(abs(p.x), abs(p.z)));
+      float density = smoothstep(1.05, 0.12, rDist + (n - 0.5) * 0.95) * edgeSoft;
       density *= smoothstep(0.0, 0.10, h) * (1.0 - smoothstep(0.55, 1.0, h));
 
       if (density > 0.01) {
@@ -149,7 +152,7 @@ const HAZE_FRAG = /* glsl */ `
     float dx = (vUv.x - 0.5) * 2.0;
     float fadeX = smoothstep(1.0, 0.15, abs(dx));
     float fadeY = smoothstep(0.0, 0.25, vUv.y) * smoothstep(1.0, 0.25, vUv.y);
-    float ripple = 0.5 + 0.5 * sin(vUv.y * 28.0 - uTime * 9.0 + sin(vUv.x * 11.0 + uTime * 3.0));
+    float ripple = 0.5 + 0.5 * sin(vUv.y * 7.5 - uTime * 4.8 + cos(vUv.x * 9.0 + uTime * 2.3) * 1.6);
     float alpha = fadeX * fadeY * (0.04 + 0.06 * ripple);
     if (alpha < 0.008) discard;
     gl_FragColor = vec4(vec3(0.95, 0.56, 0.28), alpha);
@@ -223,8 +226,7 @@ export function FireV2() {
 
   const floorProfile = useMemo(() => getFloorProfile(currentFloor), [currentFloor]);
   const isBurnFloor = floorProfile.rule === 'Burn';
-  const showHearthAtOrigin = currentFloor === 0 && Math.abs(cx) <= 1 && Math.abs(cz) <= 1;
-  const fireActive = hellActive || isBurnFloor || showHearthAtOrigin;
+  const fireActive = isFireV2ActiveAt(floorProfile.rule, currentFloor, cx, cz, hellActive);
 
   const fireAnchor: [number, number, number] = useMemo(() => {
     if (hellActive) return [camera.position.x, currentFloor * WALL_HEIGHT + 0.1, camera.position.z];
@@ -361,8 +363,15 @@ export function FireV2() {
   );
 
   const brazierAssets = useMemo(() => {
-    const basin = new THREE.CylinderGeometry(0.46, 0.32, 0.24, 10);
-    const stand = new THREE.CylinderGeometry(0.14, 0.24, 0.5, 8);
+    const basinRaw = new THREE.CylinderGeometry(0.46, 0.32, 0.24, 10);
+    const standRaw = new THREE.CylinderGeometry(0.14, 0.24, 0.5, 8);
+    const basinNorm = normalizeForMerge(basinRaw);
+    const standNorm = normalizeForMerge(standRaw);
+    const col = new GeoCollector();
+    col.addTRS(basinNorm, 0, 0, 0);
+    col.addTRS(standNorm, 0, -0.24, 0);
+    const body = col.build()!;
+    standNorm.dispose();
     const iron = new THREE.MeshStandardMaterial({
       color: '#1b1822',
       metalness: 0.72,
@@ -374,7 +383,7 @@ export function FireV2() {
       emissiveIntensity: 1.35,
       roughness: 0.85,
     });
-    return { basin, stand, iron, coal };
+    return { body, coalGeo: basinNorm, iron, coal };
   }, []);
 
   useEffect(() => {
@@ -396,8 +405,8 @@ export function FireV2() {
       smokeMat.dispose();
       emberBuffers.dispose();
       emberMat.dispose();
-      brazierAssets.basin.dispose();
-      brazierAssets.stand.dispose();
+      brazierAssets.body.dispose();
+      brazierAssets.coalGeo.dispose();
       brazierAssets.iron.dispose();
       brazierAssets.coal.dispose();
       flakeGeo.dispose();
@@ -516,12 +525,11 @@ export function FireV2() {
 
   return (
     <group ref={rootRef} position={fireAnchor} scale={fireScale}>
-      {/* Wrought-iron origin/hearth vigil brazier bowl */}
+      {/* Wrought-iron origin/hearth vigil brazier bowl (merged basin+stand) */}
       {!hellActive && (
         <group position={[0, -0.1, 0]}>
-          <mesh geometry={brazierAssets.basin} material={brazierAssets.iron} />
-          <mesh position={[0, 0.08, 0]} scale={[0.82, 0.35, 0.82]} geometry={brazierAssets.basin} material={brazierAssets.coal} />
-          <mesh position={[0, -0.24, 0]} geometry={brazierAssets.stand} material={brazierAssets.iron} />
+          <mesh geometry={brazierAssets.body} material={brazierAssets.iron} />
+          <mesh position={[0, 0.08, 0]} scale={[0.82, 0.35, 0.82]} geometry={brazierAssets.coalGeo} material={brazierAssets.coal} />
         </group>
       )}
 
@@ -542,12 +550,14 @@ export function FireV2() {
         frustumCulled={false}
       />
 
-      {/* Glowing burning paper flakes drifting above fire */}
-      <instancedMesh
-        ref={flakeMeshRef}
-        args={[flakeGeo, flakeMat, 24]}
-        frustumCulled={false}
-      />
+      {/* Glowing burning paper flakes drifting above Burn-floor/Hell flames */}
+      {(isBurnFloor || hellActive) && (
+        <instancedMesh
+          ref={flakeMeshRef}
+          args={[flakeGeo, flakeMat, 24]}
+          frustumCulled={false}
+        />
+      )}
 
       {/* Refracting heat haze shimmer above flames (disabled on Low preset or photosensitivity mode) */}
       {config.hazeEnabled && !photosensitivityMode && (

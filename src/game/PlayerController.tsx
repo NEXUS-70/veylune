@@ -1,6 +1,5 @@
 import { useEffect, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
-import { PointerLockControls } from '@react-three/drei';
 import * as THREE from 'three';
 import {
   WALL_HEIGHT,
@@ -122,8 +121,11 @@ function syncStaminaBreathAndNoise(
 }
 
 export function PlayerController() {
-  const { camera, scene } = useThree();
+  const { camera, scene, gl } = useThree();
   const keysRef = useRef<Set<string>>(new Set());
+  const draggingLookRef = useRef(false);
+  const wasNativeLockedRef = useRef(false);
+  const lookEulerRef = useRef(new THREE.Euler(0, 0, 0, 'YXZ'));
 
   const velocityXZ = useRef(new THREE.Vector2(0, 0));
   const velocityY = useRef(0);
@@ -370,9 +372,17 @@ export function PlayerController() {
 
       if (e.code === 'Escape') {
         if (state.navigatorOpen) state.setNavigatorOpen(false);
-        if (state.settingsOpen) state.setSettingsOpen(false);
-        if (state.ledgerOpen) state.setLedgerOpen(false);
-        if (state.openBook) state.closeBook();
+        else if (state.settingsOpen) state.setSettingsOpen(false);
+        else if (state.ledgerOpen) state.setLedgerOpen(false);
+        else if (state.openBook) state.closeBook();
+        else if (state.isPointerLocked && !document.pointerLockElement) {
+          keysRef.current.clear();
+          velocityXZ.current.set(0, 0);
+          noiseStateRef.current.current = 0;
+          noiseStateRef.current.spike = 0;
+          state.setNoise(0);
+          state.setPointerLocked(false);
+        }
         return;
       }
 
@@ -388,20 +398,6 @@ export function PlayerController() {
       }
 
       const code = e.code;
-      keysRef.current.add(code);
-
-      if (!state.isPointerLocked) return;
-
-      if (code === 'KeyF') {
-        state.toggleCandle();
-        return;
-      }
-
-      if (code === 'KeyE') {
-        triggerInteract();
-        return;
-      }
-
       if (code === 'KeyG') {
         keysRef.current.clear();
         state.setNavigatorOpen(true);
@@ -417,6 +413,20 @@ export function PlayerController() {
       if (code === 'KeyL') {
         keysRef.current.clear();
         state.setLedgerOpen(true);
+        return;
+      }
+
+      keysRef.current.add(code);
+
+      if (!state.isPointerLocked) return;
+
+      if (code === 'KeyF') {
+        state.toggleCandle();
+        return;
+      }
+
+      if (code === 'KeyE') {
+        triggerInteract();
         return;
       }
 
@@ -524,21 +534,78 @@ export function PlayerController() {
     };
 
     const onMouseDown = (e: MouseEvent) => {
+      if (e.button === 0) {
+        const state = useVeyluneStore.getState();
+        if (state.isPointerLocked && !document.pointerLockElement) {
+          draggingLookRef.current = true;
+        }
+      }
       if (e.button === 2) {
         e.preventDefault();
         triggerInteract();
       }
     };
 
+    const onMouseUp = () => {
+      draggingLookRef.current = false;
+    };
+
+    const onMouseMove = (e: MouseEvent) => {
+      const state = useVeyluneStore.getState();
+      if (
+        !state.isPointerLocked ||
+        state.readingLetter ||
+        state.openBook ||
+        state.placementDraft ||
+        state.navigatorOpen ||
+        state.settingsOpen ||
+        state.ledgerOpen
+      ) {
+        return;
+      }
+      const nativeLocked = document.pointerLockElement === gl.domElement;
+      if (!nativeLocked && !draggingLookRef.current) return;
+      const sens = nativeLocked ? 0.0022 : 0.0042;
+      lookEulerRef.current.setFromQuaternion(camera.quaternion, 'YXZ');
+      lookEulerRef.current.y -= e.movementX * sens;
+      lookEulerRef.current.x = Math.max(
+        -Math.PI / 2 + 0.06,
+        Math.min(Math.PI / 2 - 0.06, lookEulerRef.current.x - e.movementY * sens)
+      );
+      camera.quaternion.setFromEuler(lookEulerRef.current);
+    };
+
+    const onPointerLockChange = () => {
+      const locked = document.pointerLockElement === gl.domElement;
+      if (locked) {
+        wasNativeLockedRef.current = true;
+        setPointerLocked(true);
+      } else if (wasNativeLockedRef.current) {
+        wasNativeLockedRef.current = false;
+        keysRef.current.clear();
+        velocityXZ.current.set(0, 0);
+        noiseStateRef.current.current = 0;
+        noiseStateRef.current.spike = 0;
+        useVeyluneStore.getState().setNoise(0);
+        setPointerLocked(false);
+      }
+    };
+
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('keyup', onKeyUp);
     window.addEventListener('mousedown', onMouseDown);
+    window.addEventListener('mouseup', onMouseUp);
+    document.addEventListener('mousemove', onMouseMove);
+    document.addEventListener('pointerlockchange', onPointerLockChange);
     return () => {
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
       window.removeEventListener('mousedown', onMouseDown);
+      window.removeEventListener('mouseup', onMouseUp);
+      document.removeEventListener('mousemove', onMouseMove);
+      document.removeEventListener('pointerlockchange', onPointerLockChange);
     };
-  }, [camera, scene]);
+  }, [camera, scene, gl, setPointerLocked]);
 
   useFrame((_, delta) => {
     camera.getWorldDirection(listenerForward.current);
@@ -571,6 +638,24 @@ export function PlayerController() {
 
     const dt = Math.min(delta, 0.05);
     const keys = keysRef.current;
+
+    if (
+      keys.has('ArrowLeft') ||
+      keys.has('ArrowRight') ||
+      keys.has('ArrowUp') ||
+      keys.has('ArrowDown')
+    ) {
+      lookEulerRef.current.setFromQuaternion(camera.quaternion, 'YXZ');
+      if (keys.has('ArrowLeft')) lookEulerRef.current.y += 1.8 * dt;
+      if (keys.has('ArrowRight')) lookEulerRef.current.y -= 1.8 * dt;
+      if (keys.has('ArrowUp')) {
+        lookEulerRef.current.x = Math.min(Math.PI / 2 - 0.06, lookEulerRef.current.x + 1.2 * dt);
+      }
+      if (keys.has('ArrowDown')) {
+        lookEulerRef.current.x = Math.max(-Math.PI / 2 + 0.06, lookEulerRef.current.x - 1.2 * dt);
+      }
+      camera.quaternion.setFromEuler(lookEulerRef.current);
+    }
 
     if (state.seatedChair) {
       if (keys.has('KeyW') || keys.has('KeyS') || keys.has('KeyA') || keys.has('KeyD')) {
@@ -875,17 +960,5 @@ export function PlayerController() {
     state.setHoveredBookSlot(bookSlot);
   });
 
-  return (
-    <PointerLockControls
-      onLock={() => setPointerLocked(true)}
-      onUnlock={() => {
-        keysRef.current.clear();
-        velocityXZ.current.set(0, 0);
-        noiseStateRef.current.current = 0;
-        noiseStateRef.current.spike = 0;
-        useVeyluneStore.getState().setNoise(0);
-        setPointerLocked(false);
-      }}
-    />
-  );
+  return null;
 }

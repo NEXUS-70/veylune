@@ -46,3 +46,18 @@ export function sampleFireNoise(t: number): number {
   const crackle = 0.5 + 0.5 * Math.sin(t * 16.3 + Math.sin(t * 5.2));
   return slow * 0.45 + mid * 0.35 + crackle * 0.2;
 }
+
+/** Shared FireV2 active check so room dynamic lights yield a slot within the 4-light budget. */
+export function isFireV2ActiveAt(
+  floorRule: string,
+  floorNumber: number,
+  cx: number,
+  cz: number,
+  hellActive: boolean
+): boolean {
+  return (
+    hellActive ||
+    floorRule === 'Burn' ||
+    (floorNumber === 0 && Math.abs(cx) <= 1 && Math.abs(cz) <= 1)
+  );
+}

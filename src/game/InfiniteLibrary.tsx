@@ -19,6 +19,7 @@ import {
   getStreamedRoomKeys,
 } from '../lib/stairs';
 import { getFloorProfile, isStandingLightOffByFloorRule } from '../lib/floorProfile';
+import { isFireV2ActiveAt } from '../lib/fireQuality';
 import { getEchoRoomAt, getSeventhFloorLandmark } from '../lib/landmarks';
 import { getDreamTextures } from './textures';
 import { getSharedFlameGeometry, getSharedWorldFlameMaterial, sampleCandleFlicker } from './FlameShader';
@@ -525,61 +526,6 @@ function DrawerContents({
   );
 }
 
-function GrandChandelier({
-  lightId,
-  floor,
-  ironMat,
-}: {
-  lightId: string;
-  floor: number;
-  ironMat: THREE.MeshStandardMaterial;
-}) {
-  const isOff = useVeyluneStore((s) =>
-    isStandingLightOffByFloorRule(lightId, floor, s.extinguishedLights ?? {})
-  );
-  const swayRef = useRef<THREE.Group>(null);
-  const flamesRef = useRef<THREE.InstancedMesh>(null);
-  const phase = useMemo(() => (lightId.charCodeAt(0) * 1.3 + lightId.length) % 6.28, [lightId]);
-
-  const flameGeo = useMemo(() => getSharedFlameGeometry(), []);
-  const flameMat = useMemo(() => getSharedWorldFlameMaterial(), []);
-
-  useEffect(() => {
-    const mesh = flamesRef.current;
-    if (!mesh) return;
-    const matrices = CHANDELIER_ASSETS.flameMatrices;
-    for (let i = 0; i < matrices.length; i++) {
-      mesh.setMatrixAt(i, matrices[i]);
-    }
-    mesh.instanceMatrix.needsUpdate = true;
-    mesh.computeBoundingSphere();
-  }, []);
-
-  useFrame(({ clock }) => {
-    if (!swayRef.current) return;
-    const t = clock.getElapsedTime();
-    swayRef.current.rotation.z = Math.sin(t * 0.45 + phase) * 0.012;
-    swayRef.current.rotation.x = Math.cos(t * 0.37 + phase) * 0.009;
-  });
-
-  return (
-    <group position={[0, WALL_HEIGHT, 0]}>
-      <group ref={swayRef}>
-        <mesh geometry={CHANDELIER_ASSETS.ironGeo} material={ironMat} raycast={NO_RAYCAST} />
-        <mesh geometry={CHANDELIER_ASSETS.goldGeo} material={MAT_ANTIQUE_GOLD} raycast={NO_RAYCAST} />
-        <mesh geometry={CHANDELIER_ASSETS.waxGeo} material={MAT_IVORY_WAX} raycast={NO_RAYCAST} />
-        <mesh geometry={CHANDELIER_ASSETS.crystalGeo} material={MAT_CRYSTAL} raycast={NO_RAYCAST} />
-        <instancedMesh
-          ref={flamesRef}
-          args={[flameGeo, flameMat, CHANDELIER_ASSETS.flameMatrices.length]}
-          visible={!isOff}
-          raycast={NO_RAYCAST}
-        />
-      </group>
-    </group>
-  );
-}
-
 /** Smoothly slides forward without blocking raycasts (eliminates book hover flicker) */
 function AnimatedHoveredBook({
   side,
@@ -1071,6 +1017,15 @@ function buildChunkData(layout: ChunkLayout, paintingCount: number): BuiltChunkD
   };
 
   if (hasChandelier) {
+    const chandelierMat = new THREE.Matrix4().makeTranslation(0, WALL_HEIGHT, 0);
+    ironCol.addMatrix(CHANDELIER_ASSETS.ironGeo, chandelierMat);
+    goldCol.addMatrix(CHANDELIER_ASSETS.goldGeo, chandelierMat);
+    waxCol.addMatrix(CHANDELIER_ASSETS.waxGeo, chandelierMat);
+    const flamePos = new THREE.Vector3();
+    for (let i = 0; i < CHANDELIER_ASSETS.flameMatrices.length; i++) {
+      flamePos.setFromMatrixPosition(CHANDELIER_ASSETS.flameMatrices[i]);
+      pushFlame(`${key}_chandelier`, flamePos.x, flamePos.y, flamePos.z, i < 10 ? 1.05 : 0.92, chandelierMat);
+    }
     pushLightHit(
       `${key}_chandelier`,
       0,
@@ -1898,14 +1853,11 @@ const ChunkModule = memo(function ChunkModule({
       )}
 
       {layout.hasChandelier && (
-        <GrandChandelier
-          lightId={
-            layout.floor === 0
-              ? `${layout.cx}_${layout.cz}_chandelier`
-              : `${layout.cx}_f${layout.floor}_${layout.cz}_chandelier`
-          }
-          floor={layout.floor}
-          ironMat={mats.iron}
+        <mesh
+          position={[0, WALL_HEIGHT, 0]}
+          geometry={CHANDELIER_ASSETS.crystalGeo}
+          material={MAT_CRYSTAL}
+          raycast={NO_RAYCAST}
         />
       )}
 
@@ -2023,6 +1975,7 @@ function ActiveRoomLightingAndMysteries() {
   const { camera } = useThree();
   const [cx, cz] = useVeyluneStore((s) => s.currentChunk);
   const currentFloor = useVeyluneStore((s) => s.currentFloor);
+  const hellActiveStore = useVeyluneStore((s) => s.hellActive);
   const extinguished = useVeyluneStore((s) => s.extinguishedLights ?? {});
   const seatedChair = useVeyluneStore((s) => s.seatedChair);
   const candleLit = useVeyluneStore((s) => s.candleLit);
@@ -2195,6 +2148,7 @@ function ActiveRoomLightingAndMysteries() {
   });
 
   const floorProfile = useMemo(() => getFloorProfile(currentFloor), [currentFloor]);
+  const fireActive = isFireV2ActiveAt(floorProfile.rule, currentFloor, cx, cz, hellActiveStore);
 
   return (
     <>
@@ -2205,13 +2159,15 @@ function ActiveRoomLightingAndMysteries() {
         distance={22}
         decay={2}
       />
-      <pointLight
-        ref={lightBRef}
-        color={floorProfile.colors.lightHex}
-        intensity={0}
-        distance={13}
-        decay={2}
-      />
+      {!fireActive && (
+        <pointLight
+          ref={lightBRef}
+          color={floorProfile.colors.lightHex}
+          intensity={0}
+          distance={13}
+          decay={2}
+        />
+      )}
     </>
   );
 }

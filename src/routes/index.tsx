@@ -20,6 +20,7 @@ export const Route = createFileRoute('/')({
 
 function enterLibrary() {
   unlockAudioOnGesture();
+  useVeyluneStore.getState().setPointerLocked(true);
   const canvas = document.querySelector('canvas');
   if (canvas && typeof canvas.requestPointerLock === 'function') {
     Promise.resolve(canvas.requestPointerLock()).catch(() => {});
@@ -122,6 +123,18 @@ function VeylunePage() {
           className="absolute inset-0 z-20 flex cursor-pointer flex-col items-center justify-between bg-[radial-gradient(circle_at_center,rgba(14,10,22,0.24)_0%,rgba(5,4,8,0.82)_78%,#040307_100%)] py-14"
         >
           <div className="flex w-full justify-end gap-2 px-6">
+            <button
+              type="button"
+              data-testid="open-navigator-btn"
+              onClick={(e) => {
+                e.stopPropagation();
+                unlockAudioOnGesture();
+                useVeyluneStore.getState().setNavigatorOpen(true);
+              }}
+              className="rounded-xs border border-[#9e8244]/40 bg-[#07050b]/75 px-3 py-1.5 font-serif text-[11px] tracking-[0.2em] text-[#d6c8ad] uppercase transition-colors hover:border-[#d4b468] hover:text-[#f0e7d5]"
+            >
+              Navigate [G]
+            </button>
             <button
               type="button"
               data-testid="open-ledger-btn"

@@ -63,7 +63,9 @@ Format: `- [ ] id title | skill: <name> | done-when: <test>`. Tags: USER = needs
 - [x] 4.6 Tier 3 and Tier 4 scares: contact rules, pity timer, cooldowns, wire `resolveContact()` from wards. | skill: veylune-dread-director | done-when: contact scare rate matches the rules in a simulated 60 minute run
 - [x] 4.7 Hell event rebuilt as a story set piece on Burn floors (Brother Tomas thread). | skill: veylune-realism | done-when: photosensitivity mode removes rapid flicker
 - [x] 4.8 Materials: normal/roughness for near surfaces, decals, light shafts, dust motes, grain/aberration scaling with dread, per-theme colour grade. | skill: veylune-realism | done-when: frame target still holds
-- [ ] GATE 4 Reality: fire believable in a screenshot, frame target holds with fire on screen.
+- [x] GATE 4 Reality: fire believable in a screenshot, frame target holds with fire on screen.
+- [x] 4.9 Fix Gate 4 light & draw budget: yield room lightB when FireV2 active (`4/4` lights) and merge FireV2 brazier / GrandChandelier geometry (`<200` draws live). | skill: veylune-performance | done-when: F3 Lights <=4 and Draws <200 with FireV2 on screen
+- [x] 4.10 Add non-pointer-lock drag-look fallback & pause-menu Navigator button so headless/webview & trackpad play works without Pointer Lock API. | skill: veylune-ux-access | done-when: Floor 0 origin fire and Floor -7 Burn room render unblurred and reachable live
 
 ## Phase 5 — Community and polish
 - [ ] 5.1 Moderation: word filter, length cap, no links, rate limits, report button, auto-hide after 3 reports, admin review list, RLS policies as migration. USER: run migration. | skill: veylune-community | done-when: abusive test letters are blocked
