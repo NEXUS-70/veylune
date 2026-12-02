@@ -3,7 +3,7 @@ Format: `- [ ] id title | skill: <name> | done-when: <test>`. Tags: USER = needs
 
 ## Phase 0 — Orient (fast, cheap)
 - [x] 0.1 Map the repo into CODEMAP.md: player controller, room generator, lore/letters, hauntings, hell event, flame shader/material, shared store, DB layer, UI, audio (none expected). One line per file, no code dumps. | skill: veylune-performance | done-when: CODEMAP lists every file that later steps will touch
-- [ ] 0.2 Security check: confirm `.env` is in .gitignore, list tables/RLS state from migration files if present (never print keys). Write findings to LOG. | skill: veylune-community | done-when: findings logged; USER: rotate keys if .env was ever shared
+- [x] 0.2 Security check: confirm `.env` is in .gitignore, list tables/RLS state from migration files if present (never print keys). Write findings to LOG. | skill: veylune-community | done-when: findings logged; USER: rotate keys if .env was ever shared
 - [ ] 0.3 Add a toggleable debug overlay (key F3): fps, draw calls, triangles, lights, cache sizes. Reuse for every gate. | skill: veylune-performance | done-when: overlay shows real numbers; baseline written to LOG
 
 ## Phase 1 — Feel (sound, movement, director)
