@@ -1,5 +1,9 @@
 import { create } from 'zustand';
-import { setAudioVolumes, setRoomToneForArchetype } from '../audio/audioEngine';
+import {
+  setAudioVolumes,
+  setCandleDroneLit,
+  setRoomToneForArchetype,
+} from '../audio/audioEngine';
 import { getChunkLayout } from '../lib/world';
 import {
   upsertWorldState,
@@ -98,6 +102,7 @@ setAudioVolumes({
   ambienceVolume: initialAudio.ambienceVolume,
   muted: initialAudio.audioMuted,
 });
+setCandleDroneLit(true);
 
 export interface PlacementDraft {
   mode: 'placed' | 'drifting';
@@ -332,7 +337,12 @@ export const useVeyluneStore = create<VeyluneState>((set, get) => ({
     }),
   clearTeleport: () => set({ teleportRequest: null }),
 
-  toggleCandle: () => set((s) => ({ candleLit: !s.candleLit })),
+  toggleCandle: () =>
+    set((s) => {
+      const candleLit = !s.candleLit;
+      setCandleDroneLit(candleLit);
+      return { candleLit };
+    }),
   setHellActive: (hellActive) => set({ hellActive }),
   sitOnChair: (seatedChair) => set({ seatedChair }),
   standUp: () => set({ seatedChair: null }),

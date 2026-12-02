@@ -15,7 +15,7 @@
 - `src/game/textures.ts` — Procedural canvas textures for stone, wood, paper, cloth — `DreamTextures`, `getDreamTextures`
 
 ## Core Logic, Lore & Data
-- `src/lib/world.ts` — Deterministic seeded room generator, chunk coords, colliders, book passages, drifting placement — `WORLD_SEED`, `CHUNK_SIZE`, `WALL_HEIGHT`, `getChunkCoords`, `hash2D`, `getChunkLayout`, `getLayoutCacheSize`, `isWorldBlocked`, `findSafeSpawnNear`, `pickRandomDriftingPlacement`, `getBookPassage`
+- `src/lib/world.ts` — Deterministic seeded room generator, chunk coords, surface detection, colliders, book passages, drifting placement — `WORLD_SEED`, `CHUNK_SIZE`, `WALL_HEIGHT`, `SurfaceKind`, `getChunkCoords`, `hash2D`, `getChunkLayout`, `getSurfaceAt`, `getLayoutCacheSize`, `isWorldBlocked`, `findSafeSpawnNear`, `pickRandomDriftingPlacement`, `getBookPassage`
 - `src/lib/lore.ts` — Procedural lore letter templates, darkness vigil & silent seat special letters, forbidden book — `getLoreLettersForChunk`, `getLoreChunkCacheSize`, `createDarknessVigilLetter`, `createSilentSeatLetter`, `FORBIDDEN_BOOK_KEY`, `FORBIDDEN_BOOK_DATA`
 - `src/lib/perfMetrics.ts` — Mutable per-frame telemetry buffer read by DebugOverlay — `PerfMetrics`, `perfMetrics`
 - `src/lib/supabase.ts` — Supabase client and CRUD helpers for letters, world states (lights/drawers), and books — `isSupabaseConfigured`, `supabase`, `Letter`, `WorldStateRecord`, `BookRecord`, `fetchLettersNearChunk`, `saveLetter`, `fetchWorldStatesNearChunk`, `upsertWorldState`, `fetchBooksNearChunk`, `saveBookEdit`
@@ -38,5 +38,7 @@
 - `src/styles.css` — Tailwind CSS v4 entry and typography fonts — (CSS)
 
 ## Audio
-- `src/audio/audioEngine.ts` — Gesture-unlocked Web Audio graph (master/sfx/ambience/whisper buses), 16-voice cap, HRTF panner, zero-alloc listener sync, spatial test tone, room tone sync — `MAX_AUDIO_VOICES`, `unlockAudioOnGesture`, `attachAudioGestureListeners`, `setAudioVolumes`, `setRoomToneForArchetype`, `getAudioContext`, `getBusNode`, `allocateVoice`, `createHrtfPanner`, `updateAudioListener`, `playSpatialTestTone`, `getAudioDebugState`
+- `src/audio/audioEngine.ts` — Gesture-unlocked Web Audio graph (master/sfx/ambience/whisper buses), 16-voice cap, HRTF panner, zero-alloc listener sync, spatial test tone, room tone, footsteps & candle drone — `MAX_AUDIO_VOICES`, `unlockAudioOnGesture`, `attachAudioGestureListeners`, `setAudioVolumes`, `setRoomToneForArchetype`, `playFootstep`, `setCandleDroneLit`, `getAudioContext`, `getBusNode`, `allocateVoice`, `createHrtfPanner`, `updateAudioListener`, `playSpatialTestTone`, `getAudioDebugState`
 - `src/audio/roomTone.ts` — Procedural filtered-noise room tone synthesizer and 2s cross-fade controller for nave/gallery/stacks/study — `RoomToneType`, `ROOM_TONE_CROSSFADE_SEC`, `ARCHETYPE_TO_ROOM_TONE`, `ROOM_TONE_PRESETS`, `getRoomToneForArchetype`, `createRoomToneController`
+- `src/audio/footsteps.ts` — Procedural surface footsteps (stone/wood/rug/glass) with walk/sprint/crouch variants on sfx bus — `FootstepSurface`, `FootstepGait`, `FOOTSTEP_GAIT_MODIFIERS`, `FOOTSTEP_SURFACE_PRESETS`, `createFootstepController`
+- `src/audio/candleDrone.ts` — Quiet warm candle hum/crackle drone on ambience bus that stops when candle is extinguished — `CANDLE_DRONE_LEVEL`, `CANDLE_DRONE_FADE_IN_SEC`, `CANDLE_DRONE_FADE_OUT_SEC`, `createCandleDroneController`

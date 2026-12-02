@@ -9,3 +9,5 @@
 2026-12-02 | 1.1 | src/audio/audioEngine.ts, src/store/useVeyluneStore.ts, src/game/PlayerController.tsx, src/routes/index.tsx, src/components/DebugOverlay.tsx | Web Audio lazy gesture start, master/sfx/ambience/whisper buses, voice cap 16, HRTF panner + camera listener sync, persisted volumes (0.85/0.9/0.75)
 
 2026-12-02 | 1.2 | src/audio/roomTone.ts, src/audio/audioEngine.ts, src/store/useVeyluneStore.ts, src/game/VeyluneCanvas.tsx, src/components/DebugOverlay.tsx | 4 procedural pink-noise room tones (nave/gallery/stacks/study) from 5 RoomArchetypes, 2.0s crossfade, 10s seamless stereo buffer, <=2 ambience voices
+
+2026-12-02 | 1.3 | src/lib/world.ts, src/game/InfiniteLibrary.tsx, src/audio/footsteps.ts, src/audio/candleDrone.ts, src/audio/audioEngine.ts, src/game/PlayerController.tsx, src/store/useVeyluneStore.ts, src/components/DebugOverlay.tsx | 4 floor surfaces (stone/wood/rug/glass) via getSurfaceAt + wood/glass floor geometry, footsteps walk/sprint/crouch (0.24/0.34/0.055), quiet candle drone (0.036, 0.18s fade-out)

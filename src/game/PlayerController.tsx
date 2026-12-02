@@ -6,6 +6,7 @@ import {
   findSafeSpawnNear,
   getBookPassage,
   getChunkCoords,
+  getSurfaceAt,
   isWorldBlocked,
 } from '../lib/world';
 import {
@@ -18,7 +19,7 @@ import {
   type HoveredBookSlot,
   type HoveredInteractable,
 } from '../store/useVeyluneStore';
-import { updateAudioListener } from '../audio/audioEngine';
+import { playFootstep, updateAudioListener, type FootstepGait } from '../audio/audioEngine';
 
 const EYE_HEIGHT = 1.68;
 const WALK_SPEED = 4.6;
@@ -52,6 +53,8 @@ export function PlayerController() {
   const velocityY = useRef(0);
   const footY = useRef(0);
   const walkCycleRef = useRef(0);
+  const lastStepIndexRef = useRef(0);
+  const wasAirborneRef = useRef(false);
 
   const raycaster = useRef(new THREE.Raycaster());
   const center = useRef(new THREE.Vector2(0, 0));
@@ -92,6 +95,7 @@ export function PlayerController() {
     velocityXZ.current.set(0, 0);
     velocityY.current = 0;
     footY.current = 0;
+    wasAirborneRef.current = false;
 
     if (teleportRequest.lookAt) {
       const [lx, lz] = teleportRequest.lookAt;
@@ -457,12 +461,29 @@ export function PlayerController() {
         velocityY.current = 0;
       }
 
+      const grounded = footY.current <= 0.01;
+      const crouching =
+        keys.has('KeyC') || keys.has('ControlLeft') || keys.has('ControlRight');
+      const gait: FootstepGait = crouching ? 'crouch' : sprinting ? 'sprint' : 'walk';
+
+      if (wasAirborneRef.current && grounded) {
+        playFootstep(getSurfaceAt(camera.position.x, camera.position.z), gait);
+      }
+      wasAirborneRef.current = !grounded;
+
       const speedMag = velocityXZ.current.length();
-      if (speedMag > 0.2 && footY.current <= 0.01) {
+      if (speedMag > 0.2 && grounded) {
         walkCycleRef.current += dt * (speedMag * 1.65);
+        const stepIdx = Math.floor(walkCycleRef.current / Math.PI);
+        if (stepIdx > lastStepIndexRef.current) {
+          lastStepIndexRef.current = stepIdx;
+          playFootstep(getSurfaceAt(camera.position.x, camera.position.z), gait);
+        }
+      } else {
+        lastStepIndexRef.current = Math.floor(walkCycleRef.current / Math.PI);
       }
       const bob =
-        footY.current <= 0.01 && speedMag > 0.2 ? Math.sin(walkCycleRef.current) * 0.032 : 0;
+        grounded && speedMag > 0.2 ? Math.sin(walkCycleRef.current) * 0.032 : 0;
       camera.position.y = THREE.MathUtils.lerp(
         camera.position.y,
         EYE_HEIGHT + footY.current + bob,

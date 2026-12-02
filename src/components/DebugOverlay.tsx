@@ -5,6 +5,7 @@ import {
   type AudioDebugState,
 } from '../audio/audioEngine';
 import { perfMetrics, type PerfMetrics } from '../lib/perfMetrics';
+import { getSurfaceAt, type SurfaceKind } from '../lib/world';
 import { useVeyluneStore } from '../store/useVeyluneStore';
 
 interface OverlaySnapshot extends PerfMetrics {
@@ -13,6 +14,7 @@ interface OverlaySnapshot extends PerfMetrics {
   worldStates: number;
   chunkX: number;
   chunkZ: number;
+  surface: SurfaceKind;
   audio: AudioDebugState;
 }
 
@@ -25,6 +27,7 @@ function readSnapshot(): OverlaySnapshot {
     worldStates: Object.keys(s.extinguishedLights).length + Object.keys(s.openDrawers).length,
     chunkX: s.currentChunk[0],
     chunkZ: s.currentChunk[1],
+    surface: getSurfaceAt(s.playerCoords[0], s.playerCoords[1]),
     audio: getAudioDebugState(),
   };
 }
@@ -106,6 +109,16 @@ export function DebugOverlay() {
         <span className="text-right" data-testid="debug-room-tone">
           {snap.audio.roomTone} ({snap.audio.roomArchetype})
           {snap.audio.roomToneCrossfading ? ' · xfade' : snap.audio.roomToneActive ? ' · live' : ''}
+        </span>
+        <span className="text-[#8e8299]">Step/Candle</span>
+        <span className="text-right" data-testid="debug-surface-candle">
+          {snap.surface}
+          {snap.audio.lastFootstepGait ? ` (${snap.audio.lastFootstepGait})` : ''} ·{' '}
+          {snap.audio.candleLit
+            ? snap.audio.candleDroneActive
+              ? 'drone'
+              : 'lit'
+            : 'out'}
         </span>
       </div>
       <div className="pointer-events-auto mt-2 flex items-center justify-end gap-1.5 border-t border-[#9e8244]/20 pt-1.5 text-[10px]">

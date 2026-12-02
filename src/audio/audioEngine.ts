@@ -1,4 +1,10 @@
 import type { RoomArchetype } from '../lib/world';
+import { createCandleDroneController } from './candleDrone';
+import {
+  createFootstepController,
+  type FootstepGait,
+  type FootstepSurface,
+} from './footsteps';
 import {
   ARCHETYPE_TO_ROOM_TONE,
   createRoomToneController,
@@ -6,7 +12,13 @@ import {
   type RoomToneType,
 } from './roomTone';
 
-export { ARCHETYPE_TO_ROOM_TONE, getRoomToneForArchetype, type RoomToneType };
+export {
+  ARCHETYPE_TO_ROOM_TONE,
+  getRoomToneForArchetype,
+  type FootstepGait,
+  type FootstepSurface,
+  type RoomToneType,
+};
 
 export type AudioBus = 'master' | 'sfx' | 'ambience' | 'whisper';
 
@@ -58,6 +70,11 @@ export interface AudioDebugState {
   roomArchetype: RoomArchetype;
   roomToneActive: boolean;
   roomToneCrossfading: boolean;
+  candleLit: boolean;
+  candleDroneActive: boolean;
+  lastFootstepSurface: FootstepSurface | null;
+  lastFootstepGait: FootstepGait | null;
+  footstepCount: number;
 }
 
 export const MAX_AUDIO_VOICES = 16;
@@ -161,6 +178,18 @@ const roomToneController = createRoomToneController({
   allocateVoice: (bus, stop) => allocateVoice(bus, stop),
 });
 
+const candleDroneController = createCandleDroneController({
+  getContext: () => engine?.ctx ?? null,
+  getAmbienceBus: () => engine?.ambienceGain ?? null,
+  allocateVoice: (bus, stop) => allocateVoice(bus, stop),
+});
+
+const footstepController = createFootstepController({
+  getContext: () => engine?.ctx ?? null,
+  getSfxBus: () => engine?.sfxGain ?? null,
+  allocateVoice: (bus, stop) => allocateVoice(bus, stop),
+});
+
 function registerWindowDebugBridge(): void {
   if (typeof window === 'undefined') return;
   const w = window as unknown as {
@@ -169,6 +198,8 @@ function registerWindowDebugBridge(): void {
       unlock: typeof unlockAudioOnGesture;
       playTestTone: typeof playSpatialTestTone;
       setRoomTone: typeof setRoomToneForArchetype;
+      playFootstep: typeof playFootstep;
+      setCandleDroneLit: typeof setCandleDroneLit;
     };
   };
   w.__veyluneAudio = {
@@ -176,6 +207,8 @@ function registerWindowDebugBridge(): void {
     unlock: unlockAudioOnGesture,
     playTestTone: playSpatialTestTone,
     setRoomTone: setRoomToneForArchetype,
+    playFootstep,
+    setCandleDroneLit,
   };
 }
 
@@ -210,6 +243,7 @@ export function unlockAudioOnGesture(): AudioContext | null {
   }
 
   roomToneController.ensureStarted();
+  candleDroneController.ensureSynced();
 
   return engine.ctx;
 }
@@ -217,6 +251,16 @@ export function unlockAudioOnGesture(): AudioContext | null {
 /** Updates and smoothly cross-fades the procedural room tone for the current room archetype. */
 export function setRoomToneForArchetype(archetype: RoomArchetype): RoomToneType {
   return roomToneController.setArchetype(archetype);
+}
+
+/** Plays a synthesized surface footstep on the SFX bus under the 16-voice cap. */
+export function playFootstep(surface: FootstepSurface, gait: FootstepGait = 'walk'): boolean {
+  return footstepController.play(surface, gait);
+}
+
+/** Starts or smoothly stops the quiet candle drone when the player's candle toggles. */
+export function setCandleDroneLit(lit: boolean): boolean {
+  return candleDroneController.setLit(lit);
 }
 
 /**
@@ -491,6 +535,8 @@ export function playSpatialTestTone(options?: SpatialTestToneOptions): boolean {
 
 export function getAudioDebugState(): AudioDebugState {
   const roomState = roomToneController.getState();
+  const candleState = candleDroneController.getState();
+  const footState = footstepController.getState();
   return {
     initialized: engine !== null,
     contextState: engine ? engine.ctx.state : 'uninitialized',
@@ -502,5 +548,10 @@ export function getAudioDebugState(): AudioDebugState {
     roomArchetype: roomState.roomArchetype,
     roomToneActive: roomState.roomToneActive,
     roomToneCrossfading: roomState.roomToneCrossfading,
+    candleLit: candleState.candleLit,
+    candleDroneActive: candleState.candleDroneActive,
+    lastFootstepSurface: footState.lastSurface,
+    lastFootstepGait: footState.lastGait,
+    footstepCount: footState.stepCount,
   };
 }

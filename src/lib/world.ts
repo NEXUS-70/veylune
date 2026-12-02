@@ -9,6 +9,30 @@ export type RoomArchetype =
   | 'whisper_gallery'
   | 'twilight_study';
 
+export type SurfaceKind = 'stone' | 'wood' | 'rug' | 'glass';
+
+export interface WoodFloorZone {
+  x: number;
+  z: number;
+  width: number;
+  depth: number;
+}
+
+export interface GlassShard {
+  dx: number;
+  dz: number;
+  rotY: number;
+  scaleX: number;
+  scaleZ: number;
+}
+
+export interface GlassPatch {
+  x: number;
+  z: number;
+  radius: number;
+  shards: GlassShard[];
+}
+
 export type DrawerItemKind =
   | 'empty'
   | 'scroll'
@@ -110,6 +134,8 @@ export interface ChunkLayout {
   rubble: RubbleChunk[];
   chains: HangingChain[];
   skulls: SkullPlacement[];
+  woodZones: WoodFloorZone[];
+  glassPatches: GlassPatch[];
   colliders: ColliderBox[];
   roomLightIds: string[];
 }
@@ -470,6 +496,54 @@ export function getChunkLayout(cx: number, cz: number): ChunkLayout {
     });
   }
 
+  // Deterministic wooden floor inlays / aisles (rendered at y = 0.006 under rugs)
+  const woodZones: WoodFloorZone[] = [];
+  if (archetype === 'grand_nave') {
+    woodZones.push(
+      { x: -3.9, z: 0, width: 1.9, depth: 8.6 },
+      { x: 3.9, z: 0, width: 1.9, depth: 8.6 }
+    );
+  } else if (archetype === 'rotunda_parlor') {
+    woodZones.push({ x: 0, z: 0, width: 8.6, depth: 8.6 });
+  } else if (archetype === 'labyrinth_stacks') {
+    woodZones.push(
+      { x: -4.4, z: 0, width: 2.6, depth: 10.6 },
+      { x: 4.4, z: 0, width: 2.6, depth: 10.6 }
+    );
+  } else if (archetype === 'twilight_study') {
+    woodZones.push({ x: 0, z: 0, width: 10.8, depth: 10.8 });
+  }
+
+  // Deterministic shattered crystal/glass debris patches
+  const glassPatches: GlassPatch[] = [];
+  const addGlassPatch = (px: number, pz: number, radius: number, seedBase: number) => {
+    const shardCount = 10 + Math.floor(hash2D(cx, cz, seedBase) * 5);
+    const shards: GlassShard[] = [];
+    for (let i = 0; i < shardCount; i++) {
+      const ang = hash2D(cx, cz, seedBase + 10 + i) * Math.PI * 2;
+      const dist = Math.sqrt(hash2D(cx, cz, seedBase + 40 + i)) * radius * 0.86;
+      shards.push({
+        dx: Math.cos(ang) * dist,
+        dz: Math.sin(ang) * dist,
+        rotY: hash2D(cx, cz, seedBase + 70 + i) * Math.PI * 2,
+        scaleX: 0.08 + hash2D(cx, cz, seedBase + 100 + i) * 0.14,
+        scaleZ: 0.05 + hash2D(cx, cz, seedBase + 130 + i) * 0.09,
+      });
+    }
+    glassPatches.push({ x: px, z: pz, radius, shards });
+  };
+
+  if (cx === 0 && cz === 0) {
+    addGlassPatch(2.4, 5.4, 1.15, 700);
+    addGlassPatch(-2.5, -5.2, 1.05, 750);
+  } else if (hasChandelier || hash2D(cx, cz, 710) > 0.38) {
+    const sx = hash2D(cx, cz, 711) > 0.5 ? 1 : -1;
+    const sz = hash2D(cx, cz, 712) > 0.5 ? 1 : -1;
+    const px = sx * (2.5 + hash2D(cx, cz, 713) * 1.4);
+    const pz = sz * (3.8 + hash2D(cx, cz, 714) * 1.6);
+    addGlassPatch(px, pz, 0.95 + hash2D(cx, cz, 715) * 0.3, 720);
+  }
+
   const layout: ChunkLayout = {
     cx,
     cz,
@@ -492,6 +566,8 @@ export function getChunkLayout(cx: number, cz: number): ChunkLayout {
     rubble,
     chains,
     skulls,
+    woodZones,
+    glassPatches,
     colliders,
     roomLightIds,
   };
@@ -513,6 +589,59 @@ export function isWorldBlocked(x: number, z: number): boolean {
     }
   }
   return false;
+}
+
+/**
+ * Returns the floor surface material under world coordinates `(x, z)` matching
+ * the rendered stone floor, wooden inlays, carpets/rugs, and shattered glass zones.
+ */
+export function getSurfaceAt(x: number, z: number): SurfaceKind {
+  const { cx, cz } = getChunkCoords(x, 0, z);
+  const layout = getChunkLayout(cx, cz);
+  const lx = x - layout.worldX;
+  const lz = z - layout.worldZ;
+
+  for (let i = 0; i < layout.glassPatches.length; i++) {
+    const patch = layout.glassPatches[i];
+    const dx = lx - patch.x;
+    const dz = lz - patch.z;
+    if (dx * dx + dz * dz <= patch.radius * patch.radius) {
+      return 'glass';
+    }
+  }
+
+  if (
+    (layout.archetype === 'whisper_gallery' || layout.archetype === 'grand_nave') &&
+    Math.abs(lx) <= 1.7 &&
+    Math.abs(lz) <= (CHUNK_SIZE - 0.1) * 0.5
+  ) {
+    return 'rug';
+  }
+
+  for (let i = 0; i < layout.desks.length; i++) {
+    const desk = layout.desks[i];
+    const dx = lx - desk.localX;
+    const dz = lz - desk.localZ;
+    const cos = Math.cos(desk.rotY);
+    const sin = Math.sin(desk.rotY);
+    const rx = dx * cos - dz * sin;
+    const rz = dx * sin + dz * cos;
+    if (Math.abs(rx) <= 2.6 && Math.abs(rz) <= 2.0) {
+      return 'rug';
+    }
+  }
+
+  for (let i = 0; i < layout.woodZones.length; i++) {
+    const wood = layout.woodZones[i];
+    if (
+      Math.abs(lx - wood.x) <= wood.width * 0.5 &&
+      Math.abs(lz - wood.z) <= wood.depth * 0.5
+    ) {
+      return 'wood';
+    }
+  }
+
+  return 'stone';
 }
 
 export function findSafeSpawnNear(targetX: number, targetZ: number): [number, number] {
