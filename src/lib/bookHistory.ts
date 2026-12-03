@@ -82,6 +82,18 @@ export function getBookVersions(map: BookHistoryMap, bookKey: string): BookVersi
   return map[bookKey] ?? [];
 }
 
+/** Merge remote shared book_versions rows with any local cache entries, sorted ascending by version. */
+export function mergeBookVersions(
+  local: readonly BookVersionSnapshot[],
+  remote: readonly BookVersionSnapshot[]
+): BookVersionSnapshot[] {
+  if (remote.length === 0) return [...local];
+  const byVer = new Map<number, BookVersionSnapshot>();
+  for (const v of local) byVer.set(v.version, v);
+  for (const v of remote) byVer.set(v.version, v);
+  return Array.from(byVer.values()).sort((a, b) => a.version - b.version);
+}
+
 /**
  * Record a book edit in version history.
  * If no prior history exists and `baseline` is supplied, preserves the original v1 text first.

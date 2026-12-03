@@ -1,6 +1,10 @@
 import { createClient } from '@supabase/supabase-js';
-import { assertMutableStoryTarget } from './bookHistory';
-import { isTimeCapsuleExpired } from './communitySync';
+import { assertMutableStoryTarget, type BookVersionSnapshot } from './bookHistory';
+import {
+  isTimeCapsuleExpired,
+  type GiftCandleRecord,
+  type RoomEchoRecord,
+} from './communitySync';
 import type { LetterMeta } from './letterSchema';
 import {
   checkAndRecordSubmissionRate,
@@ -221,6 +225,7 @@ export async function upsertWorldState(record: WorldStateRecord): Promise<void> 
     {
       object_id: record.object_id,
       chunk_x: record.chunk_x,
+      chunk_y: record.chunk_y ?? 0,
       chunk_z: record.chunk_z,
       kind: record.kind,
       state: record.state,
@@ -229,6 +234,126 @@ export async function upsertWorldState(record: WorldStateRecord): Promise<void> 
     { onConflict: 'object_id' }
   );
   if (error) console.error('Failed to save world state:', error.message);
+}
+
+export interface DbGiftCandleRow {
+  id: string;
+  chunk_x: number;
+  chunk_y: number;
+  chunk_z: number;
+  letter_id: string | null;
+  active: boolean;
+  created_at: string;
+}
+
+export async function fetchGiftCandlesNearChunk(
+  cx: number,
+  cz: number,
+  floor = 0,
+  radius = 1
+): Promise<GiftCandleRecord[]> {
+  if (!isSupabaseConfigured) return [];
+  const { data, error } = await supabase
+    .from('gift_candles')
+    .select('id, chunk_x, chunk_y, chunk_z, letter_id, active, created_at')
+    .gte('chunk_x', cx - radius)
+    .lte('chunk_x', cx + radius)
+    .gte('chunk_y', floor - 1)
+    .lte('chunk_y', floor + 1)
+    .gte('chunk_z', cz - radius)
+    .lte('chunk_z', cz + radius);
+
+  if (error || !Array.isArray(data)) return [];
+  return (data as DbGiftCandleRow[]).map((r) => ({
+    id: r.id,
+    cx: r.chunk_x,
+    floor: r.chunk_y ?? 0,
+    cz: r.chunk_z,
+    letterId: r.letter_id ?? undefined,
+    active: Boolean(r.active),
+    createdAt: r.created_at ? Date.parse(r.created_at) || Date.now() : Date.now(),
+  }));
+}
+
+export async function insertGiftCandle(gift: GiftCandleRecord): Promise<void> {
+  if (!isSupabaseConfigured) return;
+  const { error } = await supabase.from('gift_candles').insert({
+    id: gift.id,
+    chunk_x: gift.cx,
+    chunk_y: gift.floor,
+    chunk_z: gift.cz,
+    letter_id: gift.letterId ?? null,
+    warmth_sec: 90,
+  });
+  if (error) console.error('Failed to insert gift candle:', error.message);
+}
+
+export async function claimGiftCandleRemote(giftId: string): Promise<{ ok: boolean; error?: string }> {
+  if (!isSupabaseConfigured) return { ok: true };
+  const { error } = await supabase
+    .from('gift_candles')
+    .update({ active: false })
+    .eq('id', giftId)
+    .eq('active', true);
+  if (error) {
+    return { ok: false, error: error.message };
+  }
+  return { ok: true };
+}
+
+export interface DbRoomEchoRow {
+  id: string;
+  kind: 'chair' | 'footstep';
+  chunk_x: number;
+  chunk_y: number;
+  chunk_z: number;
+  chair_id: string | null;
+  created_at: string;
+}
+
+export async function fetchRoomEchoesNearChunk(
+  cx: number,
+  cz: number,
+  floor = 0,
+  radius = 1
+): Promise<RoomEchoRecord[]> {
+  if (!isSupabaseConfigured) return [];
+  const { data, error } = await supabase
+    .from('room_echoes')
+    .select('id, kind, chunk_x, chunk_y, chunk_z, chair_id, created_at')
+    .gte('chunk_x', cx - radius)
+    .lte('chunk_x', cx + radius)
+    .gte('chunk_y', floor - 1)
+    .lte('chunk_y', floor + 1)
+    .gte('chunk_z', cz - radius)
+    .lte('chunk_z', cz + radius);
+
+  if (error || !Array.isArray(data)) return [];
+  return (data as DbRoomEchoRow[]).map((r) => ({
+    id: r.id,
+    kind: r.kind,
+    cx: r.chunk_x,
+    floor: r.chunk_y ?? 0,
+    cz: r.chunk_z,
+    chairId: r.chair_id ?? undefined,
+    createdAt: r.created_at ? Date.parse(r.created_at) || Date.now() : Date.now(),
+  }));
+}
+
+export async function upsertRoomEchoRemote(echo: RoomEchoRecord): Promise<void> {
+  if (!isSupabaseConfigured) return;
+  const { error } = await supabase.from('room_echoes').upsert(
+    {
+      id: echo.id,
+      kind: echo.kind,
+      chunk_x: echo.cx,
+      chunk_y: echo.floor,
+      chunk_z: echo.cz,
+      chair_id: echo.chairId ?? null,
+    },
+    { onConflict: 'id' }
+  );
+  if (error) console.error('Failed to save room echo:', error.message);
 }
 
 export async function fetchBooksNearChunk(cx: number, cz: number, radius = 1): Promise<BookRecord[]> {
@@ -248,8 +373,41 @@ export async function fetchBooksNearChunk(cx: number, cz: number, radius = 1): P
   return (data as BookRecord[]) ?? [];
 }
 
+export async function fetchBookVersions(bookKey: string): Promise<BookVersionSnapshot[]> {
+  if (!isSupabaseConfigured || !bookKey) return [];
+  const { data, error } = await supabase
+    .from('book_versions')
+    .select('version, title, author, content, restored_from_version, created_at')
+    .eq('book_key', bookKey)
+    .order('version', { ascending: true })
+    .limit(20);
+
+  if (error || !Array.isArray(data)) return [];
+  return (data as Array<{
+    version: number;
+    title: string;
+    author: string | null;
+    content: string;
+    restored_from_version: number | null;
+    created_at: string;
+  }>).map((r) => ({
+    version: r.version,
+    title: r.title,
+    author: r.author || 'Anonymous',
+    content: r.content,
+    savedAt: r.created_at,
+    ...(r.restored_from_version !== null && r.restored_from_version !== undefined
+      ? { restoredFromVersion: r.restored_from_version }
+      : {}),
+  }));
+}
+
 export async function saveBookEdit(
-  record: BookRecord
+  record: BookRecord,
+  options?: {
+    restoreFromVersion?: number | null;
+    baseline?: { title: string; author?: string | null; content: string };
+  }
 ): Promise<{ book: BookRecord | null; error: string | null }> {
   const immutableGuard = assertMutableStoryTarget(record.book_key);
   if (!immutableGuard.ok) {
@@ -279,28 +437,27 @@ export async function saveBookEdit(
   }
 
   const { data, error } = await supabase
-    .from('books')
-    .upsert(
-      {
-        book_key: record.book_key,
-        chunk_x: record.chunk_x,
-        chunk_z: record.chunk_z,
-        shelf_id: record.shelf_id,
-        side: record.side,
-        row_idx: record.row_idx,
-        col_idx: record.col_idx,
-        title: record.title.trim(),
-        author: record.author?.trim() || null,
-        content: record.content.trim(),
-        updated_at: new Date().toISOString(),
-      },
-      { onConflict: 'book_key' }
-    )
-    .select()
+    .rpc('save_book_edit', {
+      p_book_key: record.book_key,
+      p_title: record.title.trim(),
+      p_author: record.author?.trim() || null,
+      p_content: record.content.trim(),
+      p_restore_from_version: options?.restoreFromVersion ?? null,
+      p_chunk_x: record.chunk_x,
+      p_chunk_y: record.chunk_y ?? 0,
+      p_chunk_z: record.chunk_z,
+      p_shelf_id: record.shelf_id,
+      p_side: record.side,
+      p_row_idx: record.row_idx,
+      p_col_idx: record.col_idx,
+      p_baseline_title: options?.baseline?.title?.trim() || null,
+      p_baseline_author: options?.baseline?.author?.trim() || null,
+      p_baseline_content: options?.baseline?.content ?? null,
+    })
     .single();
 
   if (error) {
-    return { book: null, error: `${error.message} (${error.code || 'check books table'})` };
+    return { book: null, error: `${error.message} (${error.code || 'check save_book_edit RPC'})` };
   }
   return { book: data as BookRecord, error: null };
 }
