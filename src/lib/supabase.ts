@@ -1,5 +1,6 @@
 import { createClient } from '@supabase/supabase-js';
 import { assertMutableStoryTarget } from './bookHistory';
+import { isTimeCapsuleExpired } from './communitySync';
 import type { LetterMeta } from './letterSchema';
 import {
   checkAndRecordSubmissionRate,
@@ -54,6 +55,7 @@ export interface NewLetterInput {
   placementType: 'surface' | 'floating';
   body: string;
   signature?: string;
+  expiresAt?: string | null;
 }
 
 export interface WorldStateRecord {
@@ -107,7 +109,10 @@ export async function fetchLettersNearChunk(
   }
   const localHidden = new Set(loadLocalReports().hiddenIds);
   return ((data ?? []) as Letter[]).filter(
-    (l) => !localHidden.has(l.id) && !shouldHideModeratedContent(l.report_count ?? 0, l.is_hidden)
+    (l) =>
+      !localHidden.has(l.id) &&
+      !shouldHideModeratedContent(l.report_count ?? 0, l.is_hidden) &&
+      !isTimeCapsuleExpired(l.expires_at)
   );
 }
 
@@ -153,6 +158,7 @@ export async function saveLetter(
       placement_type: input.placementType,
       body: input.body.trim(),
       signature: input.signature?.trim() || null,
+      expires_at: input.expiresAt ?? null,
       device_hash: deviceId,
     })
     .select()
@@ -174,6 +180,7 @@ export async function saveLetter(
         placement_type: input.placementType,
         body: input.body.trim(),
         signature: input.signature?.trim() || null,
+        expires_at: input.expiresAt ?? null,
       })
       .select()
       .single();

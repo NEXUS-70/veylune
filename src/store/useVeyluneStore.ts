@@ -74,8 +74,21 @@ import {
   type WardId,
   type WardLossTrigger,
 } from '../lib/wards';
-import { CHUNK_SIZE, getChunkCoords, getChunkLayout } from '../lib/world';
+import { CHUNK_SIZE, WALL_HEIGHT, getChunkCoords, getChunkLayout } from '../lib/world';
 import { isStandingLightOffByFloorRule } from '../lib/floorProfile';
+import {
+  GIFT_CANDLE_WARMTH_SEC,
+  isTimeCapsuleExpired,
+  loadSharedCommunitySnapshot,
+  makeEchoChairObjectId,
+  makeEchoStepObjectId,
+  makeGiftCandleObjectId,
+  parseCommunityWorldStates,
+  publishSharedEcho,
+  publishSharedGiftCandle,
+  type GiftCandleRecord,
+  type RoomEchoRecord,
+} from '../lib/communitySync';
 import {
   createProgressSnapshot,
   ensureAnonymousUserId,
@@ -266,10 +279,12 @@ setCandleDroneLit(true);
 const initialProgress = loadLocalProgress();
 
 export interface PlacementDraft {
-  mode: 'placed' | 'drifting';
+  mode: 'placed' | 'drifting' | 'reply';
   position?: [number, number, number];
   rotation?: [number, number, number];
   placementType?: 'surface' | 'floating';
+  parentLetterId?: string;
+  parentSignature?: string | null;
 }
 
 export interface SeatedState {
@@ -359,6 +374,9 @@ interface VeyluneState {
   extinguishedLights: Record<string, boolean>;
   openDrawers: Record<string, boolean>;
   editedBooks: Record<string, BookRecord>;
+  giftCandles: GiftCandleRecord[];
+  echoes: RoomEchoRecord[];
+  echoedChairs: Record<string, boolean>;
 
   readingLetter: Letter | null;
   readLetterCounts: Record<string, number>;
@@ -399,6 +417,10 @@ interface VeyluneState {
   mergeWorldStates: (records: WorldStateRecord[]) => void;
   applyWorldState: (record: WorldStateRecord) => void;
   hideLetterById: (letterId: string) => void;
+  leaveGiftCandle: (cx: number, floor: number, cz: number, letterId?: string) => void;
+  claimGiftCandle: (giftId: string) => { ok: boolean; reason?: string };
+  emitRoomEcho: (kind: 'footstep' | 'chair', cx: number, floor: number, cz: number, chairId?: string) => void;
+  syncCommunityFromShared: () => void;
   mergeBooks: (records: BookRecord[]) => void;
   upsertLocalBook: (record: BookRecord) => void;
 
@@ -636,8 +658,10 @@ function signalsEqual(a: DirectorSignalSummary, b: DirectorSignalSummary): boole
 
 const MAX_CACHED_PLAYER_LETTERS = 256;
 
+const initialCommunity = loadSharedCommunitySnapshot();
+
 export const useVeyluneStore = create<VeyluneState>((set, get) => ({
-  letters: [],
+  letters: initialCommunity.letters,
   secretLetters: initialProgress?.secretLetters ?? [],
   currentChunk: [0, 0],
   currentFloor: 0,
@@ -678,6 +702,13 @@ export const useVeyluneStore = create<VeyluneState>((set, get) => ({
   extinguishedLights: {},
   openDrawers: {},
   editedBooks: {},
+  giftCandles: initialCommunity.giftCandles,
+  echoes: initialCommunity.echoes,
+  echoedChairs: Object.fromEntries(
+    initialCommunity.echoes
+      .filter((e) => e.kind === 'chair' && e.chairId)
+      .map((e) => [e.chairId as string, true])
+  ),
 
   readingLetter: null,
   readLetterCounts: initialProgress?.readLetterCounts ?? {},
@@ -715,8 +746,11 @@ export const useVeyluneStore = create<VeyluneState>((set, get) => ({
   mergeLetters: (incoming) =>
     set((state) => {
       const map = new Map<string, Letter>();
-      for (const l of state.letters) map.set(l.id, l);
+      for (const l of state.letters) {
+        if (!isTimeCapsuleExpired(l.expires_at)) map.set(l.id, l);
+      }
       for (const l of incoming) {
+        if (isTimeCapsuleExpired(l.expires_at)) continue;
         if (map.has(l.id)) map.delete(l.id);
         map.set(l.id, l);
       }
@@ -730,6 +764,7 @@ export const useVeyluneStore = create<VeyluneState>((set, get) => ({
     }),
   addLetter: (letter) =>
     set((state) => {
+      if (isTimeCapsuleExpired(letter.expires_at)) return state;
       if (state.letters.some((l) => l.id === letter.id)) return state;
       const next = [...state.letters, letter];
       return {
@@ -769,15 +804,178 @@ export const useVeyluneStore = create<VeyluneState>((set, get) => ({
         if (r.kind === 'light') lights[r.object_id] = r.state;
         if (r.kind === 'drawer') drawers[r.object_id] = r.state;
       }
-      return { extinguishedLights: lights, openDrawers: drawers };
+      const parsed = parseCommunityWorldStates(records);
+      const giftMap = new Map(state.giftCandles.map((g) => [g.id, g]));
+      for (const g of parsed.giftCandles) giftMap.set(g.id, g);
+      const echoMap = new Map(state.echoes.map((e) => [e.id, e]));
+      const nextChairs = { ...state.echoedChairs };
+      for (const e of parsed.echoes) {
+        echoMap.set(e.id, e);
+        if (e.kind === 'chair' && e.chairId) nextChairs[e.chairId] = true;
+      }
+      return {
+        extinguishedLights: lights,
+        openDrawers: drawers,
+        giftCandles: Array.from(giftMap.values()),
+        echoes: Array.from(echoMap.values()),
+        echoedChairs: nextChairs,
+      };
     }),
   applyWorldState: (r) =>
     set((state) => {
-      if (r.kind === 'light') {
-        return { extinguishedLights: { ...state.extinguishedLights, [r.object_id]: r.state } };
+      const parsed = parseCommunityWorldStates([r]);
+      let nextGifts = state.giftCandles;
+      let nextEchoes = state.echoes;
+      let nextChairs = state.echoedChairs;
+      if (parsed.giftCandles.length > 0) {
+        const g = parsed.giftCandles[0];
+        nextGifts = [...state.giftCandles.filter((x) => x.id !== g.id), g];
       }
-      return { openDrawers: { ...state.openDrawers, [r.object_id]: r.state } };
+      if (parsed.echoes.length > 0) {
+        const e = parsed.echoes[0];
+        nextEchoes = [...state.echoes.filter((x) => x.id !== e.id), e];
+        if (e.kind === 'chair' && e.chairId) {
+          nextChairs = { ...state.echoedChairs, [e.chairId]: true };
+        }
+      }
+      if (r.kind === 'light') {
+        return {
+          extinguishedLights: { ...state.extinguishedLights, [r.object_id]: r.state },
+          giftCandles: nextGifts,
+          echoes: nextEchoes,
+          echoedChairs: nextChairs,
+        };
+      }
+      return {
+        openDrawers: { ...state.openDrawers, [r.object_id]: r.state },
+        giftCandles: nextGifts,
+        echoes: nextEchoes,
+        echoedChairs: nextChairs,
+      };
     }),
+
+  leaveGiftCandle: (cx, floor, cz, letterId) => {
+    const id = makeGiftCandleObjectId(cx, floor, cz, letterId);
+    const gift: GiftCandleRecord = {
+      id,
+      cx,
+      floor,
+      cz,
+      letterId,
+      active: true,
+      createdAt: Date.now(),
+    };
+    set((state) => ({
+      giftCandles: [...state.giftCandles.filter((g) => g.id !== id), gift],
+      activeSubtitle: state.whisperSubtitles
+        ? {
+            text: '[you set a small gift candle down for whoever follows]',
+            expiresAt: directorEngine.sessionTimeSec + 2.8,
+          }
+        : state.activeSubtitle,
+    }));
+    publishSharedGiftCandle(gift);
+    void upsertWorldState({
+      object_id: id,
+      chunk_x: cx,
+      chunk_y: floor,
+      chunk_z: cz,
+      kind: 'light',
+      state: true,
+    });
+  },
+
+  claimGiftCandle: (giftId) => {
+    const state = get();
+    const target = state.giftCandles.find((g) => g.id === giftId && g.active);
+    if (!target) {
+      return { ok: false, reason: 'No active gift candle found.' };
+    }
+    if (state.wards.length === 0) {
+      return {
+        ok: false,
+        reason: 'A gift candle only warms an existing ward — obtain a ward first.',
+      };
+    }
+    const nextWards = addGiftCandleWarmth(state.wards, GIFT_CANDLE_WARMTH_SEC);
+    const updatedGift: GiftCandleRecord = { ...target, active: false };
+    set({
+      wards: nextWards,
+      wardPulseCount: state.wardPulseCount + 1,
+      giftCandles: [...state.giftCandles.filter((g) => g.id !== giftId), updatedGift],
+      activeSubtitle: state.whisperSubtitles
+        ? {
+            text: '[the small gift candle warms your ward]',
+            expiresAt: directorEngine.sessionTimeSec + 3.0,
+          }
+        : state.activeSubtitle,
+    });
+    publishSharedGiftCandle(updatedGift);
+    void upsertWorldState({
+      object_id: updatedGift.id,
+      chunk_x: updatedGift.cx,
+      chunk_y: updatedGift.floor,
+      chunk_z: updatedGift.cz,
+      kind: 'light',
+      state: false,
+    });
+    return { ok: true };
+  },
+
+  emitRoomEcho: (kind, cx, floor, cz, chairId) => {
+    const id =
+      kind === 'chair' && chairId
+        ? makeEchoChairObjectId(chairId)
+        : makeEchoStepObjectId(cx, floor, cz);
+    const echo: RoomEchoRecord = {
+      id,
+      kind,
+      cx,
+      floor,
+      cz,
+      chairId,
+      createdAt: Date.now(),
+    };
+    set((state) => ({
+      echoes: [...state.echoes.filter((e) => e.id !== id), echo],
+      echoedChairs:
+        kind === 'chair' && chairId
+          ? { ...state.echoedChairs, [chairId]: true }
+          : state.echoedChairs,
+    }));
+    publishSharedEcho(echo);
+    void upsertWorldState({
+      object_id: id,
+      chunk_x: cx,
+      chunk_y: floor,
+      chunk_z: cz,
+      kind: kind === 'chair' ? 'drawer' : 'light',
+      state: true,
+    });
+  },
+
+  syncCommunityFromShared: () => {
+    const snap = loadSharedCommunitySnapshot();
+    set((state) => {
+      const letterMap = new Map<string, Letter>();
+      for (const l of state.letters) {
+        if (!isTimeCapsuleExpired(l.expires_at)) letterMap.set(l.id, l);
+      }
+      for (const l of snap.letters) {
+        if (!isTimeCapsuleExpired(l.expires_at)) letterMap.set(l.id, l);
+      }
+      const nextChairs = { ...state.echoedChairs };
+      for (const e of snap.echoes) {
+        if (e.kind === 'chair' && e.chairId) nextChairs[e.chairId] = true;
+      }
+      return {
+        letters: Array.from(letterMap.values()),
+        giftCandles: snap.giftCandles,
+        echoes: snap.echoes,
+        echoedChairs: nextChairs,
+      };
+    });
+  },
 
   mergeBooks: (records) =>
     set((state) => {
@@ -800,30 +998,61 @@ export const useVeyluneStore = create<VeyluneState>((set, get) => ({
           : state.openBook,
     })),
 
-  setCurrentChunk: (cx, cz, floor) =>
-    set((state) => {
-      const nextFloor = floor ?? state.currentFloor;
-      if (
-        state.currentChunk[0] === cx &&
-        state.currentChunk[1] === cz &&
-        state.currentFloor === nextFloor
-      ) {
-        return state;
+  setCurrentChunk: (cx, cz, floor) => {
+    const prevState = get();
+    const nextFloor = floor ?? prevState.currentFloor;
+    if (
+      prevState.currentChunk[0] === cx &&
+      prevState.currentChunk[1] === cz &&
+      prevState.currentFloor === nextFloor
+    ) {
+      return;
+    }
+    setRoomToneForArchetype(getChunkLayout(cx, cz, nextFloor).archetype);
+    const minDread = computeDepthMinDread(nextFloor, directorEngine.knobs.depthSlope);
+    directorEngine.lastSignals.minDread = minDread;
+    if (directorEngine.dread < minDread) {
+      directorEngine.dread = minDread;
+    }
+
+    const hasRemoteStepEcho = prevState.echoes.some(
+      (e) => e.kind === 'footstep' && e.cx === cx && e.floor === nextFloor && e.cz === cz
+    );
+    let subtitleUpdate: SubtitleState | null | undefined;
+    if (hasRemoteStepEcho && prevState.scareIntensity !== 'off') {
+      directorEngine.cueSeq += 1;
+      const played = playDirectorCue({
+        id: directorEngine.cueSeq,
+        tier: 1,
+        kind: 'shadow_footstep',
+        eventKind: 'footsteps_behind',
+        x: cx * CHUNK_SIZE + 3.2,
+        y: nextFloor * WALL_HEIGHT + 0.1,
+        z: cz * CHUNK_SIZE - 3.5,
+        timeSec: Math.round(directorEngine.sessionTimeSec * 10) / 10,
+      });
+      if (played && prevState.whisperSubtitles && !prevState.activeSubtitle) {
+        subtitleUpdate = {
+          text: '[faint echoing footsteps linger from an earlier visitor]',
+          expiresAt: directorEngine.sessionTimeSec + 2.6,
+        };
       }
-      setRoomToneForArchetype(getChunkLayout(cx, cz, nextFloor).archetype);
-      const minDread = computeDepthMinDread(nextFloor, directorEngine.knobs.depthSlope);
-      directorEngine.lastSignals.minDread = minDread;
-      if (directorEngine.dread < minDread) {
-        directorEngine.dread = minDread;
-      }
-      return {
-        currentChunk: [cx, cz],
-        currentFloor: nextFloor,
-        dread: round2(directorEngine.dread),
-        directorSignals: { ...directorEngine.lastSignals },
-        activeInkThing: state.currentFloor !== nextFloor ? null : state.activeInkThing,
-      };
-    }),
+    }
+
+    set({
+      currentChunk: [cx, cz],
+      currentFloor: nextFloor,
+      dread: round2(directorEngine.dread),
+      directorSignals: { ...directorEngine.lastSignals },
+      activeInkThing: prevState.currentFloor !== nextFloor ? null : prevState.activeInkThing,
+      ...(subtitleUpdate ? { activeSubtitle: subtitleUpdate } : {}),
+    });
+
+    // Leave anonymous footstep echo trace when stepping into rooms away from origin spawn
+    if (Math.abs(cx) + Math.abs(cz) + Math.abs(nextFloor) > 0) {
+      get().emitRoomEcho('footstep', cx, nextFloor, cz);
+    }
+  },
   setPlayerCoords: (x, z) =>
     set((state) =>
       state.playerCoords[0] === x && state.playerCoords[1] === z
@@ -1184,6 +1413,7 @@ export const useVeyluneStore = create<VeyluneState>((set, get) => ({
       seatedChair.seatPos[2]
     );
     get().dispatchTaskEvent({ kind: 'chair_sat', chairId: seatedChair.chairId, cx, cz });
+    get().emitRoomEcho('chair', cx, get().currentFloor, cz, seatedChair.chairId);
   },
   standUp: () => set({ seatedChair: null }),
   setHoveredInteractable: (hoveredInteractable) =>

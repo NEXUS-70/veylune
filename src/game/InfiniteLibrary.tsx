@@ -1561,6 +1561,7 @@ const ChunkModule = memo(function ChunkModule({
   const { camera } = useThree();
   const extinguishedLights = useVeyluneStore((s) => s.extinguishedLights ?? {});
   const openDrawers = useVeyluneStore((s) => s.openDrawers ?? {});
+  const echoedChairs = useVeyluneStore((s) => s.echoedChairs ?? {});
   const isBurnFloor = getFloorProfile(layout.floor).rule === 'Burn';
 
   const data = useMemo(
@@ -1687,6 +1688,26 @@ const ChunkModule = memo(function ChunkModule({
     fm.instanceMatrix.needsUpdate = true;
     fm.computeBoundingSphere();
   }, [data, layout.floor, extinguishedLights]);
+
+  // Subtle chair shift echo when an earlier visitor sat here
+  useEffect(() => {
+    const cm = chairVelvetRef.current;
+    if (!cm || data.chairMatrices.length === 0) return;
+    const shiftMat = tmpOffsetMatRef.current;
+    const outMat = tmpSlideMatRef.current;
+    for (let i = 0; i < data.chairMatrices.length; i++) {
+      const inter = data.chairInteractables[i];
+      if (inter && echoedChairs[inter.id]) {
+        shiftMat.makeRotationY(0.22);
+        shiftMat.setPosition(0, 0, 0.08);
+        outMat.multiplyMatrices(data.chairMatrices[i], shiftMat);
+        cm.setMatrixAt(i, outMat);
+      } else {
+        cm.setMatrixAt(i, data.chairMatrices[i]);
+      }
+    }
+    cm.instanceMatrix.needsUpdate = true;
+  }, [data, echoedChairs]);
 
   // Update drawer labels when openDrawers changes
   useEffect(() => {

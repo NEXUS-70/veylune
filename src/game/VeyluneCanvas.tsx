@@ -27,6 +27,7 @@ import { DreadDirectorSystem } from './DreadDirectorSystem';
 import { DebugProbe } from './DebugProbe';
 import { setRoomToneForArchetype } from '../audio/audioEngine';
 import { computeDreadPostParams, getThemeColorGrade } from '../lib/atmosphereGrade';
+import { isTimeCapsuleExpired, subscribeCommunityCrossSession } from '../lib/communitySync';
 import { getLoreLettersForChunk } from '../lib/lore';
 import { getChunkLayout } from '../lib/world';
 import {
@@ -66,6 +67,12 @@ export default function VeyluneCanvas() {
   const applyWorldState = useVeyluneStore((s) => s.applyWorldState);
   const mergeBooks = useVeyluneStore((s) => s.mergeBooks);
   const upsertLocalBook = useVeyluneStore((s) => s.upsertLocalBook);
+  const syncCommunityFromShared = useVeyluneStore((s) => s.syncCommunityFromShared);
+
+  useEffect(() => {
+    syncCommunityFromShared();
+    return subscribeCommunityCrossSession(syncCommunityFromShared);
+  }, [syncCommunityFromShared]);
 
   // Scattered atmospheric lore letters in the 3x3 nearby rooms on current floor
   const nearbyLoreLetters = useMemo(() => {
@@ -129,7 +136,11 @@ export default function VeyluneCanvas() {
   }, [addLetter, applyWorldState, upsertLocalBook]);
 
   const allVisibleLetters = useMemo(
-    () => [...nearbyLoreLetters, ...secretLetters, ...letters],
+    () => [
+      ...nearbyLoreLetters,
+      ...secretLetters,
+      ...letters.filter((l) => !isTimeCapsuleExpired(l.expires_at)),
+    ],
     [nearbyLoreLetters, secretLetters, letters]
   );
 

@@ -1,5 +1,11 @@
 import { useEffect, useState } from 'react';
 import {
+  TIME_CAPSULE_OPTIONS,
+  computeExpiresAtIso,
+  encodeReplyBody,
+  publishSharedLetter,
+} from '../lib/communitySync';
+import {
   LETTER_BODY_MAX_LEN,
   LETTER_SIGNATURE_MAX_LEN,
   checkAndRecordSubmissionRate,
@@ -25,6 +31,7 @@ export function LetterWriter() {
 
   const [body, setBody] = useState('');
   const [signature, setSignature] = useState('');
+  const [capsuleId, setCapsuleId] = useState('permanent');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -32,6 +39,7 @@ export function LetterWriter() {
   useEffect(() => {
     setBody('');
     setSignature('');
+    setCapsuleId('permanent');
     setError(null);
     setSaving(false);
   }, [draft]);
@@ -39,6 +47,7 @@ export function LetterWriter() {
   if (!draft) return null;
 
   const isDrifting = draft.mode === 'drifting';
+  const isReply = draft.mode === 'reply' && Boolean(draft.parentLetterId);
 
   function handleCancel() {
     setBody('');
@@ -63,8 +72,14 @@ export function LetterWriter() {
           placementType: draft.placementType!,
         };
 
+    const finalBody = isReply && draft.parentLetterId
+      ? encodeReplyBody(draft.parentLetterId, draft.parentSignature, body)
+      : body.trim();
+    const capsuleOpt = TIME_CAPSULE_OPTIONS.find((o) => o.id === capsuleId) ?? TIME_CAPSULE_OPTIONS[0];
+    const expiresAt = computeExpiresAtIso(capsuleOpt.hours);
+
     if (!isSupabaseConfigured) {
-      const modCheck = validateLetterSubmission({ body, signature });
+      const modCheck = validateLetterSubmission({ body: finalBody, signature });
       if (!modCheck.ok) {
         setSaving(false);
         setError(modCheck.reason || 'Blocked by moderation.');
@@ -80,7 +95,7 @@ export function LetterWriter() {
       const [px, py, pz] = target.position;
       const coords = getChunkCoords(px, py, pz);
       const localLetter: Letter = {
-        id: `local_${Date.now()}`,
+        id: `local_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
         chunk_x: coords.cx,
         chunk_y: coords.cy,
         chunk_z: coords.cz,
@@ -91,14 +106,15 @@ export function LetterWriter() {
         rot_y: target.rotation[1],
         rot_z: target.rotation[2],
         placement_type: target.placementType,
-        body: body.trim(),
+        body: finalBody,
         signature: signature.trim() || null,
         created_at: new Date().toISOString(),
-        expires_at: null,
+        expires_at: expiresAt,
       };
       setSaving(false);
+      publishSharedLetter(localLetter);
       if (!isDrifting) addLetter(localLetter);
-      notifyLetterWritten(body, coords.cx, coords.cz);
+      notifyLetterWritten(finalBody, coords.cx, coords.cz);
       setBody('');
       setSignature('');
       setError(null);
@@ -111,8 +127,9 @@ export function LetterWriter() {
       position: target.position,
       rotation: target.rotation,
       placementType: target.placementType,
-      body,
+      body: finalBody,
       signature,
+      expiresAt,
     });
 
     setSaving(false);
@@ -122,10 +139,11 @@ export function LetterWriter() {
       return;
     }
 
+    publishSharedLetter(result.letter);
     if (!isDrifting) {
       addLetter(result.letter);
     }
-    notifyLetterWritten(body, result.letter.chunk_x, result.letter.chunk_z);
+    notifyLetterWritten(finalBody, result.letter.chunk_x, result.letter.chunk_z);
 
     setBody('');
     setSignature('');
@@ -142,14 +160,20 @@ export function LetterWriter() {
       >
         <div className="mb-4 flex items-baseline justify-between gap-4">
           <h2 className="font-serif text-xl text-[#f2ead8]">
-            {isDrifting ? 'Send a drifting letter' : 'Leave a letter'}
+            {isReply
+              ? `Leave a reply beside ${draft.parentSignature || 'this letter'}`
+              : isDrifting
+                ? 'Send a drifting letter'
+                : 'Leave a letter'}
           </h2>
           <span className="text-[11px] tracking-widest text-[#a68a4d] uppercase">
-            {isDrifting
-              ? 'Drifts to an unknown place in Veylune'
-              : draft.placementType === 'surface'
-                ? 'On surface'
-                : 'Floating'}
+            {isReply
+              ? 'Left beside the original'
+              : isDrifting
+                ? 'Drifts to an unknown place in Veylune'
+                : draft.placementType === 'surface'
+                  ? 'On surface'
+                  : 'Floating'}
           </span>
         </div>
 
@@ -175,14 +199,29 @@ export function LetterWriter() {
         </div>
 
         <div className="mt-4 flex flex-wrap items-center justify-between gap-4">
-          <input
-            type="text"
-            maxLength={LETTER_SIGNATURE_MAX_LEN}
-            value={signature}
-            onChange={(e) => setSignature(e.target.value)}
-            placeholder="Sign your name (optional)"
-            className="w-60 border-b border-[#9e8244]/35 bg-transparent py-1 font-serif text-sm text-[#ece3d0] placeholder-[#786d80] outline-none focus:border-[#b89752]"
-          />
+          <div className="flex flex-wrap items-center gap-3">
+            <input
+              type="text"
+              maxLength={LETTER_SIGNATURE_MAX_LEN}
+              value={signature}
+              onChange={(e) => setSignature(e.target.value)}
+              placeholder="Sign your name (optional)"
+              className="w-52 border-b border-[#9e8244]/35 bg-transparent py-1 font-serif text-sm text-[#ece3d0] placeholder-[#786d80] outline-none focus:border-[#b89752]"
+            />
+            <select
+              aria-label="Time-capsule expiry"
+              data-testid="letter-capsule-select"
+              value={capsuleId}
+              onChange={(e) => setCapsuleId(e.target.value)}
+              className="rounded border border-[#9e8244]/30 bg-[#09070d] px-2.5 py-1 text-xs text-[#d6c8ad]"
+            >
+              {TIME_CAPSULE_OPTIONS.map((opt) => (
+                <option key={opt.id} value={opt.id}>
+                  {opt.label}
+                </option>
+              ))}
+            </select>
+          </div>
 
           <div className="flex items-center gap-3">
             <button
