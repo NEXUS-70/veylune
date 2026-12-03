@@ -740,10 +740,20 @@ export const useVeyluneStore = create<VeyluneState>((set, get) => ({
       };
     }),
   hideLetterById: (letterId) =>
-    set((state) => ({
-      letters: state.letters.filter((l) => l.id !== letterId),
-      readingLetter: state.readingLetter?.id === letterId ? null : state.readingLetter,
-    })),
+    set((state) => {
+      if (
+        letterId.startsWith('anchor_') ||
+        letterId.startsWith('lore_') ||
+        letterId.startsWith('secret_') ||
+        letterId.startsWith('first_')
+      ) {
+        return state;
+      }
+      return {
+        letters: state.letters.filter((l) => l.id !== letterId),
+        readingLetter: state.readingLetter?.id === letterId ? null : state.readingLetter,
+      };
+    }),
   unlockSecretLetter: (letter) =>
     set((state) =>
       state.secretLetters.some((l) => l.id === letter.id)

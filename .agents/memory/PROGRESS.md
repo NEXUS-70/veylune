@@ -69,7 +69,7 @@ Format: `- [ ] id title | skill: <name> | done-when: <test>`. Tags: USER = needs
 
 ## Phase 5 — Community and polish
 - [x] 5.1 Moderation: word filter, length cap, no links, rate limits, report button, auto-hide after 3 reports, admin review list, RLS policies as migration. USER: run migration. | skill: veylune-community | done-when: abusive test letters are blocked
-- [ ] 5.2 Anchors immutable; rewritten books keep version history with revert. | skill: veylune-community | done-when: revert works in a test
+- [x] 5.2 Anchors immutable; rewritten books keep version history with revert. | skill: veylune-community | done-when: revert works in a test
 - [ ] 5.3 Replies to letters, gift candle, echoes, time-capsule letters. | skill: veylune-community | done-when: each works across two browser sessions
 - [ ] 5.4 Onboarding polish, full settings (quality presets Low/Med/High, FOV, sensitivity, remappable keys, mono audio), adaptive resolution. | skill: veylune-ux-access | done-when: Low preset holds 30 fps on a weak laptop
 - [ ] 5.5 Content note on start screen, optional analytics (time to first letter, first blessing, session length). | skill: veylune-ux-access | done-when: events fire; no personal data stored

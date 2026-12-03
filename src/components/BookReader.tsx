@@ -1,10 +1,21 @@
 import { useEffect, useState } from 'react';
 import {
+  appendBookVersion,
+  getBookVersions,
+  isImmutableStoryObject,
+  loadBookHistoryMap,
+  revertBookToVersion,
+  saveBookHistoryMap,
+  type BookVersionSnapshot,
+} from '../lib/bookHistory';
+import {
   BOOK_AUTHOR_MAX_LEN,
   BOOK_CONTENT_MAX_LEN,
   BOOK_TITLE_MAX_LEN,
+  checkAndRecordSubmissionRate,
+  validateBookSubmission,
 } from '../lib/moderation';
-import { saveBookEdit } from '../lib/supabase';
+import { isSupabaseConfigured, saveBookEdit, type BookRecord } from '../lib/supabase';
 import { useVeyluneStore } from '../store/useVeyluneStore';
 
 function relockCanvas() {
@@ -21,6 +32,8 @@ export function BookReader() {
   const triggerInkThingFromBook = useVeyluneStore((s) => s.triggerInkThingFromBook);
 
   const [editing, setEditing] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [versions, setVersions] = useState<BookVersionSnapshot[]>([]);
   const [title, setTitle] = useState('');
   const [author, setAuthor] = useState('');
   const [content, setContent] = useState('');
@@ -30,6 +43,8 @@ export function BookReader() {
   useEffect(() => {
     if (!book) return;
     setEditing(false);
+    setHistoryOpen(false);
+    setVersions(getBookVersions(loadBookHistoryMap(), book.bookKey));
     setTitle(book.title);
     setAuthor(book.isEdited ? book.author : '');
     setContent(book.content);
@@ -39,19 +54,43 @@ export function BookReader() {
 
   if (!book) return null;
 
+  const isImmutable = isImmutableStoryObject(book.bookKey);
+
   function handleClose() {
     setEditing(false);
+    setHistoryOpen(false);
     setError(null);
     closeBook();
     relockCanvas();
   }
 
-  async function handleSave(e: React.FormEvent) {
-    e.preventDefault();
-    if (!book || !title.trim() || !content.trim() || saving) return;
-
-    setSaving(true);
-    setError(null);
+  async function persistVersionedBook(params: {
+    nextTitle: string;
+    nextAuthor: string | null;
+    nextContent: string;
+    nextHistoryMap: ReturnType<typeof loadBookHistoryMap>;
+    nextVersions: BookVersionSnapshot[];
+  }) {
+    if (!book) return;
+    if (!isSupabaseConfigured) {
+      const localRecord: BookRecord = {
+        book_key: book.bookKey,
+        chunk_x: book.cx,
+        chunk_z: book.cz,
+        shelf_id: book.shelfId,
+        side: book.side,
+        row_idx: book.row,
+        col_idx: book.col,
+        title: params.nextTitle.trim(),
+        author: params.nextAuthor?.trim() || null,
+        content: params.nextContent.trim(),
+        updated_at: new Date().toISOString(),
+      };
+      saveBookHistoryMap(params.nextHistoryMap);
+      setVersions(params.nextVersions);
+      upsertLocalBook(localRecord);
+      return { ok: true as const, record: localRecord };
+    }
 
     const res = await saveBookEdit({
       book_key: book.bookKey,
@@ -61,22 +100,101 @@ export function BookReader() {
       side: book.side,
       row_idx: book.row,
       col_idx: book.col,
-      title,
-      author: author.trim() || null,
-      content,
+      title: params.nextTitle,
+      author: params.nextAuthor,
+      content: params.nextContent,
     });
 
-    setSaving(false);
-
     if (res.error || !res.book) {
-      setError(res.error || 'Could not save book edit.');
+      return { ok: false as const, error: res.error || 'Could not save book edit.' };
+    }
+    saveBookHistoryMap(params.nextHistoryMap);
+    setVersions(params.nextVersions);
+    upsertLocalBook(res.book);
+    return { ok: true as const, record: res.book };
+  }
+
+  async function handleSave(e: React.FormEvent) {
+    e.preventDefault();
+    if (!book || !title.trim() || !content.trim() || saving) return;
+
+    if (isImmutable) {
+      setError('This bound story volume is immutable.');
       return;
     }
 
-    upsertLocalBook(res.book);
+    const modCheck = validateBookSubmission({ title, author, content });
+    if (!modCheck.ok) {
+      setError(modCheck.reason || 'Blocked by moderation.');
+      return;
+    }
+    if (!isSupabaseConfigured) {
+      const rateCheck = checkAndRecordSubmissionRate({ accountId: null });
+      if (!rateCheck.ok) {
+        setError(rateCheck.reason || 'Rate limit reached.');
+        return;
+      }
+    }
+
+    const appended = appendBookVersion(
+      loadBookHistoryMap(),
+      book.bookKey,
+      { title, author: author.trim() || null, content },
+      { title: book.title, author: book.author, content: book.content }
+    );
+    if (!appended.ok) {
+      setError(appended.error || 'Could not update version history.');
+      return;
+    }
+
+    setSaving(true);
+    setError(null);
+    const saved = await persistVersionedBook({
+      nextTitle: title,
+      nextAuthor: author.trim() || null,
+      nextContent: content,
+      nextHistoryMap: appended.nextMap,
+      nextVersions: appended.versions,
+    });
+    setSaving(false);
+
+    if (!saved?.ok) {
+      setError(saved?.error || 'Could not save book edit.');
+      return;
+    }
+
     triggerInkThingFromBook(book.bookKey, true, 'written');
     closeBook();
     relockCanvas();
+  }
+
+  async function handleRevert(targetVersion: number) {
+    if (!book || saving || isImmutable) return;
+    const reverted = revertBookToVersion(loadBookHistoryMap(), book.bookKey, targetVersion);
+    if (!reverted.ok || !reverted.restored) {
+      setError(reverted.error || 'Could not revert book version.');
+      return;
+    }
+
+    setSaving(true);
+    setError(null);
+    const saved = await persistVersionedBook({
+      nextTitle: reverted.restored.title,
+      nextAuthor: reverted.restored.author,
+      nextContent: reverted.restored.content,
+      nextHistoryMap: reverted.nextMap,
+      nextVersions: reverted.versions,
+    });
+    setSaving(false);
+
+    if (!saved?.ok) {
+      setError(saved?.error || 'Could not save reverted version.');
+      return;
+    }
+    setTitle(reverted.restored.title);
+    setAuthor(reverted.restored.author);
+    setContent(reverted.restored.content);
+    setHistoryOpen(false);
   }
 
   return (
@@ -107,14 +225,36 @@ export function BookReader() {
               {book.content}
             </p>
 
-            <div className="mt-8 flex items-center justify-between gap-4 border-t border-[#9e8244]/20 pt-5">
-              <button
-                type="button"
-                onClick={() => setEditing(true)}
-                className="cursor-pointer rounded border border-[#9e8244]/45 px-4 py-1.5 text-xs tracking-widest text-[#c9aa63] uppercase transition hover:bg-[#9e8244]/20"
-              >
-                Edit book
-              </button>
+            <div className="mt-8 flex flex-wrap items-center justify-between gap-3 border-t border-[#9e8244]/20 pt-5">
+              <div className="flex flex-wrap items-center gap-2">
+                {!isImmutable ? (
+                  <button
+                    type="button"
+                    data-testid="book-edit-btn"
+                    onClick={() => setEditing(true)}
+                    className="cursor-pointer rounded border border-[#9e8244]/45 px-4 py-1.5 text-xs tracking-widest text-[#c9aa63] uppercase transition hover:bg-[#9e8244]/20"
+                  >
+                    Edit book
+                  </button>
+                ) : (
+                  <span
+                    data-testid="book-immutable-badge"
+                    className="rounded border border-[#9e8244]/25 px-3 py-1.5 text-[11px] tracking-widest text-[#9c92a6] uppercase"
+                  >
+                    Protected volume · immutable
+                  </span>
+                )}
+                {versions.length > 0 && (
+                  <button
+                    type="button"
+                    data-testid="book-history-toggle"
+                    onClick={() => setHistoryOpen((o) => !o)}
+                    className="cursor-pointer rounded border border-[#9e8244]/35 px-3 py-1.5 text-xs tracking-widest text-[#d6c8ad] uppercase transition hover:bg-[#9e8244]/15"
+                  >
+                    History ({versions.length})
+                  </button>
+                )}
+              </div>
               <button
                 type="button"
                 onClick={handleClose}
@@ -123,6 +263,46 @@ export function BookReader() {
                 Return to shelf
               </button>
             </div>
+
+            {historyOpen && versions.length > 0 && (
+              <div
+                data-testid="book-history-panel"
+                className="mt-4 max-h-52 space-y-2 overflow-y-auto rounded border border-[#9e8244]/25 bg-[#09070d] p-3 text-xs"
+              >
+                {[...versions].reverse().map((v) => (
+                  <div
+                    key={v.version}
+                    className="flex items-start justify-between gap-3 border-b border-[#9e8244]/15 pb-2 last:border-b-0 last:pb-0"
+                  >
+                    <div className="min-w-0">
+                      <p className="font-mono text-[10px] text-[#a68a4d] uppercase">
+                        v{v.version} · {v.author}
+                        {v.restoredFromVersion !== undefined
+                          ? ` (reverted to v${v.restoredFromVersion})`
+                          : ''}
+                      </p>
+                      <p className="truncate font-serif text-sm text-[#ece3d0]">{v.title}</p>
+                      <p className="line-clamp-2 font-serif text-[11px] text-[#9c92a6]">
+                        {v.content}
+                      </p>
+                    </div>
+                    {!isImmutable && v.version !== versions[versions.length - 1]?.version && (
+                      <button
+                        type="button"
+                        data-testid={`book-revert-v${v.version}`}
+                        disabled={saving}
+                        onClick={() => handleRevert(v.version)}
+                        className="shrink-0 cursor-pointer rounded border border-[#9e8244]/40 px-2.5 py-1 font-mono text-[10px] uppercase text-[#c9aa63] hover:bg-[#9e8244]/20 disabled:opacity-40"
+                      >
+                        Revert
+                      </button>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {error && <p className="mt-3 text-sm text-[#d4a855]">{error}</p>}
           </>
         ) : (
           <form onSubmit={handleSave}>

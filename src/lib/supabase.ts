@@ -1,4 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
+import { assertMutableStoryTarget } from './bookHistory';
 import type { LetterMeta } from './letterSchema';
 import {
   checkAndRecordSubmissionRate,
@@ -243,6 +244,10 @@ export async function fetchBooksNearChunk(cx: number, cz: number, radius = 1): P
 export async function saveBookEdit(
   record: BookRecord
 ): Promise<{ book: BookRecord | null; error: string | null }> {
+  const immutableGuard = assertMutableStoryTarget(record.book_key);
+  if (!immutableGuard.ok) {
+    return { book: null, error: immutableGuard.error || 'Book is immutable.' };
+  }
   const modCheck = validateBookSubmission({
     title: record.title,
     author: record.author,
@@ -309,6 +314,15 @@ export async function reportLibraryContent(params: {
   targetId: string;
   reason: string;
 }): Promise<{ ok: boolean; autoHidden: boolean; reportCount: number; error: string | null }> {
+  const immutableGuard = assertMutableStoryTarget(params.targetId);
+  if (!immutableGuard.ok) {
+    return {
+      ok: false,
+      autoHidden: false,
+      reportCount: 0,
+      error: immutableGuard.error || 'Story anchors are immutable.',
+    };
+  }
   const local = recordLocalReport(params.targetId, params.reason);
   const localCount = local.state.counts[params.targetId] ?? 1;
 
@@ -400,6 +414,12 @@ export async function reviewFlaggedContent(params: {
   targetId: string;
   decision: 'approve' | 'remove';
 }): Promise<{ ok: boolean; error: string | null }> {
+  if (params.decision === 'remove') {
+    const immutableGuard = assertMutableStoryTarget(params.targetId);
+    if (!immutableGuard.ok) {
+      return { ok: false, error: immutableGuard.error || 'Story anchors cannot be removed.' };
+    }
+  }
   const hidden = params.decision === 'remove';
   setLocalModerationVisibility(params.targetId, hidden);
 
