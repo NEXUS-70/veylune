@@ -101,7 +101,6 @@ import {
   makeEchoChairObjectId,
   makeEchoStepObjectId,
   makeGiftCandleObjectId,
-  parseCommunityWorldStates,
   publishSharedEcho,
   publishSharedGiftCandle,
   type GiftCandleRecord,
@@ -117,6 +116,9 @@ import {
   saveRemoteProgress,
 } from '../lib/progressPersistence';
 import {
+  claimGiftCandleRemote,
+  insertGiftCandle,
+  upsertRoomEchoRemote,
   upsertWorldState,
   type BookRecord,
   type Letter,
@@ -442,6 +444,8 @@ interface VeyluneState {
   unlockSecretLetter: (letter: Letter) => void;
   mergeWorldStates: (records: WorldStateRecord[]) => void;
   applyWorldState: (record: WorldStateRecord) => void;
+  mergeGiftCandles: (incoming: GiftCandleRecord[]) => void;
+  mergeEchoes: (incoming: RoomEchoRecord[]) => void;
   hideLetterById: (letterId: string) => void;
   leaveGiftCandle: (cx: number, floor: number, cz: number, letterId?: string) => void;
   claimGiftCandle: (giftId: string) => { ok: boolean; reason?: string };
@@ -843,52 +847,42 @@ export const useVeyluneStore = create<VeyluneState>((set, get) => ({
         if (r.kind === 'light') lights[r.object_id] = r.state;
         if (r.kind === 'drawer') drawers[r.object_id] = r.state;
       }
-      const parsed = parseCommunityWorldStates(records);
-      const giftMap = new Map(state.giftCandles.map((g) => [g.id, g]));
-      for (const g of parsed.giftCandles) giftMap.set(g.id, g);
-      const echoMap = new Map(state.echoes.map((e) => [e.id, e]));
-      const nextChairs = { ...state.echoedChairs };
-      for (const e of parsed.echoes) {
-        echoMap.set(e.id, e);
-        if (e.kind === 'chair' && e.chairId) nextChairs[e.chairId] = true;
-      }
       return {
         extinguishedLights: lights,
         openDrawers: drawers,
-        giftCandles: Array.from(giftMap.values()),
-        echoes: Array.from(echoMap.values()),
-        echoedChairs: nextChairs,
       };
     }),
   applyWorldState: (r) =>
     set((state) => {
-      const parsed = parseCommunityWorldStates([r]);
-      let nextGifts = state.giftCandles;
-      let nextEchoes = state.echoes;
-      let nextChairs = state.echoedChairs;
-      if (parsed.giftCandles.length > 0) {
-        const g = parsed.giftCandles[0];
-        nextGifts = [...state.giftCandles.filter((x) => x.id !== g.id), g];
-      }
-      if (parsed.echoes.length > 0) {
-        const e = parsed.echoes[0];
-        nextEchoes = [...state.echoes.filter((x) => x.id !== e.id), e];
-        if (e.kind === 'chair' && e.chairId) {
-          nextChairs = { ...state.echoedChairs, [e.chairId]: true };
-        }
-      }
       if (r.kind === 'light') {
         return {
           extinguishedLights: { ...state.extinguishedLights, [r.object_id]: r.state },
-          giftCandles: nextGifts,
-          echoes: nextEchoes,
-          echoedChairs: nextChairs,
         };
       }
       return {
         openDrawers: { ...state.openDrawers, [r.object_id]: r.state },
-        giftCandles: nextGifts,
-        echoes: nextEchoes,
+      };
+    }),
+
+  mergeGiftCandles: (incoming) =>
+    set((state) => {
+      if (incoming.length === 0) return state;
+      const giftMap = new Map(state.giftCandles.map((g) => [g.id, g]));
+      for (const g of incoming) giftMap.set(g.id, g);
+      return { giftCandles: Array.from(giftMap.values()) };
+    }),
+
+  mergeEchoes: (incoming) =>
+    set((state) => {
+      if (incoming.length === 0) return state;
+      const echoMap = new Map(state.echoes.map((e) => [e.id, e]));
+      const nextChairs = { ...state.echoedChairs };
+      for (const e of incoming) {
+        echoMap.set(e.id, e);
+        if (e.kind === 'chair' && e.chairId) nextChairs[e.chairId] = true;
+      }
+      return {
+        echoes: Array.from(echoMap.values()),
         echoedChairs: nextChairs,
       };
     }),
@@ -914,14 +908,7 @@ export const useVeyluneStore = create<VeyluneState>((set, get) => ({
         : state.activeSubtitle,
     }));
     publishSharedGiftCandle(gift);
-    void upsertWorldState({
-      object_id: id,
-      chunk_x: cx,
-      chunk_y: floor,
-      chunk_z: cz,
-      kind: 'light',
-      state: true,
-    });
+    void insertGiftCandle(gift);
   },
 
   claimGiftCandle: (giftId) => {
@@ -950,14 +937,7 @@ export const useVeyluneStore = create<VeyluneState>((set, get) => ({
         : state.activeSubtitle,
     });
     publishSharedGiftCandle(updatedGift);
-    void upsertWorldState({
-      object_id: updatedGift.id,
-      chunk_x: updatedGift.cx,
-      chunk_y: updatedGift.floor,
-      chunk_z: updatedGift.cz,
-      kind: 'light',
-      state: false,
-    });
+    void claimGiftCandleRemote(updatedGift.id);
     return { ok: true };
   },
 
@@ -983,14 +963,7 @@ export const useVeyluneStore = create<VeyluneState>((set, get) => ({
           : state.echoedChairs,
     }));
     publishSharedEcho(echo);
-    void upsertWorldState({
-      object_id: id,
-      chunk_x: cx,
-      chunk_y: floor,
-      chunk_z: cz,
-      kind: kind === 'chair' ? 'drawer' : 'light',
-      state: true,
-    });
+    void upsertRoomEchoRemote(echo);
   },
 
   syncCommunityFromShared: () => {
@@ -1524,6 +1497,7 @@ export const useVeyluneStore = create<VeyluneState>((set, get) => ({
     void upsertWorldState({
       object_id: lightId,
       chunk_x: cx,
+      chunk_y: get().currentFloor,
       chunk_z: cz,
       kind: 'light',
       state: nextState,
@@ -1539,6 +1513,7 @@ export const useVeyluneStore = create<VeyluneState>((set, get) => ({
     void upsertWorldState({
       object_id: drawerId,
       chunk_x: cx,
+      chunk_y: get().currentFloor,
       chunk_z: cz,
       kind: 'drawer',
       state: nextState,

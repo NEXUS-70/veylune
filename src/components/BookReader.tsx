@@ -4,6 +4,7 @@ import {
   getBookVersions,
   isImmutableStoryObject,
   loadBookHistoryMap,
+  mergeBookVersions,
   revertBookToVersion,
   saveBookHistoryMap,
   type BookVersionSnapshot,
@@ -15,7 +16,12 @@ import {
   checkAndRecordSubmissionRate,
   validateBookSubmission,
 } from '../lib/moderation';
-import { isSupabaseConfigured, saveBookEdit, type BookRecord } from '../lib/supabase';
+import {
+  fetchBookVersions,
+  isSupabaseConfigured,
+  saveBookEdit,
+  type BookRecord,
+} from '../lib/supabase';
 import { useVeyluneStore } from '../store/useVeyluneStore';
 
 function relockCanvas() {
@@ -27,6 +33,7 @@ function relockCanvas() {
 
 export function BookReader() {
   const book = useVeyluneStore((s) => s.openBook);
+  const currentFloor = useVeyluneStore((s) => s.currentFloor);
   const closeBook = useVeyluneStore((s) => s.closeBook);
   const upsertLocalBook = useVeyluneStore((s) => s.upsertLocalBook);
   const triggerInkThingFromBook = useVeyluneStore((s) => s.triggerInkThingFromBook);
@@ -42,14 +49,29 @@ export function BookReader() {
 
   useEffect(() => {
     if (!book) return;
+    let active = true;
+    const localVersions = getBookVersions(loadBookHistoryMap(), book.bookKey);
     setEditing(false);
     setHistoryOpen(false);
-    setVersions(getBookVersions(loadBookHistoryMap(), book.bookKey));
+    setVersions(localVersions);
     setTitle(book.title);
     setAuthor(book.isEdited ? book.author : '');
     setContent(book.content);
     setError(null);
     setSaving(false);
+
+    if (isSupabaseConfigured && !isImmutableStoryObject(book.bookKey)) {
+      void fetchBookVersions(book.bookKey).then((remote) => {
+        if (!active || remote.length === 0) return;
+        const merged = mergeBookVersions(localVersions, remote);
+        const map = { ...loadBookHistoryMap(), [book.bookKey]: merged };
+        saveBookHistoryMap(map);
+        setVersions(merged);
+      });
+    }
+    return () => {
+      active = false;
+    };
   }, [book]);
 
   if (!book) return null;
@@ -70,12 +92,15 @@ export function BookReader() {
     nextContent: string;
     nextHistoryMap: ReturnType<typeof loadBookHistoryMap>;
     nextVersions: BookVersionSnapshot[];
+    restoreFromVersion?: number | null;
+    baseline?: { title: string; author?: string | null; content: string };
   }) {
     if (!book) return;
     if (!isSupabaseConfigured) {
       const localRecord: BookRecord = {
         book_key: book.bookKey,
         chunk_x: book.cx,
+        chunk_y: currentFloor,
         chunk_z: book.cz,
         shelf_id: book.shelfId,
         side: book.side,
@@ -92,24 +117,34 @@ export function BookReader() {
       return { ok: true as const, record: localRecord };
     }
 
-    const res = await saveBookEdit({
-      book_key: book.bookKey,
-      chunk_x: book.cx,
-      chunk_z: book.cz,
-      shelf_id: book.shelfId,
-      side: book.side,
-      row_idx: book.row,
-      col_idx: book.col,
-      title: params.nextTitle,
-      author: params.nextAuthor,
-      content: params.nextContent,
-    });
+    const res = await saveBookEdit(
+      {
+        book_key: book.bookKey,
+        chunk_x: book.cx,
+        chunk_y: currentFloor,
+        chunk_z: book.cz,
+        shelf_id: book.shelfId,
+        side: book.side,
+        row_idx: book.row,
+        col_idx: book.col,
+        title: params.nextTitle,
+        author: params.nextAuthor,
+        content: params.nextContent,
+      },
+      {
+        restoreFromVersion: params.restoreFromVersion ?? null,
+        baseline: params.baseline,
+      }
+    );
 
     if (res.error || !res.book) {
       return { ok: false as const, error: res.error || 'Could not save book edit.' };
     }
-    saveBookHistoryMap(params.nextHistoryMap);
-    setVersions(params.nextVersions);
+    const remoteVersions = await fetchBookVersions(book.bookKey);
+    const syncedVersions = mergeBookVersions(params.nextVersions, remoteVersions);
+    const syncedMap = { ...params.nextHistoryMap, [book.bookKey]: syncedVersions };
+    saveBookHistoryMap(syncedMap);
+    setVersions(syncedVersions);
     upsertLocalBook(res.book);
     return { ok: true as const, record: res.book };
   }
@@ -136,11 +171,15 @@ export function BookReader() {
       }
     }
 
+    const baseline =
+      versions.length === 0
+        ? { title: book.title, author: book.author, content: book.content }
+        : undefined;
     const appended = appendBookVersion(
       loadBookHistoryMap(),
       book.bookKey,
       { title, author: author.trim() || null, content },
-      { title: book.title, author: book.author, content: book.content }
+      baseline
     );
     if (!appended.ok) {
       setError(appended.error || 'Could not update version history.');
@@ -155,6 +194,7 @@ export function BookReader() {
       nextContent: content,
       nextHistoryMap: appended.nextMap,
       nextVersions: appended.versions,
+      baseline,
     });
     setSaving(false);
 
@@ -184,6 +224,7 @@ export function BookReader() {
       nextContent: reverted.restored.content,
       nextHistoryMap: reverted.nextMap,
       nextVersions: reverted.versions,
+      restoreFromVersion: targetVersion,
     });
     setSaving(false);
 

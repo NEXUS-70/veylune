@@ -33,10 +33,14 @@ import { getQualityRenderProfile, stepAdaptiveDpr } from '../lib/uxAccess';
 import { getChunkLayout } from '../lib/world';
 import {
   fetchBooksNearChunk,
+  fetchGiftCandlesNearChunk,
   fetchLettersNearChunk,
+  fetchRoomEchoesNearChunk,
   fetchWorldStatesNearChunk,
   supabase,
   type BookRecord,
+  type DbGiftCandleRow,
+  type DbRoomEchoRow,
   type Letter,
   type WorldStateRecord,
 } from '../lib/supabase';
@@ -108,6 +112,8 @@ export default function VeyluneCanvas() {
   const applyWorldState = useVeyluneStore((s) => s.applyWorldState);
   const mergeBooks = useVeyluneStore((s) => s.mergeBooks);
   const upsertLocalBook = useVeyluneStore((s) => s.upsertLocalBook);
+  const mergeGiftCandles = useVeyluneStore((s) => s.mergeGiftCandles);
+  const mergeEchoes = useVeyluneStore((s) => s.mergeEchoes);
   const syncCommunityFromShared = useVeyluneStore((s) => s.syncCommunityFromShared);
 
   useEffect(() => {
@@ -136,16 +142,20 @@ export default function VeyluneCanvas() {
       fetchLettersNearChunk(cx, cz, 1, currentFloor),
       fetchWorldStatesNearChunk(cx, cz, 1),
       fetchBooksNearChunk(cx, cz, 1),
-    ]).then(([loadedLetters, loadedStates, loadedBooks]) => {
+      fetchGiftCandlesNearChunk(cx, cz, currentFloor, 1),
+      fetchRoomEchoesNearChunk(cx, cz, currentFloor, 1),
+    ]).then(([loadedLetters, loadedStates, loadedBooks, loadedGifts, loadedEchoes]) => {
       if (!active) return;
       if (loadedLetters.length > 0) mergeLetters(loadedLetters);
       if (loadedStates.length > 0) mergeWorldStates(loadedStates);
       if (loadedBooks.length > 0) mergeBooks(loadedBooks);
+      if (loadedGifts.length > 0) mergeGiftCandles(loadedGifts);
+      if (loadedEchoes.length > 0) mergeEchoes(loadedEchoes);
     });
     return () => {
       active = false;
     };
-  }, [cx, cz, currentFloor, mergeLetters, mergeWorldStates, mergeBooks]);
+  }, [cx, cz, currentFloor, mergeLetters, mergeWorldStates, mergeBooks, mergeGiftCandles, mergeEchoes]);
 
   useEffect(() => {
     const channel = supabase
@@ -169,12 +179,50 @@ export default function VeyluneCanvas() {
           if (payload.new) upsertLocalBook(payload.new as BookRecord);
         }
       )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'gift_candles' },
+        (payload) => {
+          const r = payload.new as DbGiftCandleRow | undefined;
+          if (!r || !r.id) return;
+          mergeGiftCandles([
+            {
+              id: r.id,
+              cx: r.chunk_x,
+              floor: r.chunk_y ?? 0,
+              cz: r.chunk_z,
+              letterId: r.letter_id ?? undefined,
+              active: Boolean(r.active),
+              createdAt: r.created_at ? Date.parse(r.created_at) || Date.now() : Date.now(),
+            },
+          ]);
+        }
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'room_echoes' },
+        (payload) => {
+          const r = payload.new as DbRoomEchoRow | undefined;
+          if (!r || !r.id) return;
+          mergeEchoes([
+            {
+              id: r.id,
+              kind: r.kind,
+              cx: r.chunk_x,
+              floor: r.chunk_y ?? 0,
+              cz: r.chunk_z,
+              chairId: r.chair_id ?? undefined,
+              createdAt: r.created_at ? Date.parse(r.created_at) || Date.now() : Date.now(),
+            },
+          ]);
+        }
+      )
       .subscribe();
 
     return () => {
       supabase.removeChannel(channel);
     };
-  }, [addLetter, applyWorldState, upsertLocalBook]);
+  }, [addLetter, applyWorldState, upsertLocalBook, mergeGiftCandles, mergeEchoes]);
 
   const allVisibleLetters = useMemo(
     () => [

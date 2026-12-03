@@ -124,17 +124,13 @@ export function containsBlockedLink(text: string): boolean {
 export function findBlockedTerm(text: string): string | null {
   if (!text) return null;
   const normalized = normalizeForModeration(text);
-  // Also collapse runs of space-separated single letters (e.g. "f u c k") without merging real words.
-  const deSpaced = normalized
-    .replace(/(?:^|\s)((?:[a-z0-9]\s+){2,}[a-z0-9])(?=$|\s)/g, (_m, seq: string) => ` ${seq.replace(/\s+/g, '')}`)
-    .trim();
-  const candidates = deSpaced === normalized ? [normalized] : [normalized, deSpaced];
   for (const term of BLOCKED_TERMS) {
     if (term.includes(' ')) {
-      if (candidates.some((c) => c.includes(term))) return term;
+      if (normalized.includes(term)) return term;
     } else {
-      const rx = new RegExp(`(?:^|\\s)${term}(?:$|\\s)`);
-      if (candidates.some((c) => rx.test(c))) return term;
+      const spacedPattern = term.split('').join('\\s*');
+      const rx = new RegExp(`(?:^|\\s)${spacedPattern}(?:$|\\s)`);
+      if (rx.test(normalized)) return term;
     }
   }
   return null;

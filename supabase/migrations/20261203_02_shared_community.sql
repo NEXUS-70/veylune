@@ -1,33 +1,140 @@
--- Step 5.2 & 5.3: Shared book revision history, server-side time-capsule expiry, gift candles, room echoes & RLS.
--- DO NOT RUN AUTOMATICALLY: review and apply manually in Supabase SQL Editor or via `supabase db push`.
--- Never commit secrets; client access uses only the public anon key gated by strict RLS and triggers.
+-- Step 5.2 & 5.3: Shared book_versions, save_book_edit RPC, server-side word filter,
+--               gift_candles, room_echoes, and dedicated room-only world_states RLS.
+-- DO NOT RUN AUTOMATICALLY AGAINST LIVE: apply manually after reviewing PGlite test output.
 
 -- ============================================================================
--- 1. Step 5.2: Identical books & book_versions limits, guarded books UPDATE,
---              and shared book_versions history (with accurate editor_id & revert)
+-- 0. Server-side Moderation Helper (mirrors src/lib/moderation.ts filter/links)
 -- ============================================================================
+CREATE OR REPLACE FUNCTION public.normalize_moderation_text(raw_text text)
+RETURNS text
+LANGUAGE plpgsql
+IMMUTABLE
+AS $$
+DECLARE
+  s text;
+BEGIN
+  IF raw_text IS NULL THEN
+    RETURN '';
+  END IF;
+  -- Strip common zero-width chars, lowercase, map leetspeak (@4->a, 0->o, 1!|->i, 3->e, $5->s, 7->t)
+  s := lower(regexp_replace(raw_text, '[\u200B-\u200D\uFEFF]', '', 'g'));
+  s := translate(s, '@401!|3$57', 'aaoiiiesst');
+  s := regexp_replace(s, '[^a-z0-9\s]+', ' ', 'g');
+  -- Collapse 3+ repeated characters down to 2 (mirrors /(.)\1{2,}/g -> '$1$1')
+  s := regexp_replace(s, '(.)\1{2,}', '\1\1', 'g');
+  s := btrim(regexp_replace(s, '\s+', ' ', 'g'));
+  RETURN s;
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.find_blocked_moderation_term(raw_text text)
+RETURNS text
+LANGUAGE plpgsql
+IMMUTABLE
+AS $$
+DECLARE
+  norm text;
+  term text;
+  spaced_rx text;
+  terms constant text[] := ARRAY[
+    'nigger', 'nigga', 'faggot', 'fag', 'kike', 'chink', 'spic', 'wetback',
+    'tranny', 'retard', 'retarded', 'cunt', 'whore', 'slut', 'bitch', 'asshole',
+    'motherfucker', 'fuck', 'fucker', 'fucking', 'facker', 'fck', 'shithead',
+    'bullshit', 'kys', 'kill yourself', 'kill urself', 'hang yourself',
+    'doxx', 'swatting', 'porn', 'viagra', 'crypto giveaway'
+  ];
+BEGIN
+  norm := public.normalize_moderation_text(raw_text);
+  IF norm = '' THEN
+    RETURN NULL;
+  END IF;
+
+  FOREACH term IN ARRAY terms LOOP
+    IF position(' ' IN term) > 0 THEN
+      IF position(term IN norm) > 0 THEN
+        RETURN term;
+      END IF;
+    ELSE
+      -- Match whole term OR single-letter spaced obfuscation ("f u c k", "a f u c k")
+      spaced_rx := '(?:^|\s)' || regexp_replace(term, '(.)', '\1\s*', 'g') || '(?=$|\s)';
+      IF norm ~ spaced_rx THEN
+        RETURN term;
+      END IF;
+    END IF;
+  END LOOP;
+
+  RETURN NULL;
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.assert_moderation_text_allowed(raw_text text, field_label text)
+RETURNS void
+LANGUAGE plpgsql
+IMMUTABLE
+AS $$
+DECLARE
+  matched_term text;
+BEGIN
+  IF raw_text IS NULL OR btrim(raw_text) = '' THEN
+    RETURN;
+  END IF;
+
+  IF raw_text ~* '(\y(?:https?://|ftp://|mailto:|www\.|[a-z0-9-]{2,}\.(?:com|net|org|io|gg|me|tv|xyz|info|biz|co|app|dev|uk|ru|cn)(?:/|\y)|\d{1,3}(?:\.\d{1,3}){3})\y|\ydiscord\s*\.\s*gg\y|\yt\s*\.\s*me\y|\ybit\s*\.\s*ly\y)' THEN
+    RAISE EXCEPTION 'Links and external addresses are not allowed in %.', field_label;
+  END IF;
+
+  matched_term := public.find_blocked_moderation_term(raw_text);
+  IF matched_term IS NOT NULL THEN
+    RAISE EXCEPTION 'Abusive wording is not permitted in %.', field_label;
+  END IF;
+END;
+$$;
+
+-- Enforce word filter + link check server-side on letters writes cleanly without breaking report increments
+CREATE OR REPLACE FUNCTION public.guard_letters_moderation_write()
+RETURNS trigger
+LANGUAGE plpgsql
+AS $$
+BEGIN
+  PERFORM public.assert_moderation_text_allowed(NEW.body, 'letters');
+  PERFORM public.assert_moderation_text_allowed(NEW.signature, 'letter signature');
+  RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_letters_moderation_guard ON public.letters;
+CREATE TRIGGER trg_letters_moderation_guard
+  BEFORE INSERT OR UPDATE OF body, signature ON public.letters
+  FOR EACH ROW
+  EXECUTE FUNCTION public.guard_letters_moderation_write();
+
+-- ============================================================================
+-- 1. Step 5.2: book_versions (NO client INSERT policy), save_book_edit RPC,
+--              and books lock-down (no player UPDATE or direct INSERT)
+-- ============================================================================
+-- Remove temporary helper column if present from draft iteration
 ALTER TABLE public.books
-  ADD COLUMN IF NOT EXISTS last_restored_from_version integer;
+  DROP COLUMN IF EXISTS last_restored_from_version;
 
--- Align books_no_links_chk so books & book_versions enforce identical length + link rules
+-- Identical length, link, and immutable-key constraints on books (NOT VALID for existing rows)
 ALTER TABLE public.books
   DROP CONSTRAINT IF EXISTS books_title_len_chk,
-  ADD CONSTRAINT books_title_len_chk CHECK (char_length(btrim(title)) BETWEEN 1 AND 120),
+  ADD CONSTRAINT books_title_len_chk CHECK (char_length(btrim(title)) BETWEEN 1 AND 120) NOT VALID,
   DROP CONSTRAINT IF EXISTS books_author_len_chk,
-  ADD CONSTRAINT books_author_len_chk CHECK (author IS NULL OR char_length(btrim(author)) <= 48),
+  ADD CONSTRAINT books_author_len_chk CHECK (author IS NULL OR char_length(btrim(author)) <= 48) NOT VALID,
   DROP CONSTRAINT IF EXISTS books_content_len_chk,
-  ADD CONSTRAINT books_content_len_chk CHECK (char_length(btrim(content)) BETWEEN 1 AND 12000),
+  ADD CONSTRAINT books_content_len_chk CHECK (char_length(btrim(content)) BETWEEN 1 AND 12000) NOT VALID,
   DROP CONSTRAINT IF EXISTS books_no_links_chk,
   ADD CONSTRAINT books_no_links_chk CHECK (
     NOT (title ~* '(https?://|ftp://|www\.|discord\.gg|bit\.ly|t\.me)')
     AND (author IS NULL OR NOT (author ~* '(https?://|ftp://|www\.|discord\.gg|bit\.ly|t\.me)'))
     AND NOT (content ~* '(https?://|ftp://|www\.|discord\.gg|bit\.ly|t\.me)')
-  ),
+  ) NOT VALID,
   DROP CONSTRAINT IF EXISTS books_mutable_target_chk,
   ADD CONSTRAINT books_mutable_target_chk CHECK (
     book_key <> '0_0_shelf_0_sp_r3_c6'
     AND book_key !~ '^(anchor_|lore_|secret_|first_)'
-  );
+  ) NOT VALID;
 
 CREATE TABLE IF NOT EXISTS public.book_versions (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -37,7 +144,7 @@ CREATE TABLE IF NOT EXISTS public.book_versions (
   author text,
   content text NOT NULL,
   restored_from_version integer,
-  editor_id uuid REFERENCES auth.users(id) ON DELETE SET NULL DEFAULT auth.uid(),
+  editor_id uuid REFERENCES auth.users(id) ON DELETE SET NULL,
   created_at timestamptz NOT NULL DEFAULT now(),
   UNIQUE (book_key, version),
   CONSTRAINT book_versions_title_len_chk CHECK (char_length(btrim(title)) BETWEEN 1 AND 120),
@@ -57,8 +164,10 @@ CREATE TABLE IF NOT EXISTS public.book_versions (
 CREATE INDEX IF NOT EXISTS book_versions_key_ver_idx
   ON public.book_versions (book_key, version DESC);
 
+-- Strict RLS on book_versions: READ ONLY by clients; writable ONLY via SECURITY DEFINER save_book_edit()
 ALTER TABLE public.book_versions ENABLE ROW LEVEL SECURITY;
 
+DROP POLICY IF EXISTS book_versions_auth_insert ON public.book_versions;
 DROP POLICY IF EXISTS book_versions_public_select ON public.book_versions;
 CREATE POLICY book_versions_public_select
   ON public.book_versions
@@ -80,30 +189,41 @@ CREATE POLICY book_versions_public_select
     )
   );
 
--- Allow direct insert ONLY for seeding an initial v1 baseline before first overwrite,
--- or if no books row exists yet; ongoing writes flow through trg_books_record_version.
-DROP POLICY IF EXISTS book_versions_auth_insert ON public.book_versions;
-CREATE POLICY book_versions_auth_insert
-  ON public.book_versions
-  FOR INSERT
-  TO authenticated
-  WITH CHECK (
-    editor_id = auth.uid()
-    AND book_key <> '0_0_shelf_0_sp_r3_c6'
-    AND book_key !~ '^(anchor_|lore_|secret_|first_)'
-  );
+-- Internal rate log for save_book_edit (max 10 edits/min/user); zero client access
+CREATE TABLE IF NOT EXISTS public.book_edit_rate_log (
+  id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  user_id uuid NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
 
--- Players may update ONLY title, author, content (plus updated_at & last_restored_from_version)
--- on non-hidden community books. Blocks changes to author_id, is_hidden, report_count,
--- review_status, reviewed_at, device_hash, book_key, and coordinates unless is_library_admin(),
--- while permitting nested SECURITY DEFINER updates from handle_content_report_insert().
-CREATE OR REPLACE FUNCTION public.guard_books_update()
+CREATE INDEX IF NOT EXISTS book_edit_rate_user_idx
+  ON public.book_edit_rate_log (user_id, created_at DESC);
+
+ALTER TABLE public.book_edit_rate_log ENABLE ROW LEVEL SECURITY;
+
+-- Remove old draft triggers & direct player INSERT/UPDATE policies on books.
+-- Only save_book_edit() (for players) and books_admin_update_review (for is_library_admin()) mutate books.
+DROP TRIGGER IF EXISTS trg_books_guard_update ON public.books;
+DROP FUNCTION IF EXISTS public.guard_books_update();
+DROP TRIGGER IF EXISTS trg_books_record_version ON public.books;
+DROP FUNCTION IF EXISTS public.record_book_version_snapshot();
+
+DROP POLICY IF EXISTS books_auth_write_moderated ON public.books;
+DROP POLICY IF EXISTS books_admin_or_owner_update ON public.books;
+DROP POLICY IF EXISTS books_admin_update_review ON public.books;
+CREATE POLICY books_admin_update_review
+  ON public.books
+  FOR UPDATE
+  TO authenticated
+  USING (public.is_library_admin())
+  WITH CHECK (public.is_library_admin());
+
+-- Also ensure column protection via BEFORE UPDATE trigger in case an admin or internal hook calls UPDATE
+CREATE OR REPLACE FUNCTION public.guard_books_direct_update()
 RETURNS trigger
 LANGUAGE plpgsql
 AS $$
 BEGIN
-  -- Nested update triggered by AFTER INSERT ON content_reports (handle_content_report_insert):
-  -- only allow when incrementing report_count cleanly without altering identity/text.
   IF pg_trigger_depth() > 1
      AND NEW.report_count = COALESCE(OLD.report_count, 0) + 1
      AND NEW.author_id IS NOT DISTINCT FROM OLD.author_id
@@ -111,89 +231,199 @@ BEGIN
     RETURN NEW;
   END IF;
 
+  IF current_setting('app.via_save_book_edit', true) = '1' THEN
+    RETURN NEW;
+  END IF;
+
   IF public.is_library_admin() THEN
     RETURN NEW;
   END IF;
 
-  IF NEW.author_id IS DISTINCT FROM OLD.author_id
-     OR NEW.is_hidden IS DISTINCT FROM OLD.is_hidden
-     OR NEW.report_count IS DISTINCT FROM OLD.report_count
-     OR NEW.review_status IS DISTINCT FROM OLD.review_status
-     OR NEW.reviewed_at IS DISTINCT FROM OLD.reviewed_at
-     OR NEW.device_hash IS DISTINCT FROM OLD.device_hash
-     OR NEW.book_key IS DISTINCT FROM OLD.book_key
-     OR NEW.chunk_x IS DISTINCT FROM OLD.chunk_x
-     OR NEW.chunk_y IS DISTINCT FROM OLD.chunk_y
-     OR NEW.chunk_z IS DISTINCT FROM OLD.chunk_z
-     OR NEW.shelf_id IS DISTINCT FROM OLD.shelf_id
-     OR NEW.side IS DISTINCT FROM OLD.side
-     OR NEW.row_idx IS DISTINCT FROM OLD.row_idx
-     OR NEW.col_idx IS DISTINCT FROM OLD.col_idx THEN
-    RAISE EXCEPTION 'Only title, author, and content may be updated by players.';
-  END IF;
-
-  RETURN NEW;
+  RAISE EXCEPTION 'Direct updates on public.books are restricted; use save_book_edit() or admin review.';
 END;
 $$;
 
-DROP TRIGGER IF EXISTS trg_books_guard_update ON public.books;
-CREATE TRIGGER trg_books_guard_update
+DROP TRIGGER IF EXISTS trg_books_guard_direct_update ON public.books;
+CREATE TRIGGER trg_books_guard_direct_update
   BEFORE UPDATE ON public.books
   FOR EACH ROW
-  EXECUTE FUNCTION public.guard_books_update();
+  EXECUTE FUNCTION public.guard_books_direct_update();
 
-DROP POLICY IF EXISTS books_admin_or_owner_update ON public.books;
-CREATE POLICY books_admin_or_owner_update
-  ON public.books
-  FOR UPDATE
-  TO authenticated
-  USING (
-    (is_hidden = false AND report_count < 3)
-    OR author_id = auth.uid()
-    OR public.is_library_admin()
-  )
-  WITH CHECK (
-    (
-      is_hidden = false
-      AND report_count < 3
-      AND review_status = 'active'
-      AND book_key <> '0_0_shelf_0_sp_r3_c6'
-      AND book_key !~ '^(anchor_|lore_|secret_|first_)'
-    )
-    OR public.is_library_admin()
-  );
-
--- Record canonical revision snapshot on every books INSERT or UPDATE of title/author/content.
--- Always attributes editor_id to auth.uid() (never OLD/NEW author_id), and records
--- restored_from_version when the client passes last_restored_from_version for a revert.
-CREATE OR REPLACE FUNCTION public.record_book_version_snapshot()
-RETURNS trigger
+-- Canonical SECURITY DEFINER RPC for collaborative edits & version reverts on public.books
+CREATE OR REPLACE FUNCTION public.save_book_edit(
+  p_book_key text,
+  p_title text,
+  p_author text DEFAULT NULL,
+  p_content text DEFAULT '',
+  p_restore_from_version integer DEFAULT NULL,
+  p_chunk_x integer DEFAULT 0,
+  p_chunk_y integer DEFAULT 0,
+  p_chunk_z integer DEFAULT 0,
+  p_shelf_id text DEFAULT '',
+  p_side integer DEFAULT 0,
+  p_row_idx integer DEFAULT 0,
+  p_col_idx integer DEFAULT 0,
+  p_baseline_title text DEFAULT NULL,
+  p_baseline_author text DEFAULT NULL,
+  p_baseline_content text DEFAULT NULL
+)
+RETURNS SETOF public.books
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = public
 AS $$
 DECLARE
-  next_ver integer;
-  resolved_restored integer;
+  v_uid uuid := auth.uid();
+  v_clean_title text;
+  v_clean_author text;
+  v_clean_content text;
+  v_existing public.books%ROWTYPE;
+  v_has_existing boolean := false;
+  v_recent_edits integer;
+  v_next_ver integer;
+  v_target_ver public.book_versions%ROWTYPE;
+  v_saved public.books%ROWTYPE;
 BEGIN
-  IF NEW.book_key = '0_0_shelf_0_sp_r3_c6' OR NEW.book_key ~ '^(anchor_|lore_|secret_|first_)' THEN
-    RAISE EXCEPTION 'Immutable story volume cannot be rewritten.';
+  IF v_uid IS NULL THEN
+    RAISE EXCEPTION 'Authentication required to edit books.';
+  END IF;
+
+  IF p_book_key IS NULL OR btrim(p_book_key) = ''
+     OR p_book_key = '0_0_shelf_0_sp_r3_c6'
+     OR p_book_key ~ '^(anchor_|lore_|secret_|first_)' THEN
+    RAISE EXCEPTION 'Immutable story volume cannot be altered (%).', p_book_key;
+  END IF;
+
+  v_clean_title := btrim(COALESCE(p_title, ''));
+  v_clean_author := NULLIF(btrim(COALESCE(p_author, '')), '');
+  v_clean_content := btrim(COALESCE(p_content, ''));
+
+  IF char_length(v_clean_title) < 1 OR char_length(v_clean_title) > 120 THEN
+    RAISE EXCEPTION 'Book title must be between 1 and 120 characters.';
+  END IF;
+  IF v_clean_author IS NOT NULL AND char_length(v_clean_author) > 48 THEN
+    RAISE EXCEPTION 'Book author must be 48 characters or fewer.';
+  END IF;
+  IF char_length(v_clean_content) < 1 OR char_length(v_clean_content) > 12000 THEN
+    RAISE EXCEPTION 'Book content must be between 1 and 12000 characters.';
+  END IF;
+
+  PERFORM public.assert_moderation_text_allowed(v_clean_title, 'book title');
+  PERFORM public.assert_moderation_text_allowed(v_clean_author, 'book author');
+  PERFORM public.assert_moderation_text_allowed(v_clean_content, 'book content');
+
+  -- Per-user rate limit: max 10 edits per 60 seconds
+  DELETE FROM public.book_edit_rate_log
+  WHERE created_at < now() - interval '2 minutes';
+
+  SELECT count(*)
+  INTO v_recent_edits
+  FROM public.book_edit_rate_log
+  WHERE user_id = v_uid
+    AND created_at > now() - interval '60 seconds';
+
+  IF v_recent_edits >= 10 THEN
+    RAISE EXCEPTION 'Rate limit exceeded for book edits (max 10 per minute).';
+  END IF;
+
+  INSERT INTO public.book_edit_rate_log (user_id) VALUES (v_uid);
+
+  SELECT * INTO v_existing
+  FROM public.books
+  WHERE book_key = p_book_key
+  FOR UPDATE;
+  v_has_existing := FOUND;
+
+  IF v_has_existing AND (
+     v_existing.is_hidden = true
+     OR v_existing.report_count >= 3
+     OR v_existing.review_status IN ('pending_review', 'removed')
+  ) THEN
+    RAISE EXCEPTION 'Hidden or under-review books cannot be edited.';
+  END IF;
+
+  -- Seed v1 original baseline if this is the first DB edit and caller provided baseline
+  IF NOT EXISTS (SELECT 1 FROM public.book_versions WHERE book_key = p_book_key) THEN
+    IF v_has_existing THEN
+      INSERT INTO public.book_versions (book_key, version, title, author, content, editor_id)
+      VALUES (p_book_key, 1, v_existing.title, v_existing.author, v_existing.content, v_existing.author_id);
+    ELSIF p_baseline_content IS NOT NULL AND btrim(COALESCE(p_baseline_title, '')) <> '' THEN
+      PERFORM public.assert_moderation_text_allowed(p_baseline_title, 'baseline title');
+      PERFORM public.assert_moderation_text_allowed(p_baseline_author, 'baseline author');
+      PERFORM public.assert_moderation_text_allowed(p_baseline_content, 'baseline content');
+      INSERT INTO public.book_versions (book_key, version, title, author, content, editor_id)
+      VALUES (
+        p_book_key,
+        1,
+        btrim(p_baseline_title),
+        NULLIF(btrim(COALESCE(p_baseline_author, '')), ''),
+        btrim(p_baseline_content),
+        NULL
+      );
+    END IF;
   END IF;
 
   SELECT COALESCE(MAX(version), 0) + 1
-  INTO next_ver
+  INTO v_next_ver
   FROM public.book_versions
-  WHERE book_key = NEW.book_key;
+  WHERE book_key = p_book_key;
 
-  resolved_restored := NEW.last_restored_from_version;
-  IF resolved_restored IS NOT NULL THEN
-    IF resolved_restored < 1 OR resolved_restored >= next_ver OR NOT EXISTS (
-      SELECT 1
-      FROM public.book_versions bv
-      WHERE bv.book_key = NEW.book_key AND bv.version = resolved_restored
-    ) THEN
-      RAISE EXCEPTION 'Invalid restored_from_version (%) for book %', resolved_restored, NEW.book_key;
+  IF p_restore_from_version IS NOT NULL THEN
+    SELECT * INTO v_target_ver
+    FROM public.book_versions
+    WHERE book_key = p_book_key AND version = p_restore_from_version;
+    IF NOT FOUND OR p_restore_from_version >= v_next_ver THEN
+      RAISE EXCEPTION 'Target version % does not exist for book %.', p_restore_from_version, p_book_key;
     END IF;
+    -- Revert uses canonical stored version content so restored_from_version cannot be spoofed
+    v_clean_title := v_target_ver.title;
+    v_clean_author := v_target_ver.author;
+    v_clean_content := v_target_ver.content;
+  END IF;
+
+  PERFORM set_config('app.via_save_book_edit', '1', true);
+
+  IF v_has_existing THEN
+    UPDATE public.books
+    SET
+      title = v_clean_title,
+      author = v_clean_author,
+      content = v_clean_content,
+      updated_at = now()
+    WHERE book_key = p_book_key
+    RETURNING * INTO v_saved;
+  ELSE
+    INSERT INTO public.books (
+      book_key,
+      chunk_x,
+      chunk_y,
+      chunk_z,
+      shelf_id,
+      side,
+      row_idx,
+      col_idx,
+      title,
+      author,
+      content,
+      author_id,
+      updated_at
+    )
+    VALUES (
+      p_book_key,
+      COALESCE(p_chunk_x, 0),
+      COALESCE(p_chunk_y, 0),
+      COALESCE(p_chunk_z, 0),
+      COALESCE(p_shelf_id, ''),
+      COALESCE(p_side, 0),
+      COALESCE(p_row_idx, 0),
+      COALESCE(p_col_idx, 0),
+      v_clean_title,
+      v_clean_author,
+      v_clean_content,
+      v_uid,
+      now()
+    )
+    RETURNING * INTO v_saved;
   END IF;
 
   INSERT INTO public.book_versions (
@@ -206,30 +436,28 @@ BEGIN
     editor_id
   )
   VALUES (
-    NEW.book_key,
-    next_ver,
-    NEW.title,
-    NEW.author,
-    NEW.content,
-    resolved_restored,
-    auth.uid()
+    p_book_key,
+    v_next_ver,
+    v_clean_title,
+    v_clean_author,
+    v_clean_content,
+    p_restore_from_version,
+    v_uid
   );
 
-  RETURN NEW;
+  RETURN NEXT v_saved;
+  RETURN;
 END;
 $$;
 
-DROP TRIGGER IF EXISTS trg_books_record_version ON public.books;
-CREATE TRIGGER trg_books_record_version
-  AFTER INSERT OR UPDATE OF title, author, content ON public.books
-  FOR EACH ROW
-  EXECUTE FUNCTION public.record_book_version_snapshot();
+REVOKE ALL ON FUNCTION public.save_book_edit(text, text, text, text, integer, integer, integer, integer, text, integer, integer, integer, text, text, text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.save_book_edit(text, text, text, text, integer, integer, integer, integer, text, integer, integer, integer, text, text, text) TO authenticated;
 
 -- ============================================================================
 -- 2. Step 5.3: Time-Capsule Expiry on letters (diff-matched with 20261203_01)
 -- ============================================================================
--- Time capsules in Veylune are immediately visible and VANISH after expires_at
--- (`isTimeCapsuleExpired`: expires_at <= now() => hidden; expires_at IS NULL => permanent).
+-- Time capsules in Veylune appear immediately and VANISH after expires_at
+-- (`isTimeCapsuleExpired`: expires_at <= now() => hidden).
 ALTER TABLE public.letters
   ADD COLUMN IF NOT EXISTS expires_at timestamptz;
 
@@ -253,7 +481,7 @@ CREATE POLICY letters_public_select_visible
   );
 
 -- ============================================================================
--- 3. Step 5.3: Shared Gift Candles (other-player claim only + forced 90s warmth)
+-- 3. Step 5.3: Shared Gift Candles (other-player claim only + forced 90s)
 -- ============================================================================
 CREATE TABLE IF NOT EXISTS public.gift_candles (
   id text PRIMARY KEY,
@@ -291,7 +519,6 @@ BEGIN
     RETURN NEW;
   END IF;
 
-  -- UPDATE (claiming an active gift candle)
   IF public.is_library_admin() THEN
     RETURN NEW;
   END IF;
@@ -368,7 +595,7 @@ CREATE POLICY gift_candles_auth_claim
   );
 
 -- ============================================================================
--- 4. Step 5.3: Anonymous Room Echoes (cleanup >1h, rate limit, INSERT + UPDATE)
+-- 4. Step 5.3: Anonymous Room Echoes (delete-on-insert >1h, rate limit, UPDATE)
 -- ============================================================================
 CREATE TABLE IF NOT EXISTS public.room_echoes (
   id text PRIMARY KEY CHECK (
@@ -397,7 +624,6 @@ CREATE TABLE IF NOT EXISTS public.room_echo_rate_log (
 CREATE INDEX IF NOT EXISTS room_echo_rate_user_idx
   ON public.room_echo_rate_log (user_id, created_at DESC);
 
--- Internal rate log: locked with zero client policies (accessed only by SECURITY DEFINER trigger)
 ALTER TABLE public.room_echo_rate_log ENABLE ROW LEVEL SECURITY;
 
 CREATE OR REPLACE FUNCTION public.guard_room_echoes_write()
@@ -430,11 +656,9 @@ BEGIN
     INSERT INTO public.room_echo_rate_log (user_id) VALUES (auth.uid());
   END IF;
 
-  -- Cleanup stale echoes older than 1 hour on write (avoids requiring pg_cron privileges)
   IF pg_trigger_depth() <= 1 THEN
     DELETE FROM public.room_echoes
-    WHERE created_at < now() - interval '1 hour'
-       OR expires_at < now() - interval '1 hour';
+    WHERE created_at < now() - interval '1 hour';
   END IF;
 
   NEW.emitter_id := COALESCE(auth.uid(), NEW.emitter_id);
@@ -475,19 +699,13 @@ CREATE POLICY room_echoes_auth_update
   WITH CHECK (emitter_id = auth.uid());
 
 -- ============================================================================
--- 5. Step 5.3 compatibility: public.world_states key prefix allowlist,
---    value-size caps, per-user rate limit trigger & strict RLS
+-- 5. Step 5.3: Dedicated public.world_states (room lights & drawers only)
 -- ============================================================================
--- Exact game object_id formats verified in src/lib/world.ts, src/game/InfiniteLibrary.tsx, src/lib/communitySync.ts:
---   Community: 'gift_candle:*', 'echo_chair:*', 'echo_step:*'
---   Room lights & drawers (room key `<cx>_<cz>` or `<cx>_f<floor>_<cz>`):
---     - '<key>_chandelier'
---     - '<key>_sconce_n' | '<key>_sconce_w'
---     - '<key>_cand_<idx>'
---     - '<key>_skull_<idx>'
---     - '<key>_desk_<idx>_candles'
---     - '<key>_desk_<idx>_d_<sideIdx 0|1>_<rowIdx 0..5>'
+-- Confirm updated_at column exists, state is capped (boolean <= 16 bytes),
+-- NOT VALID constraints protect existing rows while enforcing strict format on new writes,
+-- and rate limit = 60/min (largest single-room burst is 7 lights + up to 12 drawers).
 ALTER TABLE public.world_states
+  ADD COLUMN IF NOT EXISTS updated_at timestamptz NOT NULL DEFAULT now(),
   ADD COLUMN IF NOT EXISTS updated_by uuid REFERENCES auth.users(id) ON DELETE SET NULL DEFAULT auth.uid();
 
 ALTER TABLE public.world_states
@@ -496,15 +714,9 @@ ALTER TABLE public.world_states
     octet_length(object_id) BETWEEN 3 AND 128
     AND kind IN ('light', 'drawer')
     AND state IS NOT NULL
-    AND octet_length(kind) <= 16
     AND pg_column_size(state) <= 16
-    AND (
-      object_id LIKE 'gift_candle:%'
-      OR object_id LIKE 'echo_chair:%'
-      OR object_id LIKE 'echo_step:%'
-      OR object_id ~ '^-?[0-9]+_(f-?[0-9]+_)?-?[0-9]+_(chandelier|sconce_n|sconce_w|cand_[0-9]+|skull_[0-9]+|desk_[0-9]+_candles|desk_[0-9]+_d_[01]_[0-5])$'
-    )
-  );
+    AND object_id ~ '^-?[0-9]+_(f-?[0-9]+_)?-?[0-9]+_(chandelier|sconce_n|sconce_w|cand_[0-9]+|skull_[0-9]+|desk_[0-9]+_candles|desk_[0-9]+_d_[01]_[0-5])$'
+  ) NOT VALID;
 
 CREATE TABLE IF NOT EXISTS public.world_state_rate_log (
   id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -540,8 +752,8 @@ BEGIN
     WHERE user_id = auth.uid()
       AND created_at > now() - interval '60 seconds';
 
-    IF recent_count >= 30 THEN
-      RAISE EXCEPTION 'Rate limit exceeded for world_states (max 30 per 60s).';
+    IF recent_count >= 60 THEN
+      RAISE EXCEPTION 'Rate limit exceeded for world_states (max 60 per 60s).';
     END IF;
 
     INSERT INTO public.world_state_rate_log (user_id) VALUES (auth.uid());
@@ -575,12 +787,7 @@ CREATE POLICY world_states_auth_insert
   TO authenticated
   WITH CHECK (
     updated_by = auth.uid()
-    AND (
-      object_id LIKE 'gift_candle:%'
-      OR object_id LIKE 'echo_chair:%'
-      OR object_id LIKE 'echo_step:%'
-      OR object_id ~ '^-?[0-9]+_(f-?[0-9]+_)?-?[0-9]+_(chandelier|sconce_n|sconce_w|cand_[0-9]+|skull_[0-9]+|desk_[0-9]+_candles|desk_[0-9]+_d_[01]_[0-5])$'
-    )
+    AND object_id ~ '^-?[0-9]+_(f-?[0-9]+_)?-?[0-9]+_(chandelier|sconce_n|sconce_w|cand_[0-9]+|skull_[0-9]+|desk_[0-9]+_candles|desk_[0-9]+_d_[01]_[0-5])$'
   );
 
 DROP POLICY IF EXISTS world_states_auth_update ON public.world_states;
@@ -591,10 +798,5 @@ CREATE POLICY world_states_auth_update
   USING (auth.uid() IS NOT NULL)
   WITH CHECK (
     updated_by = auth.uid()
-    AND (
-      object_id LIKE 'gift_candle:%'
-      OR object_id LIKE 'echo_chair:%'
-      OR object_id LIKE 'echo_step:%'
-      OR object_id ~ '^-?[0-9]+_(f-?[0-9]+_)?-?[0-9]+_(chandelier|sconce_n|sconce_w|cand_[0-9]+|skull_[0-9]+|desk_[0-9]+_candles|desk_[0-9]+_d_[01]_[0-5])$'
-    )
+    AND object_id ~ '^-?[0-9]+_(f-?[0-9]+_)?-?[0-9]+_(chandelier|sconce_n|sconce_w|cand_[0-9]+|skull_[0-9]+|desk_[0-9]+_candles|desk_[0-9]+_d_[01]_[0-5])$'
   );
