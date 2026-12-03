@@ -381,14 +381,13 @@ export async function fetchFlaggedModerationItems(
   }
 
   if (isSupabaseConfigured) {
-    const { data } = await supabase
+    const { data, error } = await supabase
       .from('letters')
-      .select('id, body, signature, report_count, is_hidden, review_status')
-      .or('report_count.gt.0,is_hidden.eq.true')
-      .order('report_count', { ascending: false })
+      .select('*')
+      .order('created_at', { ascending: false })
       .limit(50);
 
-    if (Array.isArray(data)) {
+    if (!error && Array.isArray(data)) {
       for (const row of data as Array<{
         id: string;
         body: string;
@@ -399,6 +398,7 @@ export async function fetchFlaggedModerationItems(
       }>) {
         const count = row.report_count ?? 0;
         const hidden = shouldHideModeratedContent(count, row.is_hidden);
+        if (count <= 0 && !hidden) continue;
         byId.set(row.id, {
           targetKind: 'letter',
           targetId: row.id,

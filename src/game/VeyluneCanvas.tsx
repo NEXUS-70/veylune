@@ -54,6 +54,11 @@ function AdaptiveResolutionController() {
     const profile = getQualityRenderProfile(qualityPreset);
     dprRef.current = profile.maxDpr;
     gl.setPixelRatio(profile.maxDpr);
+    gl.shadowMap.enabled = profile.shadows;
+    gl.shadowMap.autoUpdate = profile.shadows;
+    if (!profile.enablePostEffects) {
+      gl.setRenderTarget(null);
+    }
   }, [gl, qualityPreset, adaptiveResolution]);
 
   useFrame((_, delta) => {
@@ -182,7 +187,7 @@ export default function VeyluneCanvas() {
 
   return (
     <Canvas
-      shadows={renderProfile.shadows ? 'soft' : false}
+      shadows="soft"
       dpr={renderProfile.maxDpr}
       gl={{
         antialias: renderProfile.antialias,

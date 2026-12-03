@@ -18,31 +18,35 @@ function countLightVisitor(obj: THREE.Object3D) {
 
 /**
  * Samples WebGL render stats, FPS, scene light counts, and cache sizes when F3 debug overlay is open.
- * Resets gl.info before EffectComposer (priority -1) and reads totals after (priority 10).
+ * Reads gl.info at default priority 0 (holding the prior completed frame) before resetting for the next
+ * frame, so R3F auto-render still runs when EffectComposer is disabled on Low preset.
  */
 export function DebugProbe() {
   const { gl, scene } = useThree();
-  const timingRef = useRef({ frames: 0, elapsed: 0 });
+  const timingRef = useRef({ frames: 0, elapsed: 0, primed: false });
 
   useEffect(() => {
     const prevAutoReset = gl.info.autoReset;
     gl.info.autoReset = false;
+    timingRef.current.primed = false;
     return () => {
       gl.info.autoReset = prevAutoReset;
     };
   }, [gl]);
-
-  useFrame(() => {
-    gl.info.reset();
-  }, -1);
 
   useFrame((_, delta) => {
     const t = timingRef.current;
     t.frames += 1;
     t.elapsed += delta;
 
-    perfMetrics.drawCalls = gl.info.render.calls;
-    perfMetrics.triangles = gl.info.render.triangles;
+    if (t.primed) {
+      perfMetrics.drawCalls = gl.info.render.calls;
+      perfMetrics.triangles = gl.info.render.triangles;
+    } else {
+      t.primed = true;
+    }
+    gl.info.reset();
+
     perfMetrics.geometries = gl.info.memory.geometries;
     perfMetrics.textures = gl.info.memory.textures;
     perfMetrics.dpr = gl.getPixelRatio();
@@ -61,7 +65,7 @@ export function DebugProbe() {
       perfMetrics.layoutCache = getLayoutCacheSize();
       perfMetrics.loreCache = getLoreChunkCacheSize();
     }
-  }, 10);
+  });
 
   return null;
 }

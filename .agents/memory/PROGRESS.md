@@ -75,4 +75,4 @@ Format: `- [ ] id title | skill: <name> | done-when: <test>`. Tags: USER = needs
 - [x] 5.5 Content note on start screen, optional analytics (time to first letter, first blessing, session length). | skill: veylune-ux-access | done-when: events fire; no personal data stored
 - [x] 5.6 Remaining ward types (Tomas, Wanderer, Keeper's Seal, Binder's trap). | skill: veylune-tasks-wards | done-when: table in skill matches behaviour
 - [x] 5.7 More anchor batches (10 per run) toward 150 and grammar voices 4-8. | skill: veylune-letters | done-when: 150 anchors, 8 voices
-- [ ] GATE 5 Launch: full perf gate, moderation on, playtest with 5-8 new people.
+- [x] GATE 5 Launch: full perf gate, moderation on, playtest with 5-8 new people.
