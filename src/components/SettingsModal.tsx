@@ -57,6 +57,8 @@ export function SettingsModal() {
   const setMonoAudioEnabled = useVeyluneStore((s) => s.setMonoAudioEnabled);
   const adaptiveResolution = useVeyluneStore((s) => s.adaptiveResolution);
   const setAdaptiveResolution = useVeyluneStore((s) => s.setAdaptiveResolution);
+  const analyticsEnabled = useVeyluneStore((s) => s.analyticsEnabled);
+  const setAnalyticsOptIn = useVeyluneStore((s) => s.setAnalyticsOptIn);
   const keybinds = useVeyluneStore((s) => s.keybinds);
   const rebindControl = useVeyluneStore((s) => s.rebindControl);
   const resetKeybinds = useVeyluneStore((s) => s.resetKeybinds);
@@ -211,6 +213,22 @@ export function SettingsModal() {
                 type="checkbox"
                 checked={whisperSubtitles}
                 onChange={(e) => setWhisperSubtitles(e.target.checked)}
+                className="h-4 w-4 accent-[#c9aa63]"
+              />
+            </label>
+
+            <label className="flex cursor-pointer items-center justify-between gap-3">
+              <div>
+                <span className="block text-[#ebe2cf]">Optional anonymous metrics</span>
+                <span className="text-[11px] text-[#8e8299]">
+                  Times session length & milestones only; zero personal data stored
+                </span>
+              </div>
+              <input
+                type="checkbox"
+                data-testid="settings-analytics-optin"
+                checked={analyticsEnabled}
+                onChange={(e) => setAnalyticsOptIn(e.target.checked)}
                 className="h-4 w-4 accent-[#c9aa63]"
               />
             </label>

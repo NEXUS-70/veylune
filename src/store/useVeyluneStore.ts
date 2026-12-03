@@ -55,6 +55,12 @@ import {
   type KeybindAction,
   type KeybindMap,
 } from '../lib/uxAccess';
+import {
+  emitAnalyticsEvent,
+  isAnalyticsEnabled,
+  markAnalyticsSessionStart,
+  setAnalyticsEnabled,
+} from '../lib/analytics';
 import type { HintStrength } from '../lib/ledger';
 import type { QualityPreset } from '../lib/fireQuality';
 import {
@@ -418,6 +424,7 @@ interface VeyluneState {
   mouseSensitivity: number;
   monoAudio: boolean;
   adaptiveResolution: boolean;
+  analyticsEnabled: boolean;
   keybinds: KeybindMap;
   activeSubtitle: SubtitleState | null;
   shownHints: Record<string, boolean>;
@@ -510,6 +517,7 @@ interface VeyluneState {
   setMouseSensitivity: (sens: number) => void;
   setMonoAudioEnabled: (mono: boolean) => void;
   setAdaptiveResolution: (enabled: boolean) => void;
+  setAnalyticsOptIn: (enabled: boolean) => void;
   rebindControl: (action: KeybindAction, code: string) => void;
   resetKeybinds: () => void;
   clearSubtitle: () => void;
@@ -765,6 +773,7 @@ export const useVeyluneStore = create<VeyluneState>((set, get) => ({
   mouseSensitivity: initialUx.mouseSensitivity,
   monoAudio: initialUx.monoAudio,
   adaptiveResolution: initialUx.adaptiveResolution,
+  analyticsEnabled: isAnalyticsEnabled(),
   keybinds: initialUx.keybinds,
   activeSubtitle: null,
 
@@ -1583,6 +1592,7 @@ export const useVeyluneStore = create<VeyluneState>((set, get) => ({
       cz: readingLetter.chunk_z,
       sessionSec: directorEngine.sessionTimeSec,
     });
+    emitAnalyticsEvent('first_letter_read', { isAnchor: Boolean(readingLetter.meta?.isAnchor) });
     if (Object.keys(get().readLetterCounts).length <= 1) {
       get().showHintOnce('controls_ledger', 'Press [L] to open your Ledger of Hours', 5.5);
     }
@@ -1762,6 +1772,7 @@ export const useVeyluneStore = create<VeyluneState>((set, get) => ({
     });
 
     for (const done of res.completedTasks) {
+      emitAnalyticsEvent('first_task_done', { taskType: done.type });
       get().triggerDreadSignal('task_done', `Task done: ${done.title}`, `task:${done.id}`);
       if (done.reward.wardId) {
         const tier: 1 | 2 | 3 =
@@ -1782,6 +1793,7 @@ export const useVeyluneStore = create<VeyluneState>((set, get) => ({
   grantWard: (wardId, tier) => {
     const res = grantWard(get().wards, wardId, tier, get().currentFloor);
     if (!res.granted) return null;
+    emitAnalyticsEvent('first_blessing', { wardTier: res.granted.tier });
     set((s) => ({
       wards: res.nextWards,
       wardPulseCount: res.pulsed ? s.wardPulseCount + 1 : s.wardPulseCount,
@@ -1864,6 +1876,7 @@ export const useVeyluneStore = create<VeyluneState>((set, get) => ({
     });
   },
   notifyLetterWritten: (body, cx, cz) => {
+    emitAnalyticsEvent('letter_written');
     get().dispatchTaskEvent({
       kind: 'letter_answered',
       body,
@@ -1872,7 +1885,27 @@ export const useVeyluneStore = create<VeyluneState>((set, get) => ({
       sessionSec: directorEngine.sessionTimeSec,
     });
   },
-  setPointerLocked: (isPointerLocked) => set({ isPointerLocked }),
+  setPointerLocked: (isPointerLocked) => {
+    if (isPointerLocked) {
+      const s = get();
+      markAnalyticsSessionStart({
+        qualityPreset: s.qualityPreset,
+        scareIntensity: s.scareIntensity,
+      });
+    }
+    set({ isPointerLocked });
+  },
+  setAnalyticsOptIn: (enabled) => {
+    setAnalyticsEnabled(enabled);
+    if (enabled) {
+      const s = get();
+      markAnalyticsSessionStart({
+        qualityPreset: s.qualityPreset,
+        scareIntensity: s.scareIntensity,
+      });
+    }
+    set({ analyticsEnabled: enabled });
+  },
   toggleDebugOverlay: () => set((s) => ({ debugOverlayOpen: !s.debugOverlayOpen })),
 
   setScareIntensity: (scareIntensity) => {

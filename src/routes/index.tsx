@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect } from 'react';
 import { ClientOnly, createFileRoute } from '@tanstack/react-router';
 import { attachAudioGestureListeners, unlockAudioOnGesture } from '../audio/audioEngine';
+import { emitAnalyticsEvent } from '../lib/analytics';
 import { LetterReader } from '../components/LetterReader';
 import { LetterWriter } from '../components/LetterWriter';
 import { BookReader } from '../components/BookReader';
@@ -30,9 +31,24 @@ function enterLibrary() {
 function VeylunePage() {
   useEffect(() => {
     void useVeyluneStore.getState().hydratePlayerProgress();
-    return attachAudioGestureListeners();
+    const detach = attachAudioGestureListeners();
+    const onUnload = () => {
+      const st = useVeyluneStore.getState();
+      emitAnalyticsEvent('session_end', {
+        lettersReadCount: Object.keys(st.readLetterCounts).length,
+        wardsCount: st.wards.length,
+        deepestFloorAbs: Math.abs(st.currentFloor),
+      });
+    };
+    window.addEventListener('pagehide', onUnload);
+    return () => {
+      window.removeEventListener('pagehide', onUnload);
+      detach();
+    };
   }, []);
   const isPointerLocked = useVeyluneStore((s) => s.isPointerLocked);
+  const analyticsEnabled = useVeyluneStore((s) => s.analyticsEnabled);
+  const setAnalyticsOptIn = useVeyluneStore((s) => s.setAnalyticsOptIn);
   const hovered = useVeyluneStore((s) => s.hoveredInteractable);
   const readingLetter = useVeyluneStore((s) => s.readingLetter);
   const openBook = useVeyluneStore((s) => s.openBook);
@@ -168,12 +184,33 @@ function VeylunePage() {
             VEYLUNE
           </h1>
 
-          <p
-            className="font-serif text-sm tracking-[0.26em] text-[#d6c8ad] uppercase"
-            style={{ animation: 'veylunePulse 2.8s ease-in-out infinite' }}
-          >
-            Press anywhere to enter
-          </p>
+          <div className="flex flex-col items-center gap-3 px-6 text-center">
+            <p
+              className="font-serif text-sm tracking-[0.26em] text-[#d6c8ad] uppercase"
+              style={{ animation: 'veylunePulse 2.8s ease-in-out infinite' }}
+            >
+              Press anywhere to enter
+            </p>
+            <div
+              data-testid="start-content-note"
+              onClick={(e) => e.stopPropagation()}
+              className="max-w-lg space-y-1 rounded-xs border border-[#9e8244]/25 bg-[#07050b]/70 px-4 py-2 text-[11px] text-[#a79c86]"
+            >
+              <p>
+                Content note: slow dread, darkness, fire imagery, distant cries, and startling
+                encounters. Gentle mode and Photosensitivity options are in Settings [O].
+              </p>
+              <button
+                type="button"
+                data-testid="start-analytics-toggle"
+                onClick={() => setAnalyticsOptIn(!analyticsEnabled)}
+                className="cursor-pointer font-mono text-[10px] tracking-wider text-[#c9aa63] uppercase underline-offset-2 hover:underline"
+              >
+                Optional anonymous session metrics (no personal data):{' '}
+                {analyticsEnabled ? 'ON' : 'OFF'}
+              </button>
+            </div>
+          </div>
         </div>
       )}
 
