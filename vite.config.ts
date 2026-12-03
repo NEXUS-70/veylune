@@ -1,14 +1,17 @@
 import { defineConfig } from 'vite';
+import { devtools } from '@tanstack/devtools-vite';
 import { tanstackStart } from '@tanstack/react-start/plugin/vite';
 import { nitro } from 'nitro/vite';
 import viteReact from '@vitejs/plugin-react';
-// keep your other existing imports (e.g. tailwindcss, viteTsConfigPaths)
+import tailwindcss from '@tailwindcss/vite';
 
 export default defineConfig({
+  resolve: { tsconfigPaths: true },
   plugins: [
-    // keep any existing plugins you already have here
+    devtools(),
+    tailwindcss(),
     tanstackStart(),
-    nitro(),
+    nitro({ noExternals: ['tslib'] }),
     viteReact(),
   ],
 });

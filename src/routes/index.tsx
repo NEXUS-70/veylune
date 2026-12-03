@@ -69,6 +69,7 @@ function VeylunePage() {
   return (
     <div
       className="relative h-screen w-screen overflow-hidden bg-[#050408] select-none"
+      style={{ width: '100vw', height: '100dvh', minHeight: '100dvh' }}
       onContextMenu={(e) => e.preventDefault()}
     >
       <style>{`
@@ -87,6 +88,7 @@ function VeylunePage() {
         className={`h-full w-full transition-all duration-700 ${
           !isPointerLocked && !modalOpen ? 'scale-[1.03] blur-[2px] brightness-75' : ''
         }`}
+        style={{ width: '100%', height: '100dvh' }}
       >
         <ClientOnly fallback={<div className="h-full w-full bg-[#050408]" />}>
           <Suspense fallback={<div className="h-full w-full bg-[#050408]" />}>
