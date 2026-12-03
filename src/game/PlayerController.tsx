@@ -37,6 +37,7 @@ import {
   FORBIDDEN_BOOK_KEY,
   getLoreLettersForChunk,
 } from '../lib/lore';
+import { formatKeyLabel, isCodeForAction, matchesKeyAction } from '../lib/uxAccess';
 import {
   useVeyluneStore,
   type HoveredBookSlot,
@@ -167,9 +168,29 @@ export function PlayerController() {
   const navigatorOpen = useVeyluneStore((s) => s.navigatorOpen);
   const settingsOpen = useVeyluneStore((s) => s.settingsOpen);
   const ledgerOpen = useVeyluneStore((s) => s.ledgerOpen);
+  const fov = useVeyluneStore((s) => s.fov);
+  const isPointerLocked = useVeyluneStore((s) => s.isPointerLocked);
   const teleportRequest = useVeyluneStore((s) => s.teleportRequest);
   const clearTeleport = useVeyluneStore((s) => s.clearTeleport);
   const setPointerLocked = useVeyluneStore((s) => s.setPointerLocked);
+
+  useEffect(() => {
+    if (camera instanceof THREE.PerspectiveCamera && Math.abs(camera.fov - fov) > 0.05) {
+      camera.fov = fov;
+      camera.updateProjectionMatrix();
+    }
+  }, [camera, fov]);
+
+  useEffect(() => {
+    if (!isPointerLocked) return;
+    const s = useVeyluneStore.getState();
+    const kb = s.keybinds;
+    s.showHintOnce(
+      'onboarding_controls',
+      `Walk [${formatKeyLabel(kb.forward)} ${formatKeyLabel(kb.left)} ${formatKeyLabel(kb.backward)} ${formatKeyLabel(kb.right)}] · Candle [${formatKeyLabel(kb.candle)}] · Ledger [${formatKeyLabel(kb.ledger)}] · Settings [${formatKeyLabel(kb.settings)}]`,
+      6.0
+    );
+  }, [isPointerLocked]);
 
   const modalOpen = Boolean(
     readingLetter || openBook || placementDraft || navigatorOpen || settingsOpen || ledgerOpen
@@ -398,19 +419,20 @@ export function PlayerController() {
       }
 
       const code = e.code;
-      if (code === 'KeyG') {
+      const kb = state.keybinds;
+      if (isCodeForAction(code, 'navigator', kb)) {
         keysRef.current.clear();
         state.setNavigatorOpen(true);
         return;
       }
 
-      if (code === 'KeyO') {
+      if (isCodeForAction(code, 'settings', kb)) {
         keysRef.current.clear();
         state.setSettingsOpen(true);
         return;
       }
 
-      if (code === 'KeyL') {
+      if (isCodeForAction(code, 'ledger', kb)) {
         keysRef.current.clear();
         state.setLedgerOpen(true);
         return;
@@ -420,17 +442,17 @@ export function PlayerController() {
 
       if (!state.isPointerLocked) return;
 
-      if (code === 'KeyF') {
+      if (isCodeForAction(code, 'candle', kb)) {
         state.toggleCandle();
         return;
       }
 
-      if (code === 'KeyE') {
+      if (isCodeForAction(code, 'interact', kb)) {
         triggerInteract();
         return;
       }
 
-      if (code === 'Space') {
+      if (isCodeForAction(code, 'jump', kb)) {
         if (state.seatedChair) {
           const baseY = state.currentFloor * WALL_HEIGHT;
           const [rx, rz] = findSafeSpawnNear(
@@ -451,9 +473,8 @@ export function PlayerController() {
           );
           const mode = resolveMovementMode(
             {
-              wantCrouch:
-                keys.has('KeyC') || keys.has('ControlLeft') || keys.has('ControlRight'),
-              wantSprint: keys.has('ShiftLeft') || keys.has('ShiftRight'),
+              wantCrouch: matchesKeyAction(keys, 'crouch', kb),
+              wantSprint: matchesKeyAction(keys, 'sprint', kb),
               ceilingY,
               footY: footY.current,
               canSprint: !staminaRef.current.exhausted,
@@ -467,7 +488,7 @@ export function PlayerController() {
         return;
       }
 
-      if (code === 'KeyR') {
+      if (isCodeForAction(code, 'write', kb)) {
         keysRef.current.clear();
 
         if (state.seatedChair) {
@@ -565,7 +586,7 @@ export function PlayerController() {
       }
       const nativeLocked = document.pointerLockElement === gl.domElement;
       if (!nativeLocked && !draggingLookRef.current) return;
-      const sens = nativeLocked ? 0.0022 : 0.0042;
+      const sens = (nativeLocked ? 0.0022 : 0.0042) * state.mouseSensitivity;
       lookEulerRef.current.setFromQuaternion(camera.quaternion, 'YXZ');
       lookEulerRef.current.y -= e.movementX * sens;
       lookEulerRef.current.x = Math.max(
@@ -657,8 +678,14 @@ export function PlayerController() {
       camera.quaternion.setFromEuler(lookEulerRef.current);
     }
 
+    const kb = state.keybinds;
     if (state.seatedChair) {
-      if (keys.has('KeyW') || keys.has('KeyS') || keys.has('KeyA') || keys.has('KeyD')) {
+      if (
+        matchesKeyAction(keys, 'forward', kb) ||
+        matchesKeyAction(keys, 'backward', kb) ||
+        matchesKeyAction(keys, 'left', kb) ||
+        matchesKeyAction(keys, 'right', kb)
+      ) {
         const [rx, rz] = findSafeSpawnNear(
           state.seatedChair.returnPos[0],
           state.seatedChair.returnPos[1]
@@ -687,9 +714,8 @@ export function PlayerController() {
         state.setNoise
       );
     } else {
-      const wantCrouch =
-        keys.has('KeyC') || keys.has('ControlLeft') || keys.has('ControlRight');
-      const wantSprint = keys.has('ShiftLeft') || keys.has('ShiftRight');
+      const wantCrouch = matchesKeyAction(keys, 'crouch', kb);
+      const wantSprint = matchesKeyAction(keys, 'sprint', kb);
       const ceilingBefore = getCeilingClearanceAt(
         camera.position.x,
         camera.position.z,
@@ -712,10 +738,10 @@ export function PlayerController() {
       right.current.crossVectors(forward.current, camera.up).normalize();
 
       wishDir.current.set(0, 0, 0);
-      if (keys.has('KeyW')) wishDir.current.add(forward.current);
-      if (keys.has('KeyS')) wishDir.current.sub(forward.current);
-      if (keys.has('KeyD')) wishDir.current.add(right.current);
-      if (keys.has('KeyA')) wishDir.current.sub(right.current);
+      if (matchesKeyAction(keys, 'forward', kb)) wishDir.current.add(forward.current);
+      if (matchesKeyAction(keys, 'backward', kb)) wishDir.current.sub(forward.current);
+      if (matchesKeyAction(keys, 'right', kb)) wishDir.current.add(right.current);
+      if (matchesKeyAction(keys, 'left', kb)) wishDir.current.sub(right.current);
 
       const floorProfile = getFloorProfile(state.currentFloor);
       const maxSpeed =

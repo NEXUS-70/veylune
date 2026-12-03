@@ -4,6 +4,7 @@ import {
   setAmbienceDuck,
   setAudioVolumes,
   setCandleDroneLit,
+  setMonoAudio,
   setRoomToneForArchetype,
 } from '../audio/audioEngine';
 import {
@@ -43,6 +44,17 @@ import {
   TOMAS_HELL_LEDGER_THREAD,
   getHellSetPieceBeat,
 } from '../lib/hellSetPiece';
+import {
+  DEFAULT_KEYBINDS,
+  clampFov,
+  clampSensitivity,
+  loadExtendedUxPreferences,
+  rebindKeyAction,
+  saveExtendedUxPreferences,
+  type ExtendedUxPreferences,
+  type KeybindAction,
+  type KeybindMap,
+} from '../lib/uxAccess';
 import type { HintStrength } from '../lib/ledger';
 import type { QualityPreset } from '../lib/fireQuality';
 import {
@@ -276,6 +288,8 @@ setAudioVolumes({
   muted: initialAudio.audioMuted,
 });
 setCandleDroneLit(true);
+const initialUx = loadExtendedUxPreferences();
+setMonoAudio(initialUx.monoAudio);
 const initialProgress = loadLocalProgress();
 
 export interface PlacementDraft {
@@ -400,6 +414,11 @@ interface VeyluneState {
   reduceHeadBob: boolean;
   whisperSubtitles: boolean;
   qualityPreset: QualityPreset;
+  fov: number;
+  mouseSensitivity: number;
+  monoAudio: boolean;
+  adaptiveResolution: boolean;
+  keybinds: KeybindMap;
   activeSubtitle: SubtitleState | null;
   shownHints: Record<string, boolean>;
   activeHintToast: SubtitleState | null;
@@ -487,6 +506,12 @@ interface VeyluneState {
   setReduceHeadBob: (enabled: boolean) => void;
   setWhisperSubtitles: (enabled: boolean) => void;
   setQualityPreset: (preset: QualityPreset) => void;
+  setFov: (fov: number) => void;
+  setMouseSensitivity: (sens: number) => void;
+  setMonoAudioEnabled: (mono: boolean) => void;
+  setAdaptiveResolution: (enabled: boolean) => void;
+  rebindControl: (action: KeybindAction, code: string) => void;
+  resetKeybinds: () => void;
   clearSubtitle: () => void;
 
   setMasterVolume: (volume: number) => void;
@@ -736,6 +761,11 @@ export const useVeyluneStore = create<VeyluneState>((set, get) => ({
   reduceHeadBob: initialAccess.reduceHeadBob,
   whisperSubtitles: initialAccess.whisperSubtitles,
   qualityPreset: initialAccess.qualityPreset,
+  fov: initialUx.fov,
+  mouseSensitivity: initialUx.mouseSensitivity,
+  monoAudio: initialUx.monoAudio,
+  adaptiveResolution: initialUx.adaptiveResolution,
+  keybinds: initialUx.keybinds,
   activeSubtitle: null,
 
   masterVolume: initialAudio.masterVolume,
@@ -1871,6 +1901,81 @@ export const useVeyluneStore = create<VeyluneState>((set, get) => ({
     })),
   setQualityPreset: (qualityPreset) =>
     set((s) => updateAccessFields(s, { qualityPreset })),
+  setFov: (fov) =>
+    set((s) => {
+      const clamped = clampFov(fov);
+      const next: ExtendedUxPreferences = {
+        fov: clamped,
+        mouseSensitivity: s.mouseSensitivity,
+        monoAudio: s.monoAudio,
+        adaptiveResolution: s.adaptiveResolution,
+        keybinds: s.keybinds,
+      };
+      saveExtendedUxPreferences(next);
+      return { fov: clamped };
+    }),
+  setMouseSensitivity: (sens) =>
+    set((s) => {
+      const clamped = clampSensitivity(sens);
+      const next: ExtendedUxPreferences = {
+        fov: s.fov,
+        mouseSensitivity: clamped,
+        monoAudio: s.monoAudio,
+        adaptiveResolution: s.adaptiveResolution,
+        keybinds: s.keybinds,
+      };
+      saveExtendedUxPreferences(next);
+      return { mouseSensitivity: clamped };
+    }),
+  setMonoAudioEnabled: (mono) =>
+    set((s) => {
+      setMonoAudio(mono);
+      const next: ExtendedUxPreferences = {
+        fov: s.fov,
+        mouseSensitivity: s.mouseSensitivity,
+        monoAudio: mono,
+        adaptiveResolution: s.adaptiveResolution,
+        keybinds: s.keybinds,
+      };
+      saveExtendedUxPreferences(next);
+      return { monoAudio: mono };
+    }),
+  setAdaptiveResolution: (enabled) =>
+    set((s) => {
+      const next: ExtendedUxPreferences = {
+        fov: s.fov,
+        mouseSensitivity: s.mouseSensitivity,
+        monoAudio: s.monoAudio,
+        adaptiveResolution: enabled,
+        keybinds: s.keybinds,
+      };
+      saveExtendedUxPreferences(next);
+      return { adaptiveResolution: enabled };
+    }),
+  rebindControl: (action, code) =>
+    set((s) => {
+      const keybinds = rebindKeyAction(s.keybinds, action, code);
+      saveExtendedUxPreferences({
+        fov: s.fov,
+        mouseSensitivity: s.mouseSensitivity,
+        monoAudio: s.monoAudio,
+        adaptiveResolution: s.adaptiveResolution,
+        keybinds,
+      });
+      return { keybinds };
+    }),
+  resetKeybinds: () =>
+    set((s) => {
+      const keybinds = { ...DEFAULT_KEYBINDS };
+      saveExtendedUxPreferences({
+        fov: s.fov,
+        mouseSensitivity: s.mouseSensitivity,
+        monoAudio: s.monoAudio,
+        adaptiveResolution: s.adaptiveResolution,
+        keybinds,
+      });
+      return { keybinds };
+    }),
   clearSubtitle: () => set({ activeSubtitle: null }),
 
   setMasterVolume: (volume) => set((s) => updateAudioFields(s, { masterVolume: volume })),

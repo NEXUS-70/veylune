@@ -1,5 +1,5 @@
-import { useEffect, useMemo } from 'react';
-import { Canvas } from '@react-three/fiber';
+import { useEffect, useMemo, useRef } from 'react';
+import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import {
   Bloom,
   BrightnessContrast,
@@ -29,6 +29,7 @@ import { setRoomToneForArchetype } from '../audio/audioEngine';
 import { computeDreadPostParams, getThemeColorGrade } from '../lib/atmosphereGrade';
 import { isTimeCapsuleExpired, subscribeCommunityCrossSession } from '../lib/communitySync';
 import { getLoreLettersForChunk } from '../lib/lore';
+import { getQualityRenderProfile, stepAdaptiveDpr } from '../lib/uxAccess';
 import { getChunkLayout } from '../lib/world';
 import {
   fetchBooksNearChunk,
@@ -41,6 +42,39 @@ import {
 } from '../lib/supabase';
 import { useVeyluneStore } from '../store/useVeyluneStore';
 
+/** Dynamically steps WebGL pixel ratio when adaptive resolution is active. */
+function AdaptiveResolutionController() {
+  const { gl } = useThree();
+  const qualityPreset = useVeyluneStore((s) => s.qualityPreset);
+  const adaptiveResolution = useVeyluneStore((s) => s.adaptiveResolution);
+  const dprRef = useRef(getQualityRenderProfile(qualityPreset).maxDpr);
+  const accRef = useRef({ frames: 0, elapsed: 0 });
+
+  useEffect(() => {
+    const profile = getQualityRenderProfile(qualityPreset);
+    dprRef.current = profile.maxDpr;
+    gl.setPixelRatio(profile.maxDpr);
+  }, [gl, qualityPreset, adaptiveResolution]);
+
+  useFrame((_, delta) => {
+    if (!adaptiveResolution) return;
+    const acc = accRef.current;
+    acc.frames += 1;
+    acc.elapsed += delta;
+    if (acc.elapsed < 1.25) return;
+    const avgFrameMs = (acc.elapsed / acc.frames) * 1000;
+    acc.frames = 0;
+    acc.elapsed = 0;
+    const nextDpr = stepAdaptiveDpr(dprRef.current, avgFrameMs, qualityPreset, true);
+    if (Math.abs(nextDpr - dprRef.current) >= 0.01) {
+      dprRef.current = nextDpr;
+      gl.setPixelRatio(nextDpr);
+    }
+  });
+
+  return null;
+}
+
 export default function VeyluneCanvas() {
   const letters = useVeyluneStore((s) => s.letters);
   const secretLetters = useVeyluneStore((s) => s.secretLetters);
@@ -49,8 +83,10 @@ export default function VeyluneCanvas() {
   const hovered = useVeyluneStore((s) => s.hoveredInteractable);
   const debugOverlayOpen = useVeyluneStore((s) => s.debugOverlayOpen);
   const qualityPreset = useVeyluneStore((s) => s.qualityPreset);
+  const fov = useVeyluneStore((s) => s.fov);
   const photosensitivityMode = useVeyluneStore((s) => s.photosensitivityMode);
   const dreadBucket = useVeyluneStore((s) => Math.round(s.dread / 4) * 4);
+  const renderProfile = useMemo(() => getQualityRenderProfile(qualityPreset), [qualityPreset]);
 
   const postParams = useMemo(
     () => computeDreadPostParams(dreadBucket, photosensitivityMode, qualityPreset),
@@ -146,20 +182,21 @@ export default function VeyluneCanvas() {
 
   return (
     <Canvas
-      shadows="soft"
-      dpr={qualityPreset === 'low' ? 1 : [1, 1.35]}
+      shadows={renderProfile.shadows ? 'soft' : false}
+      dpr={renderProfile.maxDpr}
       gl={{
-        antialias: true,
+        antialias: renderProfile.antialias,
         powerPreference: 'high-performance',
         toneMapping: THREE.ACESFilmicToneMapping,
         toneMappingExposure: 0.9,
       }}
-      camera={{ fov: 66, near: 0.08, far: 48, position: [0, 1.68, 4.4] }}
+      camera={{ fov, near: 0.08, far: 48, position: [0, 1.68, 4.4] }}
       className="block h-full w-full"
     >
       <color attach="background" args={['#050408']} />
       <fogExp2 attach="fog" args={['#07050c', 0.068]} />
 
+      <AdaptiveResolutionController />
       <GlobalFlameClock />
       <InfiniteLibrary />
       <AtmosphereEffects />
@@ -183,18 +220,20 @@ export default function VeyluneCanvas() {
       <DreadDirectorSystem />
       {debugOverlayOpen && <DebugProbe />}
 
-      <EffectComposer multisampling={0}>
-        <Bloom mipmapBlur luminanceThreshold={0.95} intensity={0.78} radius={0.68} />
-        <ChromaticAberration
-          offset={aberrationOffset}
-          radialModulation={false}
-          modulationOffset={0.15}
-        />
-        <HueSaturation hue={colorGrade.hue} saturation={colorGrade.saturation} />
-        <BrightnessContrast brightness={colorGrade.brightness} contrast={colorGrade.contrast} />
-        <Noise opacity={postParams.grainOpacity} blendFunction={BlendFunction.SOFT_LIGHT} />
-        <Vignette eskil={false} offset={0.22} darkness={0.78} />
-      </EffectComposer>
+      {renderProfile.enablePostEffects && (
+        <EffectComposer multisampling={0}>
+          <Bloom mipmapBlur luminanceThreshold={0.95} intensity={0.78} radius={0.68} />
+          <ChromaticAberration
+            offset={aberrationOffset}
+            radialModulation={false}
+            modulationOffset={0.15}
+          />
+          <HueSaturation hue={colorGrade.hue} saturation={colorGrade.saturation} />
+          <BrightnessContrast brightness={colorGrade.brightness} contrast={colorGrade.contrast} />
+          <Noise opacity={postParams.grainOpacity} blendFunction={BlendFunction.SOFT_LIGHT} />
+          <Vignette eskil={false} offset={0.22} darkness={0.78} />
+        </EffectComposer>
+      )}
     </Canvas>
   );
 }

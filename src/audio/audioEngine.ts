@@ -90,6 +90,7 @@ export interface AudioDebugState {
   lastDirectorCue: DirectorCueKind | null;
   ambienceDuck: number;
   fireAudioActive: boolean;
+  monoAudio: boolean;
 }
 
 export const MAX_AUDIO_VOICES = 16;
@@ -116,6 +117,7 @@ const activeVoices: ActiveVoiceRecord[] = [];
 let gestureListenersAttached = false;
 let lastToneSide: AudioDebugState['lastToneSide'] = null;
 let currentAmbienceDuck = 1;
+let currentMonoAudio = false;
 
 let currentSettings: AudioVolumeSettings = {
   masterVolume: 0.85,
@@ -160,6 +162,9 @@ function applyVolumesToNodes(nodes: EngineNodes, settings: AudioVolumeSettings):
   nodes.ambienceGain.gain.setTargetAtTime(ambience, now, 0.02);
   // Whisper/subtitle channel scales with sfx volume until dedicated accessibility sliders arrive.
   nodes.whisperGain.gain.setTargetAtTime(sfx, now, 0.02);
+  nodes.masterGain.channelCountMode = 'explicit';
+  nodes.masterGain.channelInterpretation = 'speakers';
+  nodes.masterGain.channelCount = currentMonoAudio ? 1 : 2;
 }
 
 function writeListenerState(nodes: EngineNodes): void {
@@ -402,6 +407,16 @@ export function setAudioVolumes(next: Partial<AudioVolumeSettings>): void {
 
   if (engine) {
     applyVolumesToNodes(engine, currentSettings);
+  }
+}
+
+/** Toggle mono downmix on the master bus for single-earphone accessibility. */
+export function setMonoAudio(mono: boolean): void {
+  currentMonoAudio = Boolean(mono);
+  if (engine) {
+    engine.masterGain.channelCountMode = 'explicit';
+    engine.masterGain.channelInterpretation = 'speakers';
+    engine.masterGain.channelCount = currentMonoAudio ? 1 : 2;
   }
 }
 
@@ -657,5 +672,6 @@ export function getAudioDebugState(): AudioDebugState {
     lastDirectorCue: directorEventsState.lastCueKind,
     ambienceDuck: currentAmbienceDuck,
     fireAudioActive: fireState.fireAudioActive,
+    monoAudio: currentMonoAudio,
   };
 }

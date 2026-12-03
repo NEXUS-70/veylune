@@ -3,6 +3,16 @@ import type { ScareIntensity } from '../lib/dreadDirector';
 import type { QualityPreset } from '../lib/fireQuality';
 import type { HintStrength } from '../lib/ledger';
 import {
+  FOV_MAX,
+  FOV_MIN,
+  KEYBIND_ACTIONS,
+  KEYBIND_LABELS,
+  SENSITIVITY_MAX,
+  SENSITIVITY_MIN,
+  formatKeyLabel,
+  type KeybindAction,
+} from '../lib/uxAccess';
+import {
   fetchFlaggedModerationItems,
   reviewFlaggedContent,
   type ModerationQueueItem,
@@ -39,6 +49,20 @@ export function SettingsModal() {
   const setHintStrength = useVeyluneStore((s) => s.setHintStrength);
   const qualityPreset = useVeyluneStore((s) => s.qualityPreset);
   const setQualityPreset = useVeyluneStore((s) => s.setQualityPreset);
+  const fov = useVeyluneStore((s) => s.fov);
+  const setFov = useVeyluneStore((s) => s.setFov);
+  const mouseSensitivity = useVeyluneStore((s) => s.mouseSensitivity);
+  const setMouseSensitivity = useVeyluneStore((s) => s.setMouseSensitivity);
+  const monoAudio = useVeyluneStore((s) => s.monoAudio);
+  const setMonoAudioEnabled = useVeyluneStore((s) => s.setMonoAudioEnabled);
+  const adaptiveResolution = useVeyluneStore((s) => s.adaptiveResolution);
+  const setAdaptiveResolution = useVeyluneStore((s) => s.setAdaptiveResolution);
+  const keybinds = useVeyluneStore((s) => s.keybinds);
+  const rebindControl = useVeyluneStore((s) => s.rebindControl);
+  const resetKeybinds = useVeyluneStore((s) => s.resetKeybinds);
+
+  const [controlsOpen, setControlsOpen] = useState(false);
+  const [capturingAction, setCapturingAction] = useState<KeybindAction | null>(null);
 
   const masterVolume = useVeyluneStore((s) => s.masterVolume);
   const setMasterVolume = useVeyluneStore((s) => s.setMasterVolume);
@@ -65,6 +89,22 @@ export function SettingsModal() {
       active = false;
     };
   }, [settingsOpen, reviewOpen, letters]);
+
+  useEffect(() => {
+    if (!capturingAction) return;
+    const onCaptureKey = (e: KeyboardEvent) => {
+      e.preventDefault();
+      e.stopPropagation();
+      if (e.code === 'Escape') {
+        setCapturingAction(null);
+        return;
+      }
+      rebindControl(capturingAction, e.code);
+      setCapturingAction(null);
+    };
+    window.addEventListener('keydown', onCaptureKey, true);
+    return () => window.removeEventListener('keydown', onCaptureKey, true);
+  }, [capturingAction, rebindControl]);
 
   if (!settingsOpen) return null;
 
@@ -226,18 +266,80 @@ export function SettingsModal() {
                 ))}
               </div>
             </div>
+
+            <label className="grid grid-cols-[110px_1fr_42px] items-center gap-2 pt-1">
+              <span className="text-[#ebe2cf]">Field of view</span>
+              <input
+                type="range"
+                data-testid="settings-fov"
+                min={FOV_MIN}
+                max={FOV_MAX}
+                step={1}
+                value={fov}
+                onChange={(e) => setFov(Number(e.target.value))}
+                className="accent-[#c9aa63]"
+              />
+              <span className="text-right font-mono text-[11px]">{fov}°</span>
+            </label>
+
+            <label className="grid grid-cols-[110px_1fr_42px] items-center gap-2">
+              <span className="text-[#ebe2cf]">Sensitivity</span>
+              <input
+                type="range"
+                data-testid="settings-sensitivity"
+                min={Math.round(SENSITIVITY_MIN * 100)}
+                max={Math.round(SENSITIVITY_MAX * 100)}
+                step={5}
+                value={Math.round(mouseSensitivity * 100)}
+                onChange={(e) => setMouseSensitivity(Number(e.target.value) / 100)}
+                className="accent-[#c9aa63]"
+              />
+              <span className="text-right font-mono text-[11px]">
+                {mouseSensitivity.toFixed(2)}x
+              </span>
+            </label>
+
+            <label className="flex cursor-pointer items-center justify-between gap-3 pt-1">
+              <div>
+                <span className="block text-[#ebe2cf]">Adaptive resolution</span>
+                <span className="text-[11px] text-[#8e8299]">
+                  Lowers render scale smoothly to hold target FPS
+                </span>
+              </div>
+              <input
+                type="checkbox"
+                data-testid="settings-adaptive-res"
+                checked={adaptiveResolution}
+                onChange={(e) => setAdaptiveResolution(e.target.checked)}
+                className="h-4 w-4 accent-[#c9aa63]"
+              />
+            </label>
           </div>
 
           <div className="space-y-2.5 border-t border-[#9e8244]/20 pt-3">
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-2">
               <span className="font-serif tracking-[0.18em] text-[#c9aa63] uppercase">Audio</span>
-              <button
-                type="button"
-                onClick={toggleAudioMuted}
-                className="rounded-xs border border-[#9e8244]/35 px-2 py-0.5 font-mono text-[11px] text-[#d6c8ad] hover:bg-[#9e8244]/15"
-              >
-                {audioMuted ? 'Unmute' : 'Mute all'}
-              </button>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  data-testid="settings-mono-audio"
+                  onClick={() => setMonoAudioEnabled(!monoAudio)}
+                  className={`rounded-xs border px-2 py-0.5 font-mono text-[11px] ${
+                    monoAudio
+                      ? 'border-[#d4b468] bg-[#9e8244]/25 text-[#f4ecdc]'
+                      : 'border-[#9e8244]/35 text-[#a79c86]'
+                  }`}
+                >
+                  {monoAudio ? 'Mono: ON' : 'Mono: OFF'}
+                </button>
+                <button
+                  type="button"
+                  onClick={toggleAudioMuted}
+                  className="rounded-xs border border-[#9e8244]/35 px-2 py-0.5 font-mono text-[11px] text-[#d6c8ad] hover:bg-[#9e8244]/15"
+                >
+                  {audioMuted ? 'Unmute' : 'Mute all'}
+                </button>
+              </div>
             </div>
 
             <label className="grid grid-cols-[76px_1fr_36px] items-center gap-2">
@@ -284,6 +386,69 @@ export function SettingsModal() {
                 {Math.round(ambienceVolume * 100)}%
               </span>
             </label>
+          </div>
+
+          <div className="space-y-2 border-t border-[#9e8244]/20 pt-3">
+            <div className="flex items-center justify-between gap-2">
+              <span className="font-serif tracking-[0.18em] text-[#c9aa63] uppercase">
+                Controls
+              </span>
+              <div className="flex items-center gap-2">
+                {controlsOpen && (
+                  <button
+                    type="button"
+                    data-testid="settings-reset-keys"
+                    onClick={() => {
+                      setCapturingAction(null);
+                      resetKeybinds();
+                    }}
+                    className="rounded-xs border border-[#9e8244]/30 px-2 py-0.5 font-mono text-[10px] text-[#a79c86] hover:text-[#ebe2cf]"
+                  >
+                    Reset defaults
+                  </button>
+                )}
+                <button
+                  type="button"
+                  data-testid="toggle-keybinds-panel"
+                  onClick={() => {
+                    setCapturingAction(null);
+                    setControlsOpen((o) => !o);
+                  }}
+                  className="rounded-xs border border-[#9e8244]/35 px-2.5 py-1 font-mono text-[11px] text-[#d6c8ad] hover:bg-[#9e8244]/15"
+                >
+                  {controlsOpen ? 'Hide keys' : 'Remap keys'}
+                </button>
+              </div>
+            </div>
+
+            {controlsOpen && (
+              <div
+                data-testid="keybinds-editor"
+                className="grid grid-cols-2 gap-1.5 rounded-xs border border-[#9e8244]/25 bg-[#07050c] p-2.5"
+              >
+                {KEYBIND_ACTIONS.map((action) => {
+                  const waiting = capturingAction === action;
+                  return (
+                    <button
+                      key={action}
+                      type="button"
+                      data-testid={`rebind-${action}`}
+                      onClick={() => setCapturingAction(waiting ? null : action)}
+                      className={`flex items-center justify-between rounded-xs border px-2 py-1 text-left text-[11px] ${
+                        waiting
+                          ? 'border-[#d4b468] bg-[#9e8244]/25 text-[#f4ecdc]'
+                          : 'border-[#9e8244]/25 text-[#c9bfa8] hover:border-[#9e8244]/60'
+                      }`}
+                    >
+                      <span>{KEYBIND_LABELS[action]}</span>
+                      <span className="font-mono text-[10px] text-[#c9aa63]">
+                        {waiting ? 'Press key...' : formatKeyLabel(keybinds[action])}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
           </div>
 
           <div className="space-y-2 border-t border-[#9e8244]/20 pt-3">
