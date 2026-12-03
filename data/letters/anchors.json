@@ -10,11 +10,20 @@
     "prereqs": [],
     "paper": "parchment",
     "length": "note",
-    "coords": { "cx": 0, "floor": 0, "cz": 0, "placement": "surface" },
+    "coords": {
+      "cx": 0,
+      "floor": 0,
+      "cz": 0,
+      "placement": "surface"
+    },
     "text": "I have set your brass spectacles beside the tallowed candlestick in the north nave. My coat is folded by the door, as I promised before the bell. Will you come down before the ink dries in the well?",
     "signature": "M.",
     "secondReadMargin": "The coat is still dry. The bell has not rung.",
-    "slots": ["brass spectacles", "north nave", "tallowed candlestick"],
+    "slots": [
+      "brass spectacles",
+      "north nave",
+      "tallowed candlestick"
+    ],
     "immutable": true
   },
   {
@@ -25,14 +34,24 @@
     "intensity": 0,
     "floorMin": 0,
     "floorMax": 1,
-    "prereqs": ["anc_m_01"],
+    "prereqs": [
+      "anc_m_01"
+    ],
     "paper": "parchment",
     "length": "note",
-    "coords": { "cx": 1, "floor": 0, "cz": 0, "placement": "surface" },
+    "coords": {
+      "cx": 1,
+      "floor": 0,
+      "cz": 0,
+      "placement": "surface"
+    },
     "text": "Keep a slow flame when you cross an unlit threshold; cold air carries more than dust. I left three ribbons tied to the west stair rail so you will not lose the count of landings. Did you bring the tin matchbox I mended?",
     "signature": "Elara",
     "secondReadMargin": "One ribbon smells faintly of beeswax.",
-    "slots": ["west stair rail", "tin matchbox"],
+    "slots": [
+      "west stair rail",
+      "tin matchbox"
+    ],
     "immutable": true
   },
   {
@@ -43,10 +62,17 @@
     "intensity": 1,
     "floorMin": 0,
     "floorMax": 2,
-    "prereqs": ["anc_m_01"],
+    "prereqs": [
+      "anc_m_01"
+    ],
     "paper": "torn_corner",
     "length": "one-liner",
-    "coords": { "cx": 0, "floor": 1, "cz": -1, "placement": "surface" },
+    "coords": {
+      "cx": 0,
+      "floor": 1,
+      "cz": -1,
+      "placement": "surface"
+    },
     "text": "The brass tray under the clock is drowned in white wax, yet neither wick has moved since Tuesday; which of us extinguished it last?",
     "signature": "M.",
     "secondReadMargin": "The wax is still warm to a knuckle.",
@@ -60,14 +86,24 @@
     "intensity": 1,
     "floorMin": 1,
     "floorMax": 3,
-    "prereqs": ["anc_elara_01"],
+    "prereqs": [
+      "anc_elara_01"
+    ],
     "paper": "parchment",
     "length": "page",
-    "coords": { "cx": -1, "floor": 1, "cz": 1, "placement": "floating" },
+    "coords": {
+      "cx": -1,
+      "floor": 1,
+      "cz": 1,
+      "placement": "floating"
+    },
     "text": "Every letter I held back sits in the cedar drawer behind the south gallery, bound in grey twine because I feared the post would miscarry. Tonight the Scribes are arguing behind the vestry door and their voices shake the dust from the cornices. If I stay to gather the bundle before the lamps fail, will you wait by the threshold stairs instead of following me inside?",
     "signature": "Elara",
     "secondReadMargin": "Grey twine, knotted twice.",
-    "slots": ["cedar drawer", "south gallery"],
+    "slots": [
+      "cedar drawer",
+      "south gallery"
+    ],
     "immutable": true
   },
   {
@@ -78,10 +114,17 @@
     "intensity": 2,
     "floorMin": 1,
     "floorMax": 4,
-    "prereqs": ["anc_m_02"],
+    "prereqs": [
+      "anc_m_02"
+    ],
     "paper": "parchment",
     "length": "note",
-    "coords": { "cx": 2, "floor": 2, "cz": 0, "placement": "surface" },
+    "coords": {
+      "cx": 2,
+      "floor": 2,
+      "cz": 0,
+      "placement": "surface"
+    },
     "text": "My pocket watch stopped at eleven minutes past the hour, though the corridor clock overhead keeps ticking without hands. I wrote four polite inquiries to the Keeper and received only blank receipts in return. Who locked the reading gallery from the outside?",
     "signature": "M.",
     "secondReadMargin": "Twelve minutes past, in pencil.",
@@ -95,10 +138,17 @@
     "intensity": 1,
     "floorMin": -2,
     "floorMax": 2,
-    "prereqs": ["anc_elara_02"],
+    "prereqs": [
+      "anc_elara_02"
+    ],
     "paper": "burnt_edge",
     "length": "note",
-    "coords": { "cx": 0, "floor": -1, "cz": 2, "placement": "surface" },
+    "coords": {
+      "cx": 0,
+      "floor": -1,
+      "cz": 2,
+      "placement": "surface"
+    },
     "text": "Smell the cedar shavings under the floorboards before you light the sconce; the timber remembers heat before any smoke appears. I pressed a dry bay leaf between pages forty and forty-one of the octavo to mark my place. Why does the ink still shine wet when the hearth is cold?",
     "signature": "Elara",
     "secondReadMargin": "The bay leaf crumbled when touched.",
@@ -112,10 +162,17 @@
     "intensity": 2,
     "floorMin": -3,
     "floorMax": 0,
-    "prereqs": ["anc_m_03"],
+    "prereqs": [
+      "anc_m_03"
+    ],
     "paper": "ledger_page",
     "length": "page",
-    "coords": { "cx": -2, "floor": -2, "cz": -1, "placement": "surface" },
+    "coords": {
+      "cx": -2,
+      "floor": -2,
+      "cz": -1,
+      "placement": "surface"
+    },
     "text": "Three times I carried my valise to the outer steps, and three times I heard your boots pause on the upper landing behind the smoke-blackened arch. Pride made me wait for you to speak first; courtesy made me pretend I had only forgotten my gloves. If I lay the valise down beside your chair at last, can a delayed apology still reach the floor you stand on?",
     "signature": "M.",
     "secondReadMargin": "Both gloves are in the left pocket.",
@@ -129,10 +186,17 @@
     "intensity": 2,
     "floorMin": -3,
     "floorMax": -1,
-    "prereqs": ["anc_elara_03"],
+    "prereqs": [
+      "anc_elara_03"
+    ],
     "paper": "burnt_edge",
     "length": "one-liner",
-    "coords": { "cx": 1, "floor": -2, "cz": 1, "placement": "floating" },
+    "coords": {
+      "cx": 1,
+      "floor": -2,
+      "cz": 1,
+      "placement": "floating"
+    },
     "text": "The roof timbers groaned once like an iron hinge, and I knelt over the open satchel so the soot would fall on my sleeves instead of your name—did you hear me call through the stairwell?",
     "signature": "Elara",
     "secondReadMargin": "A smudge of black ash covers the date.",
@@ -146,10 +210,18 @@
     "intensity": 1,
     "floorMin": -3,
     "floorMax": 3,
-    "prereqs": ["anc_m_04", "anc_elara_04"],
+    "prereqs": [
+      "anc_m_04",
+      "anc_elara_04"
+    ],
     "paper": "parchment",
     "length": "long",
-    "coords": { "cx": 0, "floor": -3, "cz": 0, "placement": "surface" },
+    "coords": {
+      "cx": 0,
+      "floor": -3,
+      "cz": 0,
+      "placement": "surface"
+    },
     "text": "For years I kept every receipt, timetable, and folded envelope neatly squared on my desk, believing that if nothing was misplaced, nothing could be lost. Tonight I sat in the quiet velvet chair below the stacks until my candle burned down to the brass pin, and for the first time I did not reach for a fresh taper to hide the ash on my cuffs. Your unsent bundle lies beside this sheet, unsealed at last—will you forgive a man who learned too late that leaving was never what you asked of him?",
     "signature": "M.",
     "secondReadMargin": "The brass pin has cooled.",
@@ -163,10 +235,18 @@
     "intensity": 1,
     "floorMin": -3,
     "floorMax": 3,
-    "prereqs": ["anc_elara_04", "anc_m_05"],
+    "prereqs": [
+      "anc_elara_04",
+      "anc_m_05"
+    ],
     "paper": "parchment",
     "length": "note",
-    "coords": { "cx": 0, "floor": 3, "cz": 0, "placement": "floating" },
+    "coords": {
+      "cx": 0,
+      "floor": 3,
+      "cz": 0,
+      "placement": "floating"
+    },
     "text": "Nothing written in care is erased here, though the wind through the skylight turns the pages faster than we read them. Take the small warmth from this candle and carry it back to the origin hall without looking over your shoulder. When the thirteenth hour strikes, will you set the letters down and let the door unlatch?",
     "signature": "Elara",
     "secondReadMargin": "Drawn in the margin: a single unbroken circle around a flame.",
@@ -183,7 +263,12 @@
     "prereqs": [],
     "paper": "receipt",
     "length": "one-liner",
-    "coords": { "cx": -1, "floor": 0, "cz": 0, "placement": "surface" },
+    "coords": {
+      "cx": -1,
+      "floor": 0,
+      "cz": 0,
+      "placement": "surface"
+    },
     "text": "Tallow holds longer than your nerve: light the brass sconces at each corner before you open a drawer, or leave one wick burning behind you—why cross a room twice in the dark?",
     "signature": "Archivist IV",
     "secondReadMargin": "Penciled beneath: Check the chandelier chains.",
@@ -197,10 +282,17 @@
     "intensity": 1,
     "floorMin": 0,
     "floorMax": 2,
-    "prereqs": ["anc_arch_01"],
+    "prereqs": [
+      "anc_arch_01"
+    ],
     "paper": "torn_corner",
     "length": "note",
-    "coords": { "cx": 1, "floor": 0, "cz": 1, "placement": "surface" },
+    "coords": {
+      "cx": 1,
+      "floor": 0,
+      "cz": 1,
+      "placement": "surface"
+    },
     "text": "When the room tone drops into silence and your candle leans without a draft, crouch behind the oak desk and extinguish your wick. Whatever walks the aisle tracks boot-heel clatter before it smells smoke. Did you hear the floorboards answer behind your last step?",
     "signature": "Archivist IV",
     "secondReadMargin": "Sixteen paces from pillar to stair.",
@@ -214,10 +306,17 @@
     "intensity": 1,
     "floorMin": -2,
     "floorMax": 2,
-    "prereqs": ["anc_arch_02"],
+    "prereqs": [
+      "anc_arch_02"
+    ],
     "paper": "ledger_page",
     "length": "note",
-    "coords": { "cx": 2, "floor": 1, "cz": -1, "placement": "surface" },
+    "coords": {
+      "cx": 2,
+      "floor": 1,
+      "cz": -1,
+      "placement": "surface"
+    },
     "text": "A plush chair in a lit nave is not laziness; five breaths seated steadies both pulse and tallow. Never snuff the last chandelier of an occupied parlor unless you wish to test what counts the dark. How many lit rooms lie between you and the origin hall?",
     "signature": "Archivist IV",
     "secondReadMargin": "Tested Tuesday: two minutes seated clears the ringing.",
@@ -231,10 +330,17 @@
     "intensity": 2,
     "floorMin": -3,
     "floorMax": 0,
-    "prereqs": ["anc_arch_03"],
+    "prereqs": [
+      "anc_arch_03"
+    ],
     "paper": "parchment",
     "length": "one-liner",
-    "coords": { "cx": -1, "floor": -1, "cz": -2, "placement": "surface" },
+    "coords": {
+      "cx": -1,
+      "floor": -1,
+      "cz": -2,
+      "placement": "surface"
+    },
     "text": "Below floor zero the brass rails sweat ice and your own lantern casts thinner warmth; if two eyes glint in the stacks, turn your gaze cleanly away rather than walking toward them—who taught them to wait just past lantern reach?",
     "signature": "Archivist IV",
     "secondReadMargin": "Do not count the teeth.",
@@ -248,10 +354,17 @@
     "intensity": 1,
     "floorMin": -3,
     "floorMax": 3,
-    "prereqs": ["anc_arch_04"],
+    "prereqs": [
+      "anc_arch_04"
+    ],
     "paper": "telegram",
     "length": "page",
-    "coords": { "cx": 0, "floor": 2, "cz": 2, "placement": "surface" },
+    "coords": {
+      "cx": 0,
+      "floor": 2,
+      "cz": 2,
+      "placement": "surface"
+    },
     "text": "Catalogued for the fourth time: glass shards around shattered lantern sconces carry further than timber or wool. Sprint across broken pane only if you mean to draw the stairwell's attention; crouch and cup the flame when crossing low fallen beams. If you carry a ward from Elara's bundle, its glyph turns cold before it fails—will you remember to warm it at a lit sconce?",
     "signature": "Archivist IV",
     "secondReadMargin": "Archivist III left no sixth note.",
@@ -268,7 +381,12 @@
     "prereqs": [],
     "paper": "ledger_page",
     "length": "one-liner",
-    "coords": { "cx": 0, "floor": 0, "cz": -1, "placement": "surface" },
+    "coords": {
+      "cx": 0,
+      "floor": 0,
+      "cz": -1,
+      "placement": "surface"
+    },
     "text": "Entry 104. Iron latch oiled; twelve folio cases accounted for; no page may be torn, blotted out, or burned from the register—who altered shelf zero, column six?",
     "signature": "The Keeper",
     "secondReadMargin": "Rule I remains stamped in red ink.",
@@ -282,10 +400,17 @@
     "intensity": 1,
     "floorMin": -1,
     "floorMax": 2,
-    "prereqs": ["anc_keep_01"],
+    "prereqs": [
+      "anc_keep_01"
+    ],
     "paper": "ledger_page",
     "length": "note",
-    "coords": { "cx": -2, "floor": 0, "cz": 1, "placement": "surface" },
+    "coords": {
+      "cx": -2,
+      "floor": 0,
+      "cz": 1,
+      "placement": "surface"
+    },
     "text": "Entry 218. Visitor boots logged at coordinate (0, 0, 4) carrying one tallow taper and zero receipts. Every candle extinguished in the galleries is recorded beside the drawer it disturbed. Why do guests believe a closed cover hides an altered line?",
     "signature": "The Keeper",
     "secondReadMargin": "Stamp: RETAINED.",
@@ -299,10 +424,17 @@
     "intensity": 2,
     "floorMin": -3,
     "floorMax": 1,
-    "prereqs": ["anc_keep_02"],
+    "prereqs": [
+      "anc_keep_02"
+    ],
     "paper": "ledger_page",
     "length": "note",
-    "coords": { "cx": 1, "floor": -1, "cz": 0, "placement": "surface" },
+    "coords": {
+      "cx": 1,
+      "floor": -1,
+      "cz": 0,
+      "placement": "surface"
+    },
     "text": "Entry 311. Scribe M. requested removal of three sealed envelopes dated before the roof collapse; request denied under the First Law. Nothing is erased; what is spoken in the dark is bound into the next shelf east. Should the lock hold if a reader returns what they stole?",
     "signature": "The Keeper",
     "secondReadMargin": "Ink blot shaped like a key ward.",
@@ -316,10 +448,17 @@
     "intensity": 2,
     "floorMin": -3,
     "floorMax": -1,
-    "prereqs": ["anc_keep_03"],
+    "prereqs": [
+      "anc_keep_03"
+    ],
     "paper": "receipt",
     "length": "one-liner",
-    "coords": { "cx": -1, "floor": -2, "cz": 2, "placement": "surface" },
+    "coords": {
+      "cx": -1,
+      "floor": -2,
+      "cz": 2,
+      "placement": "surface"
+    },
     "text": "Entry 409. Seven scribes signed the threshold warrant; six keys returned to the brass pegboard, leaving one desk candle still smoking—whose hand stays on the latch?",
     "signature": "The Keeper",
     "secondReadMargin": "Peg seven is bent inward.",
@@ -333,10 +472,17 @@
     "intensity": 2,
     "floorMin": -3,
     "floorMax": 3,
-    "prereqs": ["anc_keep_04"],
+    "prereqs": [
+      "anc_keep_04"
+    ],
     "paper": "ledger_page",
     "length": "page",
-    "coords": { "cx": 2, "floor": -3, "cz": 1, "placement": "surface" },
+    "coords": {
+      "cx": 2,
+      "floor": -3,
+      "cz": 1,
+      "placement": "surface"
+    },
     "text": "Entry 512. Notice to all nocturnal clerks: the Thirteenth Hour is not an exemption from inventory. Even the ash swept from the burned reading room must be weighed in brass pans and entered beside its author's initials. If the Seventh Scribe wrote these aisles to keep an answer alive, what happens to the ledger once the final reply is delivered?",
     "signature": "The Keeper",
     "secondReadMargin": "Page 513 is blank and ruled in red.",
@@ -353,7 +499,12 @@
     "prereqs": [],
     "paper": "burnt_edge",
     "length": "note",
-    "coords": { "cx": 1, "floor": 0, "cz": -1, "placement": "surface" },
+    "coords": {
+      "cx": 1,
+      "floor": 0,
+      "cz": -1,
+      "placement": "surface"
+    },
     "text": "Lord, keep the wick trimmed and forgive the clumsy hand that set the oil-rag beside the dry folios. My brass snuffer still carries a blister of resin along its rim. Why did none of us smell the pitch until the rafters sang?",
     "signature": "Brother Tomas",
     "secondReadMargin": "Psalm 51 marked with soot.",
@@ -367,10 +518,17 @@
     "intensity": 1,
     "floorMin": -3,
     "floorMax": 0,
-    "prereqs": ["anc_tomas_01"],
+    "prereqs": [
+      "anc_tomas_01"
+    ],
     "paper": "burnt_edge",
     "length": "one-liner",
-    "coords": { "cx": -1, "floor": -1, "cz": 1, "placement": "surface" },
+    "coords": {
+      "cx": -1,
+      "floor": -1,
+      "cz": 1,
+      "placement": "surface"
+    },
     "text": "A coal that refuses to die waits beneath the lower stacks; carry oil only if your prayer is steadier than your sleeve—who left the lantern unlatched at the stair?",
     "signature": "Brother Tomas",
     "secondReadMargin": "Wax drippings form a ring.",
@@ -384,10 +542,17 @@
     "intensity": 2,
     "floorMin": -3,
     "floorMax": -1,
-    "prereqs": ["anc_tomas_02"],
+    "prereqs": [
+      "anc_tomas_02"
+    ],
     "paper": "parchment",
     "length": "page",
-    "coords": { "cx": 0, "floor": -2, "cz": -2, "placement": "surface" },
+    "coords": {
+      "cx": 0,
+      "floor": -2,
+      "cz": -2,
+      "placement": "surface"
+    },
     "text": "I barred the vestry latch because six of us feared M.'s departure would scatter the archive across three parishes. When the oil lamp tipped over the cedar lectern, Elara ran inward while I froze with my iron key in my fist. If penance means walking the scorched aisles until the last ember cools, will anyone hear a confession spoken to empty pews?",
     "signature": "Brother Tomas",
     "secondReadMargin": "The iron key teeth are black with soot.",
@@ -401,10 +566,17 @@
     "intensity": 2,
     "floorMin": -13,
     "floorMax": -2,
-    "prereqs": ["anc_tomas_03"],
+    "prereqs": [
+      "anc_tomas_03"
+    ],
     "paper": "burnt_edge",
     "length": "note",
-    "coords": { "cx": 2, "floor": -2, "cz": 0, "placement": "surface" },
+    "coords": {
+      "cx": 2,
+      "floor": -2,
+      "cz": 0,
+      "placement": "surface"
+    },
     "text": "Down where the shelves blister without burning through, horned shadows step only into the orange rim of the hearth. Do not mistake guilt for a devil; it wears horns because I gave it a name in my terror. Can ash be pardoned if the fire still keeps someone warm?",
     "signature": "Brother Tomas",
     "secondReadMargin": "Corner charred to a grey curl.",
@@ -418,10 +590,17 @@
     "intensity": 1,
     "floorMin": -3,
     "floorMax": 3,
-    "prereqs": ["anc_tomas_04"],
+    "prereqs": [
+      "anc_tomas_04"
+    ],
     "paper": "parchment",
     "length": "one-liner",
-    "coords": { "cx": -2, "floor": -3, "cz": 1, "placement": "floating" },
+    "coords": {
+      "cx": -2,
+      "floor": -3,
+      "cz": 1,
+      "placement": "floating"
+    },
     "text": "Leave my brass prayer bell beside the Seventh Choir stall; mercy does not ask for another match, only an open hand—will you set down the blame I could not carry?",
     "signature": "Brother Tomas",
     "secondReadMargin": "Clean margin; no soot.",
@@ -438,7 +617,12 @@
     "prereqs": [],
     "paper": "torn_corner",
     "length": "one-liner",
-    "coords": { "cx": 0, "floor": 0, "cz": 2, "placement": "surface" },
+    "coords": {
+      "cx": 0,
+      "floor": 0,
+      "cz": 2,
+      "placement": "surface"
+    },
     "text": "Rule of the third corridor: do not run, stand, count to nine—whatever waits at the aisle end loses appetite once it knows you measured it. Have you checked the chalk mark on the baseboard?",
     "signature": "A Wanderer",
     "secondReadMargin": "Nine vertical chalk ticks.",
@@ -452,10 +636,17 @@
     "intensity": 1,
     "floorMin": -2,
     "floorMax": 2,
-    "prereqs": ["anc_wand_01"],
+    "prereqs": [
+      "anc_wand_01"
+    ],
     "paper": "receipt",
     "length": "note",
-    "coords": { "cx": -2, "floor": 1, "cz": 0, "placement": "surface" },
+    "coords": {
+      "cx": -2,
+      "floor": 1,
+      "cz": 0,
+      "placement": "surface"
+    },
     "text": "My heel left white chalk from the gallery steps down to the sunken parlor. Running turns a cold draft into a chase and burns your breath before the stair landing. When the floorboards behind you keep your own pace, what happens if you simply stop?",
     "signature": "A Wanderer",
     "secondReadMargin": "Boot sole sketch in pencil.",
@@ -469,10 +660,17 @@
     "intensity": 2,
     "floorMin": -3,
     "floorMax": 1,
-    "prereqs": ["anc_wand_02"],
+    "prereqs": [
+      "anc_wand_02"
+    ],
     "paper": "parchment",
     "length": "note",
-    "coords": { "cx": 1, "floor": -1, "cz": -1, "placement": "surface" },
+    "coords": {
+      "cx": 1,
+      "floor": -1,
+      "cz": -1,
+      "placement": "surface"
+    },
     "text": "Stare back only at what shows two eyes in the dark; if a tall reader stands silent by the bookcase with its head bowed, remember it moves only while your lamp turns away. Keep your collar high and your candle level. How long can you hold a steady lantern without blinking?",
     "signature": "A Wanderer",
     "secondReadMargin": "Pressed cedar needle tucked in the fold.",
@@ -486,10 +684,17 @@
     "intensity": 1,
     "floorMin": -3,
     "floorMax": 3,
-    "prereqs": ["anc_wand_03"],
+    "prereqs": [
+      "anc_wand_03"
+    ],
     "paper": "telegram",
     "length": "one-liner",
-    "coords": { "cx": -1, "floor": 2, "cz": -1, "placement": "floating" },
+    "coords": {
+      "cx": -1,
+      "floor": 2,
+      "cz": -1,
+      "placement": "floating"
+    },
     "text": "Crossed floor minus three with half a tallow stub and a pocket compass spinning slowly east—if the needle points up instead of north, which floor counts as home?",
     "signature": "A Wanderer",
     "secondReadMargin": "Compass bearing scratched: 013.",
@@ -503,10 +708,17 @@
     "intensity": 1,
     "floorMin": -3,
     "floorMax": 3,
-    "prereqs": ["anc_wand_04"],
+    "prereqs": [
+      "anc_wand_04"
+    ],
     "paper": "parchment",
     "length": "page",
-    "coords": { "cx": 1, "floor": 3, "cz": 1, "placement": "surface" },
+    "coords": {
+      "cx": 1,
+      "floor": 3,
+      "cz": 1,
+      "placement": "surface"
+    },
     "text": "I left spare chalk sticks inside the desk drawer by the spiral stair because every map drawn below floor zero goes out of date except for the shape of your own nerve. The library tests whether you bolt like a startled hare or read the room until your breathing slows. Should we meet at the Well railing before the chimes reach thirteen, will you still know which way is up?",
     "signature": "A Wanderer",
     "secondReadMargin": "Two crossed chalk lines.",
@@ -523,7 +735,12 @@
     "prereqs": [],
     "paper": "receipt",
     "length": "one-liner",
-    "coords": { "cx": 0, "floor": 0, "cz": 1, "placement": "surface" },
+    "coords": {
+      "cx": 0,
+      "floor": 0,
+      "cz": 1,
+      "placement": "surface"
+    },
     "text": "Odo swore my inkwell had legs and walked two galleries west, yet here sits a purple ring around his own cuff—how long does a grown cataloguer pretend a smudge is a plum stain?",
     "signature": "Pell",
     "secondReadMargin": "Odo wrote below: It was elderberry.",
@@ -537,10 +754,17 @@
     "intensity": 0,
     "floorMin": 0,
     "floorMax": 2,
-    "prereqs": ["anc_pell_01"],
+    "prereqs": [
+      "anc_pell_01"
+    ],
     "paper": "torn_corner",
     "length": "note",
-    "coords": { "cx": -1, "floor": 0, "cz": 2, "placement": "surface" },
+    "coords": {
+      "cx": -1,
+      "floor": 0,
+      "cz": 2,
+      "placement": "surface"
+    },
     "text": "If Pell asks why the brass bookmark is bent at a right angle, tell him it was rescuing his tea biscuit from falling behind folio nine. I left his silver pen wiper under the velvet cushion on the south side. Will you remind him that alphabetizing by spine color is still heresy?",
     "signature": "Odo",
     "secondReadMargin": "Pell underlined 'heresy' twice.",
@@ -554,10 +778,17 @@
     "intensity": 0,
     "floorMin": 1,
     "floorMax": 3,
-    "prereqs": ["anc_odo_01"],
+    "prereqs": [
+      "anc_odo_01"
+    ],
     "paper": "parchment",
     "length": "note",
-    "coords": { "cx": 1, "floor": 1, "cz": 2, "placement": "surface" },
+    "coords": {
+      "cx": 1,
+      "floor": 1,
+      "cz": 2,
+      "placement": "surface"
+    },
     "text": "I saved half a tin of peppermint lozenges and a dry wick in the drawer beside the tall clock because Odo always forgets his coat when the stairwell draft turns cold. He claims he can navigate the upper rotunda by smell alone, which explains why we spent Tuesday behind a linen broom cupboard. Did he drop his brass spectacles somewhere on your landing?",
     "signature": "Pell",
     "secondReadMargin": "One mint wrapper folded into a crane.",
@@ -571,10 +802,17 @@
     "intensity": 1,
     "floorMin": -1,
     "floorMax": 2,
-    "prereqs": ["anc_pell_02"],
+    "prereqs": [
+      "anc_pell_02"
+    ],
     "paper": "ledger_page",
     "length": "page",
-    "coords": { "cx": 2, "floor": 1, "cz": 1, "placement": "surface" },
+    "coords": {
+      "cx": 2,
+      "floor": 1,
+      "cz": 1,
+      "placement": "surface"
+    },
     "text": "When the chandelier above the east nave rattled and dropped soot across our catalogue slips, Pell laughed until the silence bolted right back out the arch. Nothing in this endless house quite knows what to do with two stubborn old clerks arguing over whether 'Z' belongs near the ceiling. If I leave a clean nib and a warm candle on his table tonight, will he forgive me for losing his favorite volume?",
     "signature": "Odo",
     "secondReadMargin": "Pell: You never lost it, you sat on it.",
@@ -588,10 +826,17 @@
     "intensity": 1,
     "floorMin": -2,
     "floorMax": 1,
-    "prereqs": ["anc_odo_02"],
+    "prereqs": [
+      "anc_odo_02"
+    ],
     "paper": "parchment",
     "length": "note",
-    "coords": { "cx": 0, "floor": -1, "cz": -2, "placement": "floating" },
+    "coords": {
+      "cx": 0,
+      "floor": -1,
+      "cz": -2,
+      "placement": "floating"
+    },
     "text": "I followed Odo's boot chalk down one flight too far and found only his wool scarf hooked on a brass railing. The cold down here smells of wet mortar and old ink rather than peppermint. If you carry this scarf back to the warm parlor above, will he remember which floor we promised to meet on?",
     "signature": "Pell",
     "secondReadMargin": "Half a peppermint lozenge wrapped in tissue.",
@@ -605,10 +850,17 @@
     "intensity": 1,
     "floorMin": -2,
     "floorMax": 3,
-    "prereqs": ["anc_pell_03"],
+    "prereqs": [
+      "anc_pell_03"
+    ],
     "paper": "parchment",
     "length": "one-liner",
-    "coords": { "cx": -2, "floor": 2, "cz": 1, "placement": "surface" },
+    "coords": {
+      "cx": -2,
+      "floor": 2,
+      "cz": 1,
+      "placement": "surface"
+    },
     "text": "Found Pell's terrible joke scribbled on the back of a receipt and laughed out loud for the first time in three floors—why does good company burn brighter than tallow?",
     "signature": "Odo",
     "secondReadMargin": "Two matching wax drops side by side.",
@@ -622,10 +874,17 @@
     "intensity": 0,
     "floorMin": -3,
     "floorMax": 3,
-    "prereqs": ["anc_odo_03"],
+    "prereqs": [
+      "anc_odo_03"
+    ],
     "paper": "receipt",
     "length": "one-liner",
-    "coords": { "cx": 2, "floor": 3, "cz": -1, "placement": "surface" },
+    "coords": {
+      "cx": 2,
+      "floor": 3,
+      "cz": -1,
+      "placement": "surface"
+    },
     "text": "Two teacups, one chipped saucer, and zero apologies left unsettled between us—care to share the bench before we sort another shelf?",
     "signature": "Pell",
     "secondReadMargin": "Signed beneath in a steadier hand: Odo.",
@@ -642,7 +901,12 @@
     "prereqs": [],
     "paper": "torn_corner",
     "length": "one-liner",
-    "coords": { "cx": 2, "floor": 0, "cz": 2, "placement": "surface" },
+    "coords": {
+      "cx": 2,
+      "floor": 0,
+      "cz": 2,
+      "placement": "surface"
+    },
     "text": "Footnote 12: Whoever filed 'On Polite Exits' between 'Combustion' and 'Grief' deserves a raise and a fire extinguisher—did you check the index before stepping inside?",
     "signature": "The Margin Writer",
     "secondReadMargin": "See also: Fire, Accidental.",
@@ -656,10 +920,17 @@
     "intensity": 1,
     "floorMin": -2,
     "floorMax": 2,
-    "prereqs": ["anc_marg_01"],
+    "prereqs": [
+      "anc_marg_01"
+    ],
     "paper": "torn_corner",
     "length": "note",
-    "coords": { "cx": -1, "floor": 1, "cz": -2, "placement": "surface" },
+    "coords": {
+      "cx": -1,
+      "floor": 1,
+      "cz": -2,
+      "placement": "surface"
+    },
     "text": "Every pompous treatise on eternity in this wing ends abruptly at page forty-two, right where the scribe ran out of candle or courage. Notice that the chairs never face the corners unless someone recently turned them around. Who exactly is reading all the books that have no titles?",
     "signature": "The Margin Writer",
     "secondReadMargin": "Page 43 is always glued shut.",
@@ -673,10 +944,17 @@
     "intensity": 1,
     "floorMin": -3,
     "floorMax": 3,
-    "prereqs": ["anc_marg_02"],
+    "prereqs": [
+      "anc_marg_02"
+    ],
     "paper": "receipt",
     "length": "one-liner",
-    "coords": { "cx": 1, "floor": -2, "cz": -2, "placement": "floating" },
+    "coords": {
+      "cx": 1,
+      "floor": -2,
+      "cz": -2,
+      "placement": "floating"
+    },
     "text": "If the Keeper insists nothing is erased, then somebody owes me three silver coins for the jokes I crossed out in 1894—which shelf holds the regrets?",
     "signature": "The Margin Writer",
     "secondReadMargin": "Check behind the potted fern that is no longer there.",
@@ -693,7 +971,12 @@
     "prereqs": [],
     "paper": "lined_child",
     "length": "note",
-    "coords": { "cx": -2, "floor": 0, "cz": -1, "placement": "surface" },
+    "coords": {
+      "cx": -2,
+      "floor": 0,
+      "cz": -1,
+      "placement": "surface"
+    },
     "text": "Wren, little sparrow, I counted twelve steps to the sunlit landing and tied a blue ribbon onto the third baluster so you can find your way down without squinting. Your pressed oak leaf is still flat inside the green atlas on the middle shelf. Did you remember to wear your wool socks before sitting by the window?",
     "signature": "Ines",
     "secondReadMargin": "A small ink star drawn beside the date.",
@@ -707,10 +990,17 @@
     "intensity": 0,
     "floorMin": 1,
     "floorMax": 3,
-    "prereqs": ["anc_ines_01"],
+    "prereqs": [
+      "anc_ines_01"
+    ],
     "paper": "lined_child",
     "length": "one-liner",
-    "coords": { "cx": 1, "floor": 2, "cz": 0, "placement": "surface" },
+    "coords": {
+      "cx": 1,
+      "floor": 2,
+      "cz": 0,
+      "placement": "surface"
+    },
     "text": "Mama, the chimes upstairs sound like brass spoons tapping glass bowls—if I count thirteen landings, will you wave from the hall below?",
     "signature": "Wren",
     "secondReadMargin": "Sketched in pencil: two small boots.",
@@ -724,10 +1014,17 @@
     "intensity": 1,
     "floorMin": 1,
     "floorMax": 3,
-    "prereqs": ["anc_wren_01"],
+    "prereqs": [
+      "anc_wren_01"
+    ],
     "paper": "parchment",
     "length": "note",
-    "coords": { "cx": -1, "floor": 2, "cz": 2, "placement": "floating" },
+    "coords": {
+      "cx": -1,
+      "floor": 2,
+      "cz": 2,
+      "placement": "floating"
+    },
     "text": "I climbed three landings tonight carrying your tin whistle in my apron, yet every spiral stair opened onto another quiet gallery of books. The air up here is warm like an attic after rain, and I keep finding blue thread snagged on the brass rails. Which landing did you hang your red mittens on?",
     "signature": "Ines",
     "secondReadMargin": "One blue thread caught under the wax.",
@@ -741,10 +1038,17 @@
     "intensity": 1,
     "floorMin": 2,
     "floorMax": 4,
-    "prereqs": ["anc_ines_02"],
+    "prereqs": [
+      "anc_ines_02"
+    ],
     "paper": "lined_child",
     "length": "note",
-    "coords": { "cx": 0, "floor": 3, "cz": 1, "placement": "surface" },
+    "coords": {
+      "cx": 0,
+      "floor": 3,
+      "cz": 1,
+      "placement": "surface"
+    },
     "text": "The tall man with the brass shears asked if my leaf-book was overdue, so I hid behind the velvet armchair until his footsteps stopped. My candle still burns yellow when I cup both hands around it. Are you still waiting near the origin hall with the tea tin?",
     "signature": "Wren",
     "secondReadMargin": "Smudge of chalk dust on the corner.",
@@ -758,10 +1062,17 @@
     "intensity": 1,
     "floorMin": -2,
     "floorMax": 3,
-    "prereqs": ["anc_wren_02"],
+    "prereqs": [
+      "anc_wren_02"
+    ],
     "paper": "parchment",
     "length": "page",
-    "coords": { "cx": 2, "floor": 2, "cz": -2, "placement": "surface" },
+    "coords": {
+      "cx": 2,
+      "floor": 2,
+      "cz": -2,
+      "placement": "surface"
+    },
     "text": "A kind clerk in a shawl told me that upstairs here is not measured by rafters alone, but by how faithfully someone keeps answering when a name is spoken aloud. So I leave a pressed leaf and a fresh tallow stub at every third table I pass, trusting the drafts will carry my handwriting up to your windowsill. If someone brings you this page with the blue ribbon still knotted, will you hold fast until I reach the third landing?",
     "signature": "Ines",
     "secondReadMargin": "Leaf stem still flexible.",
@@ -775,10 +1086,17 @@
     "intensity": 0,
     "floorMin": 0,
     "floorMax": 3,
-    "prereqs": ["anc_ines_03"],
+    "prereqs": [
+      "anc_ines_03"
+    ],
     "paper": "lined_child",
     "length": "one-liner",
-    "coords": { "cx": -2, "floor": 3, "cz": -1, "placement": "floating" },
+    "coords": {
+      "cx": -2,
+      "floor": 3,
+      "cz": -1,
+      "placement": "floating"
+    },
     "text": "I heard three clear notes from a tin whistle above the skylight—keep counting the steps downward, Wren, and look for the blue ribbon?",
     "signature": "Ines",
     "secondReadMargin": "Two small stars drawn side by side.",
@@ -795,7 +1113,12 @@
     "prereqs": [],
     "paper": "parchment",
     "length": "one-liner",
-    "coords": { "cx": -1, "floor": 0, "cz": -2, "placement": "surface" },
+    "coords": {
+      "cx": -1,
+      "floor": 0,
+      "cz": -2,
+      "placement": "surface"
+    },
     "text": "The plum velvet chair beside the south hearth keeps the hollow of your coat even when the ashes below have turned white—why did no one dust the saucer before closing the shutters?",
     "signature": "N.",
     "secondReadMargin": "A dry chamomile petal sticks to the edge.",
@@ -809,10 +1132,17 @@
     "intensity": 1,
     "floorMin": -2,
     "floorMax": 1,
-    "prereqs": ["anc_n_01"],
+    "prereqs": [
+      "anc_n_01"
+    ],
     "paper": "parchment",
     "length": "note",
-    "coords": { "cx": 2, "floor": -1, "cz": 2, "placement": "surface" },
+    "coords": {
+      "cx": 2,
+      "floor": -1,
+      "cz": 2,
+      "placement": "surface"
+    },
     "text": "I sat for an hour in the plum chair with my candle blown out so the quiet would sound like an ordinary November evening at home. A teacup with half a ring of dried tannin still sits on the corner table where you left it. If I stop expecting the door latch to lift, what remains of the room?",
     "signature": "N.",
     "secondReadMargin": "Folded once into quarters, never sealed.",
@@ -826,10 +1156,17 @@
     "intensity": 2,
     "floorMin": -3,
     "floorMax": -1,
-    "prereqs": ["anc_n_02"],
+    "prereqs": [
+      "anc_n_02"
+    ],
     "paper": "torn_corner",
     "length": "note",
-    "coords": { "cx": -2, "floor": -2, "cz": 0, "placement": "surface" },
+    "coords": {
+      "cx": -2,
+      "floor": -2,
+      "cz": 0,
+      "placement": "surface"
+    },
     "text": "Down in the cold stacks every chair faces away from the lamp, as if someone stood up in a hurry and forgot to push the cushion back. I laid your grey wool shawl across the plum armrest so the draft would not settle there. Who keeps setting a second cup beside mine while I sleep?",
     "signature": "N.",
     "secondReadMargin": "Both cups are cold.",
@@ -843,10 +1180,17 @@
     "intensity": 1,
     "floorMin": -3,
     "floorMax": 2,
-    "prereqs": ["anc_n_03"],
+    "prereqs": [
+      "anc_n_03"
+    ],
     "paper": "parchment",
     "length": "page",
-    "coords": { "cx": 0, "floor": -2, "cz": 2, "placement": "surface" },
+    "coords": {
+      "cx": 0,
+      "floor": -2,
+      "cz": 2,
+      "placement": "surface"
+    },
     "text": "For months I believed sitting still in the dark was loyalty, and that lighting a fresh sconce meant forgetting the shape of your shadow across the carpet. Tonight a passerby relit the brass lamp above the plum chair, and in that small pool of amber I saw the book you had marked at chapter seven was a comedy after all. When I fold the shawl and carry it back into the lit hall, will you mind if I finally open the curtain?",
     "signature": "N.",
     "secondReadMargin": "Page 7 dog-eared neatly.",
@@ -863,7 +1207,12 @@
     "prereqs": [],
     "paper": "receipt",
     "length": "one-liner",
-    "coords": { "cx": -1, "floor": 0, "cz": 1, "placement": "surface" },
+    "coords": {
+      "cx": -1,
+      "floor": 0,
+      "cz": 1,
+      "placement": "surface"
+    },
     "text": "Spine 14-B was cloth yesterday and leather this morning, and the brass footstool by the west arch slid three inches nearer the rug while my back was turned—did you move it?",
     "signature": "L.K.",
     "secondReadMargin": "Measured twice with a cedar ruler.",
@@ -877,10 +1226,17 @@
     "intensity": 1,
     "floorMin": -2,
     "floorMax": 1,
-    "prereqs": ["anc_lk_01"],
+    "prereqs": [
+      "anc_lk_01"
+    ],
     "paper": "ledger_page",
     "length": "note",
-    "coords": { "cx": 0, "floor": -1, "cz": -1, "placement": "surface" },
+    "coords": {
+      "cx": 0,
+      "floor": -1,
+      "cz": -1,
+      "placement": "surface"
+    },
     "text": "I counted fourteen balusters on the south landing going up and fifteen coming down, yet neither rail showed a fresh nail head. Even the dust on the green octavos keeps sweeping itself into neat little triangles pointing south. Who is reordering the shelves between bell chimes?",
     "signature": "L.K.",
     "secondReadMargin": "Fourteen again at noon.",
@@ -894,10 +1250,17 @@
     "intensity": 2,
     "floorMin": -3,
     "floorMax": 0,
-    "prereqs": ["anc_lk_02"],
+    "prereqs": [
+      "anc_lk_02"
+    ],
     "paper": "torn_corner",
     "length": "one-liner",
-    "coords": { "cx": 2, "floor": -2, "cz": -1, "placement": "surface" },
+    "coords": {
+      "cx": 2,
+      "floor": -2,
+      "cz": -1,
+      "placement": "surface"
+    },
     "text": "Do not trust a freshly gilded volume with wet glue along the spine; real library ink dries dull, never glossy—why is the ink still wet in room (-2, -2, -1)?",
     "signature": "L.K.",
     "secondReadMargin": "Fingertips stained black.",
@@ -914,7 +1277,12 @@
     "prereqs": [],
     "paper": "parchment",
     "length": "note",
-    "coords": { "cx": -2, "floor": -1, "cz": 1, "placement": "surface" },
+    "coords": {
+      "cx": -2,
+      "floor": -1,
+      "cz": 1,
+      "placement": "surface"
+    },
     "text": "You look weary from counting cold stairs, friend; bring me any creased letter you cannot bear to carry, and I will stitch it into velvet boards where no draft can tear it. My glue-pot stays warm below the first stacks, and my trades are always gentle. What would you give to lay down a heavy name?",
     "signature": "The Binder",
     "secondReadMargin": "Smells faintly of clove and animal glue.",
@@ -928,10 +1296,17 @@
     "intensity": 2,
     "floorMin": -3,
     "floorMax": -1,
-    "prereqs": ["anc_bind_01"],
+    "prereqs": [
+      "anc_bind_01"
+    ],
     "paper": "ledger_page",
     "length": "note",
-    "coords": { "cx": 1, "floor": -2, "cz": 2, "placement": "surface" },
+    "coords": {
+      "cx": 1,
+      "floor": -2,
+      "cz": 2,
+      "placement": "surface"
+    },
     "text": "One red ribbon for an hour of quiet; two torn margins for a shortcut beneath the dark nave. Several of our guests have already handed over their return tickets in exchange for cleaner sleeves. Will you sign the receipt before your candle burns to the brass pin?",
     "signature": "The Binder",
     "secondReadMargin": "Receipt stamped VOID along the seam.",
@@ -945,10 +1320,17 @@
     "intensity": 2,
     "floorMin": -13,
     "floorMax": -1,
-    "prereqs": ["anc_bind_02"],
+    "prereqs": [
+      "anc_bind_02"
+    ],
     "paper": "parchment",
     "length": "page",
-    "coords": { "cx": -1, "floor": -3, "cz": -2, "placement": "surface" },
+    "coords": {
+      "cx": -1,
+      "floor": -3,
+      "cz": -2,
+      "placement": "surface"
+    },
     "text": "Why do people accuse a craftsman of theft simply because sewn pages stay shut? A letter delivered in haste brings grief, whereas a letter bound in calfskin never disappoints its owner with an answer. Give me Elara's bundle before you reach the thirteenth stair, and I will seal your Ledger against every cold room below—why insist on suffering for an open door?",
     "signature": "The Binder",
     "secondReadMargin": "Velvet thread coils beside the wax.",
@@ -962,10 +1344,17 @@
     "intensity": 2,
     "floorMin": -3,
     "floorMax": 3,
-    "prereqs": ["anc_bind_03"],
+    "prereqs": [
+      "anc_bind_03"
+    ],
     "paper": "burnt_edge",
     "length": "one-liner",
-    "coords": { "cx": 1, "floor": -3, "cz": 2, "placement": "floating" },
+    "coords": {
+      "cx": 1,
+      "floor": -3,
+      "cz": 2,
+      "placement": "floating"
+    },
     "text": "No one who trades away their thread ever finds the origin hall again—did you keep your receipt when you crossed my bench?",
     "signature": "The Binder",
     "secondReadMargin": "Threads cut clean with shears.",
@@ -982,7 +1371,12 @@
     "prereqs": [],
     "paper": "torn_corner",
     "length": "one-liner",
-    "coords": { "cx": 2, "floor": 1, "cz": 2, "placement": "floating" },
+    "coords": {
+      "cx": 2,
+      "floor": 1,
+      "cz": 2,
+      "placement": "floating"
+    },
     "text": "(Written in faint pencil along the gutter margin): Six hands barred the door; the seventh hand refused the lock and drew an endless hall instead—who stays behind to finish the sentence?",
     "signature": "The Seventh Scribe",
     "secondReadMargin": "Pencil almost worn into the paper grain.",
@@ -996,10 +1390,17 @@
     "intensity": 2,
     "floorMin": -3,
     "floorMax": 3,
-    "prereqs": ["anc_sev_01"],
+    "prereqs": [
+      "anc_sev_01"
+    ],
     "paper": "torn_corner",
     "length": "note",
-    "coords": { "cx": -2, "floor": -1, "cz": -2, "placement": "floating" },
+    "coords": {
+      "cx": -2,
+      "floor": -1,
+      "cz": -2,
+      "placement": "floating"
+    },
     "text": "(Margin gloss, column two): Every room you enter was drafted so a single unsent word would never crumble under fallen plaster. When the fire took the first timber roof, I chose permanence over silence, forgetting that permanence can feel like a cage. Does mercy build a roof with no exit, or an exit that waits for an honest answer?",
     "signature": "The Seventh Scribe",
     "secondReadMargin": "Same handwriting curves as Elara's 'E'.",
@@ -1013,13 +1414,2180 @@
     "intensity": 1,
     "floorMin": -3,
     "floorMax": 3,
-    "prereqs": ["anc_sev_02"],
+    "prereqs": [
+      "anc_sev_02"
+    ],
     "paper": "parchment",
     "length": "note",
-    "coords": { "cx": 0, "floor": -3, "cz": 1, "placement": "floating" },
+    "coords": {
+      "cx": 0,
+      "floor": -3,
+      "cz": 1,
+      "placement": "floating"
+    },
     "text": "(Final margin, in clean graphite): I never meant for six friends to wander these stairs forever; I only wanted M. to read what I kept in the cedar drawer. Carry the delivered answer back to floor zero before the last wick dips. When the ledger closes, will you blow out the candle and step outside?",
     "signature": "The Seventh Scribe",
     "secondReadMargin": "One small circle drawn around the period.",
+    "immutable": true
+  },
+  {
+    "id": "anc_m_06",
+    "thread": "love",
+    "voice": "M.",
+    "mood": "sad",
+    "intensity": 0,
+    "floorMin": 2,
+    "floorMax": 4,
+    "prereqs": [
+      "anc_m_02"
+    ],
+    "paper": "parchment",
+    "length": "note",
+    "coords": {
+      "cx": 1,
+      "floor": 4,
+      "cz": -2,
+      "placement": "surface"
+    },
+    "text": "I found two of our autumn letters wedged behind the brass radiator on the fourth landing. The postmark has smudged into pewter grey, yet your ribbon kept the paper dry. Will you wait by the east arch if the bells ring twice?",
+    "signature": "M.",
+    "secondReadMargin": "Ribbon pressed flat beneath a dry seal.",
+    "immutable": true
+  },
+  {
+    "id": "anc_m_07",
+    "thread": "love",
+    "voice": "M.",
+    "mood": "eerie",
+    "intensity": 1,
+    "floorMin": -5,
+    "floorMax": -2,
+    "prereqs": [
+      "anc_m_04"
+    ],
+    "paper": "torn_corner",
+    "length": "one-liner",
+    "coords": {
+      "cx": -2,
+      "floor": -4,
+      "cz": 1,
+      "placement": "surface"
+    },
+    "text": "Someone copied your handwriting into the margin of three atlas volumes down here, word for word except the year. Who taught the stacks our summer address?",
+    "signature": "M.",
+    "secondReadMargin": "Date altered from Tuesday to Thursday.",
+    "immutable": true
+  },
+  {
+    "id": "anc_m_08",
+    "thread": "love",
+    "voice": "M.",
+    "mood": "warm",
+    "intensity": 1,
+    "floorMin": 5,
+    "floorMax": 7,
+    "prereqs": [
+      "anc_m_05"
+    ],
+    "paper": "parchment",
+    "length": "note",
+    "coords": {
+      "cx": 2,
+      "floor": 6,
+      "cz": 1,
+      "placement": "floating"
+    },
+    "text": "Up where the high dormer glass keeps its amber tint, the draft smells of cedar shaving rather than wet stone. I packed your ivory comb inside my coat pocket before the first bell. Do you still dislike traveling by dark stair?",
+    "signature": "M.",
+    "secondReadMargin": "Cedar dust along the crease.",
+    "immutable": true
+  },
+  {
+    "id": "anc_m_09",
+    "thread": "love",
+    "voice": "M.",
+    "mood": "sad",
+    "intensity": 2,
+    "floorMin": -9,
+    "floorMax": -6,
+    "prereqs": [
+      "anc_m_04"
+    ],
+    "paper": "burnt_edge",
+    "length": "note",
+    "coords": {
+      "cx": -1,
+      "floor": -7,
+      "cz": 2,
+      "placement": "surface"
+    },
+    "text": "Your sleeve brushed the south rail ten winters ago, or ten turns of the clock—none of the keepers agree on how long a candle lasts below minus six. I set my pocket watch beside the burnt lectern so time might pick a side. Which of us turned back for the box of drafts?",
+    "signature": "M.",
+    "secondReadMargin": "Watch hands stopped at 12:58.",
+    "immutable": true
+  },
+  {
+    "id": "anc_m_10",
+    "thread": "love",
+    "voice": "M.",
+    "mood": "hint",
+    "intensity": 1,
+    "floorMin": 8,
+    "floorMax": 12,
+    "prereqs": [
+      "anc_m_05"
+    ],
+    "paper": "telegram",
+    "length": "one-liner",
+    "coords": {
+      "cx": 0,
+      "floor": 9,
+      "cz": -2,
+      "placement": "surface"
+    },
+    "text": "Meet at (0, 13, 0) when the pendulums swing past twelve strokes; I will leave one dry match beneath the silver bowl.",
+    "signature": "M.",
+    "secondReadMargin": "Coordinates underlined twice in graphite.",
+    "immutable": true
+  },
+  {
+    "id": "anc_m_11",
+    "thread": "love",
+    "voice": "M.",
+    "mood": "sad",
+    "intensity": 2,
+    "floorMin": -13,
+    "floorMax": -10,
+    "prereqs": [
+      "anc_m_09"
+    ],
+    "paper": "burnt_edge",
+    "length": "page",
+    "coords": {
+      "cx": 1,
+      "floor": -12,
+      "cz": -1,
+      "placement": "surface"
+    },
+    "text": "Now I see why you ran back through the vestibule smoke. Every unsent page smelled of cloves and lamp oil, and neither of us knew how greedily old pine boards take a fallen taper. Do not blame the Seventh Scribe for locking the ash inside amber.",
+    "signature": "M.",
+    "secondReadMargin": "Soot halo encircling the signature.",
+    "immutable": true
+  },
+  {
+    "id": "anc_m_12",
+    "thread": "love",
+    "voice": "M.",
+    "mood": "warm",
+    "intensity": 1,
+    "floorMin": 13,
+    "floorMax": 14,
+    "prereqs": [
+      "anc_m_10"
+    ],
+    "paper": "parchment",
+    "length": "note",
+    "coords": {
+      "cx": -1,
+      "floor": 13,
+      "cz": 2,
+      "placement": "floating"
+    },
+    "text": "No lock in the upper mirror-archive asks for an apology twice. I folded the coat you hated over the balustrade and opened the eastern shutter half an inch. If you forgive a cautious coward, blow the wick low rather than out.",
+    "signature": "M.",
+    "secondReadMargin": "Warm wax without smoke.",
+    "immutable": true
+  },
+  {
+    "id": "anc_elara_06",
+    "thread": "love",
+    "voice": "Elara",
+    "mood": "warm",
+    "intensity": 0,
+    "floorMin": 2,
+    "floorMax": 5,
+    "prereqs": [
+      "anc_elara_02"
+    ],
+    "paper": "parchment",
+    "length": "note",
+    "coords": {
+      "cx": -2,
+      "floor": 4,
+      "cz": 0,
+      "placement": "surface"
+    },
+    "text": "Whenever my lantern sputtered, I pressed a fresh beeswax drop onto the threshold ledge so the next reader might warm a frozen wick. Grief makes rooms wider, yet a small circle of light brings walls back within reach. Did you find the cedar matchbox I tucked near the rail?",
+    "signature": "Elara",
+    "secondReadMargin": "Warm golden beeswax droplet.",
+    "immutable": true
+  },
+  {
+    "id": "anc_elara_07",
+    "thread": "love",
+    "voice": "Elara",
+    "mood": "hint",
+    "intensity": 1,
+    "floorMin": -4,
+    "floorMax": -1,
+    "prereqs": [
+      "anc_elara_03"
+    ],
+    "paper": "lined_child",
+    "length": "one-liner",
+    "coords": {
+      "cx": 2,
+      "floor": -3,
+      "cz": -2,
+      "placement": "surface"
+    },
+    "text": "Never snuff two sconces in the same alcove if a tall silhouette stands near the glass; darkness only shortens their stride.",
+    "signature": "Elara",
+    "secondReadMargin": "Three small stars penciled by the edge.",
+    "immutable": true
+  },
+  {
+    "id": "anc_elara_08",
+    "thread": "love",
+    "voice": "Elara",
+    "mood": "sad",
+    "intensity": 1,
+    "floorMin": -8,
+    "floorMax": -5,
+    "prereqs": [
+      "anc_elara_04"
+    ],
+    "paper": "burnt_edge",
+    "length": "note",
+    "coords": {
+      "cx": 0,
+      "floor": -6,
+      "cz": -1,
+      "placement": "surface"
+    },
+    "text": "I did not turn back into the smoke out of bravery, M. Half my replies to you lay unsealed under the pine bench, and I could not bear them becoming cinders before noon. Would you have waited on the wet steps if I had shouted through the latch?",
+    "signature": "Elara",
+    "secondReadMargin": "A pressed pressed lavender sprig stained grey.",
+    "immutable": true
+  },
+  {
+    "id": "anc_elara_09",
+    "thread": "love",
+    "voice": "Elara",
+    "mood": "warm",
+    "intensity": 0,
+    "floorMin": 6,
+    "floorMax": 9,
+    "prereqs": [
+      "anc_elara_05"
+    ],
+    "paper": "parchment",
+    "length": "note",
+    "coords": {
+      "cx": -1,
+      "floor": 8,
+      "cz": 1,
+      "placement": "floating"
+    },
+    "text": "Up here the teacups stay warm for an hour after you set them down, provided nobody slams a folio cover. I braided two bay leaves into a knot for whoever carries cold fingers past floor seven. Where did your old wool scarf get left behind?",
+    "signature": "Elara",
+    "secondReadMargin": "Faint clove scent still rises.",
+    "immutable": true
+  },
+  {
+    "id": "anc_elara_10",
+    "thread": "love",
+    "voice": "Elara",
+    "mood": "eerie",
+    "intensity": 2,
+    "floorMin": -12,
+    "floorMax": -9,
+    "prereqs": [
+      "anc_elara_08"
+    ],
+    "paper": "burnt_edge",
+    "length": "note",
+    "coords": {
+      "cx": -2,
+      "floor": -10,
+      "cz": 0,
+      "placement": "surface"
+    },
+    "text": "Beneath floor nine the air tastes of molten brass and wet slate, yet the paper here refuses to blacken completely. Whoever built this endless stack stitched my unfinished sentences into the mortar so goodbye could never close its book. If the hall lets us leave at thirteen, will you still walk beside me?",
+    "signature": "Elara",
+    "secondReadMargin": "Edge curled by dry heat.",
+    "immutable": true
+  },
+  {
+    "id": "anc_elara_11",
+    "thread": "love",
+    "voice": "Elara",
+    "mood": "hint",
+    "intensity": 1,
+    "floorMin": 10,
+    "floorMax": 14,
+    "prereqs": [
+      "anc_elara_09"
+    ],
+    "paper": "parchment",
+    "length": "one-liner",
+    "coords": {
+      "cx": 2,
+      "floor": 11,
+      "cz": -1,
+      "placement": "surface"
+    },
+    "text": "In the Letter Cathedral on floor fourteen, place any unaddressed envelope on the center brass tray; the Seventh Scribe answers only blank covers.",
+    "signature": "Elara",
+    "secondReadMargin": "Brass foil seal gleaming cleanly.",
+    "immutable": true
+  },
+  {
+    "id": "anc_elara_12",
+    "thread": "love",
+    "voice": "Elara",
+    "mood": "warm",
+    "intensity": 2,
+    "floorMin": -14,
+    "floorMax": -13,
+    "prereqs": [
+      "anc_elara_10"
+    ],
+    "paper": "parchment",
+    "length": "page",
+    "coords": {
+      "cx": 0,
+      "floor": -14,
+      "cz": 1,
+      "placement": "floating"
+    },
+    "text": "Standing inside the catwalk shadows below everything else, I can finally hear the upper clock chime clear through fourteen ceilings. We kept each other waiting for fear one honest answer would close the door forever. Take whichever lantern still has tallow and meet me where the stairs divide.",
+    "signature": "Elara",
+    "secondReadMargin": "Signed softly in clean plum ink.",
+    "immutable": true
+  },
+  {
+    "id": "anc_arch_06",
+    "thread": "archive",
+    "voice": "Archivist IV",
+    "mood": "hint",
+    "intensity": 1,
+    "floorMin": 3,
+    "floorMax": 6,
+    "prereqs": [
+      "anc_arch_03"
+    ],
+    "paper": "ledger_page",
+    "length": "note",
+    "coords": {
+      "cx": -2,
+      "floor": 4,
+      "cz": 2,
+      "placement": "surface"
+    },
+    "text": "Field memo 19: Never store two damp tapers in the same tin box. A Still Reader stands completely frozen as long as your candle touches its collar edge, though your breath will betray you if you sprint three galleries in a row. Check your pulse at every brass landing.",
+    "signature": "Archivist IV",
+    "secondReadMargin": "Note: shoe chalk helps on dark slate.",
+    "immutable": true
+  },
+  {
+    "id": "anc_arch_07",
+    "thread": "archive",
+    "voice": "Archivist IV",
+    "mood": "eerie",
+    "intensity": 2,
+    "floorMin": -6,
+    "floorMax": -3,
+    "prereqs": [
+      "anc_arch_04"
+    ],
+    "paper": "ledger_page",
+    "length": "note",
+    "coords": {
+      "cx": 1,
+      "floor": -4,
+      "cz": 2,
+      "placement": "surface"
+    },
+    "text": "Hanging variants begin appearing reliably below minus three wherever iron chains still hang from ceiling joists. Look directly past their shoulders toward the corner lantern, and keep three lit sconces behind your retreat path. Why did the plaster above bay four never dry?",
+    "signature": "Archivist IV",
+    "secondReadMargin": "Rust streak across margin column B.",
+    "immutable": true
+  },
+  {
+    "id": "anc_arch_08",
+    "thread": "archive",
+    "voice": "Archivist IV",
+    "mood": "hint",
+    "intensity": 2,
+    "floorMin": -10,
+    "floorMax": -7,
+    "prereqs": [
+      "anc_arch_07"
+    ],
+    "paper": "burnt_edge",
+    "length": "one-liner",
+    "coords": {
+      "cx": -2,
+      "floor": -8,
+      "cz": -1,
+      "placement": "surface"
+    },
+    "text": "On flooded floors below minus five, wet boots broadcast across three open arches; crouch slowly through ankle water or draw what waits near the Well.",
+    "signature": "Archivist IV",
+    "secondReadMargin": "Damp water-ring around the ink stamp.",
+    "immutable": true
+  },
+  {
+    "id": "anc_arch_09",
+    "thread": "archive",
+    "voice": "Archivist IV",
+    "mood": "eerie",
+    "intensity": 1,
+    "floorMin": 7,
+    "floorMax": 10,
+    "prereqs": [
+      "anc_arch_05"
+    ],
+    "paper": "ledger_page",
+    "length": "note",
+    "coords": {
+      "cx": 1,
+      "floor": 8,
+      "cz": -2,
+      "placement": "surface"
+    },
+    "text": "Clock Floor seven exhibits sympathetic chimes whenever a visitor steps onto the landing between eleven and thirteen seconds past the minute. I timed three pendulums at once and noted a quarter-beat lag toward the Well shaft. Does the upper clock lead the library, or obey it?",
+    "signature": "Archivist IV",
+    "secondReadMargin": "Gear ratio scribbled in pencil: 13:12.",
+    "immutable": true
+  },
+  {
+    "id": "anc_arch_10",
+    "thread": "archive",
+    "voice": "Archivist IV",
+    "mood": "hint",
+    "intensity": 2,
+    "floorMin": -14,
+    "floorMax": -11,
+    "prereqs": [
+      "anc_arch_08"
+    ],
+    "paper": "burnt_edge",
+    "length": "note",
+    "coords": {
+      "cx": 0,
+      "floor": -13,
+      "cz": -2,
+      "placement": "surface"
+    },
+    "text": "On Burn floors, Horned shapes never step into steady candlelight; you only catch their outline when amber hearth-fire sits behind their ribs. Stand calm, check your wards, and avoid cracking a ward on a floor stronger than its tier. How many tallow sticks did you pack?",
+    "signature": "Archivist IV",
+    "secondReadMargin": "Charred corner stamped ARCHIVE-IV.",
+    "immutable": true
+  },
+  {
+    "id": "anc_arch_11",
+    "thread": "archive",
+    "voice": "Archivist IV",
+    "mood": "sad",
+    "intensity": 1,
+    "floorMin": 11,
+    "floorMax": 14,
+    "prereqs": [
+      "anc_arch_09"
+    ],
+    "paper": "ledger_page",
+    "length": "note",
+    "coords": {
+      "cx": -1,
+      "floor": 13,
+      "cz": -1,
+      "placement": "surface"
+    },
+    "text": "Archive Entry 44-B: I am leaving my last steel nib beside the fourteen-floor rail for Archivist V, if any clerk still carries ink past floor ten. Every echo room mimics an empty tearoom, yet only real chairs warm under a hand. Have the watchers blinked slower up here?",
+    "signature": "Archivist IV",
+    "secondReadMargin": "Ink bottle empty; brass nib bright.",
+    "immutable": true
+  },
+  {
+    "id": "anc_keep_06",
+    "thread": "archive",
+    "voice": "The Keeper",
+    "mood": "eerie",
+    "intensity": 0,
+    "floorMin": 2,
+    "floorMax": 4,
+    "prereqs": [
+      "anc_keep_02"
+    ],
+    "paper": "ledger_page",
+    "length": "note",
+    "coords": {
+      "cx": 2,
+      "floor": 3,
+      "cz": 0,
+      "placement": "surface"
+    },
+    "text": "Entry 249. Anchor leaves pinned along brass plates remain immune to erasure, blade, or tallow grease. A guest on stair three attempted to scratch out a confession concerning a red lantern and found the page dry and intact at dawn. What makes guests suppose ink forgets?",
+    "signature": "The Keeper",
+    "secondReadMargin": "Ledger column crossed cleanly in red.",
+    "immutable": true
+  },
+  {
+    "id": "anc_keep_07",
+    "thread": "archive",
+    "voice": "The Keeper",
+    "mood": "hint",
+    "intensity": 1,
+    "floorMin": -4,
+    "floorMax": -1,
+    "prereqs": [
+      "anc_keep_03"
+    ],
+    "paper": "ledger_page",
+    "length": "one-liner",
+    "coords": {
+      "cx": -2,
+      "floor": -2,
+      "cz": -2,
+      "placement": "surface"
+    },
+    "text": "Entry 274. Rewritten common volumes record twenty revisions before closing the shelf; any reader may summon back page one.",
+    "signature": "The Keeper",
+    "secondReadMargin": "Seal stamp: REVISION LOGGED.",
+    "immutable": true
+  },
+  {
+    "id": "anc_keep_08",
+    "thread": "archive",
+    "voice": "The Keeper",
+    "mood": "eerie",
+    "intensity": 2,
+    "floorMin": -8,
+    "floorMax": -5,
+    "prereqs": [
+      "anc_keep_04"
+    ],
+    "paper": "burnt_edge",
+    "length": "note",
+    "coords": {
+      "cx": 1,
+      "floor": -6,
+      "cz": 0,
+      "placement": "surface"
+    },
+    "text": "Entry 309. Seven scribes signed the threshold roster on night one; six receipts bear soot along the thumb edge. When the Seventh wrote no farewell name beside the lantern hearth, who held open the inner door?",
+    "signature": "The Keeper",
+    "secondReadMargin": "Missing line 7 left blank in ledger.",
+    "immutable": true
+  },
+  {
+    "id": "anc_keep_09",
+    "thread": "archive",
+    "voice": "The Keeper",
+    "mood": "eerie",
+    "intensity": 1,
+    "floorMin": 5,
+    "floorMax": 8,
+    "prereqs": [
+      "anc_keep_06"
+    ],
+    "paper": "ledger_page",
+    "length": "note",
+    "coords": {
+      "cx": -2,
+      "floor": 6,
+      "cz": 2,
+      "placement": "surface"
+    },
+    "text": "Entry 352. Three candles burned on upper landings despite all oil tins reading zero at inventory. Gifts carried from stranger hands restore ninety seconds of warmth to an existing blessing yet grant no fresh charm. Why do travelers light wax for names they never met?",
+    "signature": "The Keeper",
+    "secondReadMargin": "Tally mark: +90s logged.",
+    "immutable": true
+  },
+  {
+    "id": "anc_keep_10",
+    "thread": "archive",
+    "voice": "The Keeper",
+    "mood": "hint",
+    "intensity": 2,
+    "floorMin": -12,
+    "floorMax": -9,
+    "prereqs": [
+      "anc_keep_08"
+    ],
+    "paper": "ledger_page",
+    "length": "one-liner",
+    "coords": {
+      "cx": 2,
+      "floor": -11,
+      "cz": 1,
+      "placement": "surface"
+    },
+    "text": "Entry 388. The Brass Seal consumes its own warmth to cancel one apparition outright, leaving zero scar and zero ash behind.",
+    "signature": "The Keeper",
+    "secondReadMargin": "Brass impression still warm.",
+    "immutable": true
+  },
+  {
+    "id": "anc_keep_11",
+    "thread": "archive",
+    "voice": "The Keeper",
+    "mood": "eerie",
+    "intensity": 2,
+    "floorMin": 9,
+    "floorMax": 13,
+    "prereqs": [
+      "anc_keep_09"
+    ],
+    "paper": "ledger_page",
+    "length": "note",
+    "coords": {
+      "cx": 1,
+      "floor": 10,
+      "cz": 2,
+      "placement": "surface"
+    },
+    "text": "Entry 412. Pendulum halls on level seven strike thirteen at intervals chosen by the listener’s dread rather than sundial. Guests who answer an old draft at night are logged on the upper margin before dawn. Have you checked your own entry beside row zero?",
+    "signature": "The Keeper",
+    "secondReadMargin": "Page number ends in .13.",
+    "immutable": true
+  },
+  {
+    "id": "anc_keep_12",
+    "thread": "archive",
+    "voice": "The Keeper",
+    "mood": "sad",
+    "intensity": 2,
+    "floorMin": -14,
+    "floorMax": -13,
+    "prereqs": [
+      "anc_keep_10"
+    ],
+    "paper": "ledger_page",
+    "length": "page",
+    "coords": {
+      "cx": -1,
+      "floor": -14,
+      "cz": 0,
+      "placement": "surface"
+    },
+    "text": "Entry 499. Nothing here was constructed as punishment. A library built so no unfinished letter turns to ash cannot lock its outer gate while one reader refuses to sign the closing line. Will you fold the final ledger page shut, or open one fresh sheet?",
+    "signature": "The Keeper",
+    "secondReadMargin": "Ink still faintly damp at margin.",
+    "immutable": true
+  },
+  {
+    "id": "anc_tomas_06",
+    "thread": "faith",
+    "voice": "Brother Tomas",
+    "mood": "sad",
+    "intensity": 1,
+    "floorMin": -4,
+    "floorMax": -1,
+    "prereqs": [
+      "anc_tomas_02"
+    ],
+    "paper": "burnt_edge",
+    "length": "note",
+    "coords": {
+      "cx": 2,
+      "floor": -3,
+      "cz": 2,
+      "placement": "surface"
+    },
+    "text": "Mercy belongs to those who keep their sleeves tucked clear of tallow sparks. I carried the iron brazier down to stack three thinking a brighter hearth would chase out our doubts, and only scorched the oak rails deeper. Can prayer cool an ember that remembers the hand which struck it?",
+    "signature": "Brother Tomas",
+    "secondReadMargin": "Three grey cinders baked into fold.",
+    "immutable": true
+  },
+  {
+    "id": "anc_tomas_07",
+    "thread": "faith",
+    "voice": "Brother Tomas",
+    "mood": "eerie",
+    "intensity": 2,
+    "floorMin": -7,
+    "floorMax": -5,
+    "prereqs": [
+      "anc_tomas_04"
+    ],
+    "paper": "burnt_edge",
+    "length": "note",
+    "coords": {
+      "cx": -2,
+      "floor": -7,
+      "cz": 0,
+      "placement": "surface"
+    },
+    "text": "Remember the Burned Reading Room at floor minus seven: seven iron sconces stand cold around a lectern of cedar scarred to bone. When the horned outlines gather just behind the hearth flame, raise calm oil rather than running. Who else knelt here before the plaster cracked?",
+    "signature": "Brother Tomas",
+    "secondReadMargin": "Cross drawn in ash along back.",
+    "immutable": true
+  },
+  {
+    "id": "anc_tomas_08",
+    "thread": "faith",
+    "voice": "Brother Tomas",
+    "mood": "sad",
+    "intensity": 1,
+    "floorMin": 2,
+    "floorMax": 5,
+    "prereqs": [
+      "anc_tomas_01"
+    ],
+    "paper": "parchment",
+    "length": "one-liner",
+    "coords": {
+      "cx": 0,
+      "floor": 4,
+      "cz": 2,
+      "placement": "surface"
+    },
+    "text": "Every lamp we carry upstairs borrows its flame from a hearth we failed to guard below; do not despise the cold wax.",
+    "signature": "Brother Tomas",
+    "secondReadMargin": "Oil ring marks the upper corner.",
+    "immutable": true
+  },
+  {
+    "id": "anc_tomas_09",
+    "thread": "faith",
+    "voice": "Brother Tomas",
+    "mood": "eerie",
+    "intensity": 2,
+    "floorMin": -10,
+    "floorMax": -8,
+    "prereqs": [
+      "anc_tomas_07"
+    ],
+    "paper": "burnt_edge",
+    "length": "note",
+    "coords": {
+      "cx": 1,
+      "floor": -9,
+      "cz": -2,
+      "placement": "surface"
+    },
+    "text": "A wet-ink volume opens like a bruise in dry dark and eats consecrated oil faster than floodwater. Keep your fingers off black weeping margins while you hold my blessing, lest the glow vanish from your knuckles. Why do forbidden books smell of rain inside a furnace?",
+    "signature": "Brother Tomas",
+    "secondReadMargin": "Black ink bubble dried in corner.",
+    "immutable": true
+  },
+  {
+    "id": "anc_tomas_10",
+    "thread": "faith",
+    "voice": "Brother Tomas",
+    "mood": "warm",
+    "intensity": 1,
+    "floorMin": 6,
+    "floorMax": 10,
+    "prereqs": [
+      "anc_tomas_08"
+    ],
+    "paper": "parchment",
+    "length": "note",
+    "coords": {
+      "cx": -1,
+      "floor": 7,
+      "cz": -1,
+      "placement": "surface"
+    },
+    "text": "Forgiveness does not arrive like thunder; it tastes like warm bread after a week of dry cellar salt. I hung my bruised tin lamp on the upper landing hook so tired scribes might borrow light without shame. Will you pass one lit taper across the stair?",
+    "signature": "Brother Tomas",
+    "secondReadMargin": "Clove oil scent on parchment.",
+    "immutable": true
+  },
+  {
+    "id": "anc_tomas_11",
+    "thread": "faith",
+    "voice": "Brother Tomas",
+    "mood": "sad",
+    "intensity": 2,
+    "floorMin": -14,
+    "floorMax": -11,
+    "prereqs": [
+      "anc_tomas_09"
+    ],
+    "paper": "burnt_edge",
+    "length": "page",
+    "coords": {
+      "cx": -2,
+      "floor": -12,
+      "cz": 2,
+      "placement": "surface"
+    },
+    "text": "Lord of the unsent folio, weigh not the spilled oil on floor zero against the trembling hand that carried it down to save two chests of parish records. When the fire climbed the east beam, I stood frozen by the brass latch instead of shouting M.’s name. Can guilt be set down on a shelf and left there?",
+    "signature": "Brother Tomas",
+    "secondReadMargin": "Edge charred cleanly through corner.",
+    "immutable": true
+  },
+  {
+    "id": "anc_tomas_12",
+    "thread": "faith",
+    "voice": "Brother Tomas",
+    "mood": "warm",
+    "intensity": 2,
+    "floorMin": 11,
+    "floorMax": 14,
+    "prereqs": [
+      "anc_tomas_10"
+    ],
+    "paper": "parchment",
+    "length": "note",
+    "coords": {
+      "cx": 2,
+      "floor": 12,
+      "cz": 0,
+      "placement": "floating"
+    },
+    "text": "In the mirror-dome above thirteen, smoke rises thin as church incense and stings no traveler’s throat. Keep the consecrated tin within reach, yet walk gentler than I ever walked among cold stacks. Amen to every quiet step.",
+    "signature": "Brother Tomas",
+    "secondReadMargin": "White candle wax seals the fold.",
+    "immutable": true
+  },
+  {
+    "id": "anc_wand_06",
+    "thread": "general",
+    "voice": "A Wanderer",
+    "mood": "hint",
+    "intensity": 1,
+    "floorMin": 2,
+    "floorMax": 5,
+    "prereqs": [
+      "anc_wand_02"
+    ],
+    "paper": "torn_corner",
+    "length": "one-liner",
+    "coords": {
+      "cx": 1,
+      "floor": 3,
+      "cz": -1,
+      "placement": "surface"
+    },
+    "text": "Rule four of stairwell travel: Never jump from a high ramp onto oak boards while three shelves below sit unlit; hard boots wake every sleeper.",
+    "signature": "A Wanderer",
+    "secondReadMargin": "Torn corner shows stair diagram.",
+    "immutable": true
+  },
+  {
+    "id": "anc_wand_07",
+    "thread": "general",
+    "voice": "A Wanderer",
+    "mood": "eerie",
+    "intensity": 1,
+    "floorMin": -5,
+    "floorMax": -2,
+    "prereqs": [
+      "anc_wand_03"
+    ],
+    "paper": "receipt",
+    "length": "note",
+    "coords": {
+      "cx": -2,
+      "floor": -4,
+      "cz": -1,
+      "placement": "surface"
+    },
+    "text": "Met ten eyes hovering at chest height past arch three last Tuesday. Kept my boots glued to the rug and counted to nine slow, letting my glow brush the first eyelid until both halves blinked shut. Why do rookies always bolt backward into cold corners?",
+    "signature": "A Wanderer",
+    "secondReadMargin": "Nine hash marks chalked on back.",
+    "immutable": true
+  },
+  {
+    "id": "anc_wand_08",
+    "thread": "general",
+    "voice": "A Wanderer",
+    "mood": "hint",
+    "intensity": 2,
+    "floorMin": -9,
+    "floorMax": -6,
+    "prereqs": [
+      "anc_wand_07"
+    ],
+    "paper": "torn_corner",
+    "length": "note",
+    "coords": {
+      "cx": 2,
+      "floor": -8,
+      "cz": 2,
+      "placement": "surface"
+    },
+    "text": "Carry a spare chalk lump for The Well balustrade. Around coordinate (2, -7, 0) the shaft opens two galleries wide, letting you spot sconces burning across three ceilings up and down. Watch your heel beside gaps where iron rails rusted short.",
+    "signature": "A Wanderer",
+    "secondReadMargin": "Note scribbled sideways: HOLD E AT SCONCE.",
+    "immutable": true
+  },
+  {
+    "id": "anc_wand_09",
+    "thread": "general",
+    "voice": "A Wanderer",
+    "mood": "funny",
+    "intensity": 0,
+    "floorMin": 6,
+    "floorMax": 9,
+    "prereqs": [
+      "anc_wand_05"
+    ],
+    "paper": "receipt",
+    "length": "one-liner",
+    "coords": {
+      "cx": -1,
+      "floor": 7,
+      "cz": 1,
+      "placement": "surface"
+    },
+    "text": "Dropped a brass thimble down The Well to time the echo; either the bottom sits around minus ninety or somebody caught it cleanly on floor minus four.",
+    "signature": "A Wanderer",
+    "secondReadMargin": "Smudge of blue tailor chalk.",
+    "immutable": true
+  },
+  {
+    "id": "anc_wand_10",
+    "thread": "general",
+    "voice": "A Wanderer",
+    "mood": "hint",
+    "intensity": 2,
+    "floorMin": -13,
+    "floorMax": -10,
+    "prereqs": [
+      "anc_wand_08"
+    ],
+    "paper": "burnt_edge",
+    "length": "note",
+    "coords": {
+      "cx": 0,
+      "floor": -11,
+      "cz": 2,
+      "placement": "surface"
+    },
+    "text": "Sprinting past Watchers burns my charm straight off your cuff—respect the rule of stillness and let eye-shine blink itself dark before stepping past. Down where cinders float sideways, steady knees keep you taller than panic.",
+    "signature": "A Wanderer",
+    "secondReadMargin": "Chalk print of three clean lines.",
+    "immutable": true
+  },
+  {
+    "id": "anc_wand_11",
+    "thread": "general",
+    "voice": "A Wanderer",
+    "mood": "warm",
+    "intensity": 1,
+    "floorMin": 10,
+    "floorMax": 14,
+    "prereqs": [
+      "anc_wand_09"
+    ],
+    "paper": "torn_corner",
+    "length": "note",
+    "coords": {
+      "cx": 1,
+      "floor": 12,
+      "cz": -2,
+      "placement": "surface"
+    },
+    "text": "Made it up past thirteen with two dry matches left and half a peppermint tin Pell dropped around two. Any reader who keeps calm breath, shares warmth on passing sconces, and refuses Binder bargains has earned the high air. What corner are you heading toward next?",
+    "signature": "A Wanderer",
+    "secondReadMargin": "Boot arrow pointing +Y.",
+    "immutable": true
+  },
+  {
+    "id": "anc_pell_05",
+    "thread": "friendship",
+    "voice": "Pell",
+    "mood": "funny",
+    "intensity": 0,
+    "floorMin": 1,
+    "floorMax": 4,
+    "prereqs": [
+      "anc_pell_02"
+    ],
+    "paper": "receipt",
+    "length": "note",
+    "coords": {
+      "cx": 0,
+      "floor": 3,
+      "cz": -1,
+      "placement": "surface"
+    },
+    "text": "Notice to Odo and all solemn clerks: whoever alphabetized shelf 19 by shoe size owes me six salted biscuits and an apology. Also a teacup blinked at me twice near row four before turning back into a perfectly dull saucer. Did you leave your blue spectacles on the balustrade again?",
+    "signature": "Pell",
+    "secondReadMargin": "P.S. Look under tea cosy for tin spoon.",
+    "immutable": true
+  },
+  {
+    "id": "anc_pell_06",
+    "thread": "friendship",
+    "voice": "Pell",
+    "mood": "warm",
+    "intensity": 1,
+    "floorMin": -4,
+    "floorMax": -1,
+    "prereqs": [
+      "anc_pell_03"
+    ],
+    "paper": "receipt",
+    "length": "note",
+    "coords": {
+      "cx": -2,
+      "floor": -2,
+      "cz": 2,
+      "placement": "surface"
+    },
+    "text": "Odo swore blind the lower stairs smell of damp wool, though half of it was his wet coat drying over the radiator grate. Even when sconces dim out down here, finding his crooked punctuation in the margin makes the stone ceiling feel two feet higher. Have you spotted a grey scarf near the west railing?",
+    "signature": "Pell",
+    "secondReadMargin": "Mustard spot neatly labeled \"NOT INK\".",
+    "immutable": true
+  },
+  {
+    "id": "anc_pell_07",
+    "thread": "friendship",
+    "voice": "Pell",
+    "mood": "eerie",
+    "intensity": 1,
+    "floorMin": -8,
+    "floorMax": -5,
+    "prereqs": [
+      "anc_pell_06"
+    ],
+    "paper": "torn_corner",
+    "length": "one-liner",
+    "coords": {
+      "cx": 1,
+      "floor": -6,
+      "cz": 1,
+      "placement": "surface"
+    },
+    "text": "Just saw a Still Reader wearing my missing spectacles upside down; decided he needed reading lessons more than I needed clear print.",
+    "signature": "Pell",
+    "secondReadMargin": "Marginal sketch of crooked nosepiece.",
+    "immutable": true
+  },
+  {
+    "id": "anc_pell_08",
+    "thread": "friendship",
+    "voice": "Pell",
+    "mood": "funny",
+    "intensity": 0,
+    "floorMin": 5,
+    "floorMax": 8,
+    "prereqs": [
+      "anc_pell_04"
+    ],
+    "paper": "receipt",
+    "length": "note",
+    "coords": {
+      "cx": 2,
+      "floor": 6,
+      "cz": -2,
+      "placement": "surface"
+    },
+    "text": "Grand Scientific Discovery No. 12: whispering polite limericks near an echo room neither raises dread nor wakes librarians, though three chairs politely nudged closer to hear the rhyme. Odo refuses to verify this in writing.",
+    "signature": "Pell",
+    "secondReadMargin": "Signed Pell, Honorary Tea Inspector.",
+    "immutable": true
+  },
+  {
+    "id": "anc_pell_09",
+    "thread": "friendship",
+    "voice": "Pell",
+    "mood": "warm",
+    "intensity": 2,
+    "floorMin": -12,
+    "floorMax": -9,
+    "prereqs": [
+      "anc_pell_07"
+    ],
+    "paper": "burnt_edge",
+    "length": "note",
+    "coords": {
+      "cx": -1,
+      "floor": -10,
+      "cz": -2,
+      "placement": "surface"
+    },
+    "text": "Never mind the jokes on top lines—Odo stayed behind at arch six so my lantern could clear the falling timber, and I promised I would leave tea-stained crumbs back up to floor zero. If you meet him near minus eight, tell him I kept half the peppermint tin dry. Who gave me a charm that laughs off ghosts anyway?",
+    "signature": "Pell",
+    "secondReadMargin": "Edge folded over a dry mint leaf.",
+    "immutable": true
+  },
+  {
+    "id": "anc_pell_10",
+    "thread": "friendship",
+    "voice": "Pell",
+    "mood": "funny",
+    "intensity": 1,
+    "floorMin": 9,
+    "floorMax": 13,
+    "prereqs": [
+      "anc_pell_08"
+    ],
+    "paper": "receipt",
+    "length": "note",
+    "coords": {
+      "cx": 0,
+      "floor": 11,
+      "cz": 2,
+      "placement": "surface"
+    },
+    "text": "Checked floor thirteen clockworks for tea kettle brackets; none found, twelve bells loud, one bell downright theatrical. Leaving this note balanced upright on the shelf so Odo notices it first and complains about balance.",
+    "signature": "Pell",
+    "secondReadMargin": "Drawn teacup steaming upside down.",
+    "immutable": true
+  },
+  {
+    "id": "anc_odo_04",
+    "thread": "friendship",
+    "voice": "Odo",
+    "mood": "funny",
+    "intensity": 0,
+    "floorMin": 0,
+    "floorMax": 3,
+    "prereqs": [
+      "anc_odo_01"
+    ],
+    "paper": "ledger_page",
+    "length": "note",
+    "coords": {
+      "cx": 2,
+      "floor": 2,
+      "cz": 1,
+      "placement": "surface"
+    },
+    "text": "Correction to Pell’s wild bulletin: shelf 19 was filed by folio spine height, a respectable nineteenth-century compromise, and not by boots. Further, his scarf sits folded beside the south teapot where he dropped it mid-anecdote. Why must comedy require seventeen mislaid objects?",
+    "signature": "Odo",
+    "secondReadMargin": "Neatly boxed comma in ink margin.",
+    "immutable": true
+  },
+  {
+    "id": "anc_odo_05",
+    "thread": "friendship",
+    "voice": "Odo",
+    "mood": "warm",
+    "intensity": 1,
+    "floorMin": -5,
+    "floorMax": -2,
+    "prereqs": [
+      "anc_odo_02"
+    ],
+    "paper": "ledger_page",
+    "length": "note",
+    "coords": {
+      "cx": 1,
+      "floor": -3,
+      "cz": -2,
+      "placement": "surface"
+    },
+    "text": "When Pell joked that our ward charm could make a cold hanger snort instead of strike, I thought his nerves had finally cooked—until last night by the arch when three rattling chains tied themselves into a tidy bow and wandered off. Did he really bribe a sprite with a dried biscuit?",
+    "signature": "Odo",
+    "secondReadMargin": "Footnote: Ward held despite absurd grin.",
+    "immutable": true
+  },
+  {
+    "id": "anc_odo_06",
+    "thread": "friendship",
+    "voice": "Odo",
+    "mood": "sad",
+    "intensity": 1,
+    "floorMin": -9,
+    "floorMax": -6,
+    "prereqs": [
+      "anc_odo_05"
+    ],
+    "paper": "torn_corner",
+    "length": "note",
+    "coords": {
+      "cx": -2,
+      "floor": -7,
+      "cz": -2,
+      "placement": "surface"
+    },
+    "text": "Told Pell to run ahead up the spiral while I wedged the iron bolt behind stack six; only realized afterward that the bolt slid cleanly shut from neither side. If any reader passes with warm wax, carry word up that my grammar notes remain intact beside desk four. Which landing kept dry oil?",
+    "signature": "Odo",
+    "secondReadMargin": "Ink neat despite trembling corner strokes.",
+    "immutable": true
+  },
+  {
+    "id": "anc_odo_07",
+    "thread": "friendship",
+    "voice": "Odo",
+    "mood": "hint",
+    "intensity": 0,
+    "floorMin": 4,
+    "floorMax": 7,
+    "prereqs": [
+      "anc_odo_03"
+    ],
+    "paper": "ledger_page",
+    "length": "one-liner",
+    "coords": {
+      "cx": -1,
+      "floor": 5,
+      "cz": 2,
+      "placement": "surface"
+    },
+    "text": "Always place gift candles beside existing charms on quiet tables; stray wax lights no dark hallway alone.",
+    "signature": "Odo",
+    "secondReadMargin": "Underlined neatly with brass ruler.",
+    "immutable": true
+  },
+  {
+    "id": "anc_odo_08",
+    "thread": "friendship",
+    "voice": "Odo",
+    "mood": "warm",
+    "intensity": 1,
+    "floorMin": 8,
+    "floorMax": 12,
+    "prereqs": [
+      "anc_odo_07"
+    ],
+    "paper": "parchment",
+    "length": "note",
+    "coords": {
+      "cx": 2,
+      "floor": 10,
+      "cz": -1,
+      "placement": "surface"
+    },
+    "text": "Found Pell’s peppermint tin balanced precisely on a ceiling tie-beam nine floors up; either gravity misbehaved or my friend learned to climb ladders quietly at forty. Leaving three dry pages for his awful jokes. Where did he hide the saucer?",
+    "signature": "Odo",
+    "secondReadMargin": "Neat square bookmark fold.",
+    "immutable": true
+  },
+  {
+    "id": "anc_odo_09",
+    "thread": "friendship",
+    "voice": "Odo",
+    "mood": "warm",
+    "intensity": 2,
+    "floorMin": -13,
+    "floorMax": -10,
+    "prereqs": [
+      "anc_odo_06"
+    ],
+    "paper": "burnt_edge",
+    "length": "note",
+    "coords": {
+      "cx": 1,
+      "floor": -11,
+      "cz": 2,
+      "placement": "surface"
+    },
+    "text": "Even when soot rains down from floor ten, one crooked joke carved in a bench leg reminds a clerk he possesses knees, elbows, and somewhere better to be by supper. Keep our charm clipped beside your wick. Care for a slightly singed peppermint?",
+    "signature": "Odo",
+    "secondReadMargin": "Signed Odo, Chief Custodian of Commas.",
+    "immutable": true
+  },
+  {
+    "id": "anc_marg_04",
+    "thread": "general",
+    "voice": "The Margin Writer",
+    "mood": "funny",
+    "intensity": 0,
+    "floorMin": 2,
+    "floorMax": 5,
+    "prereqs": [
+      "anc_marg_01"
+    ],
+    "paper": "torn_corner",
+    "length": "one-liner",
+    "coords": {
+      "cx": -2,
+      "floor": 3,
+      "cz": -2,
+      "placement": "surface"
+    },
+    "text": "Margin gloss, p. 412: Author claims silence calms the soul; author clearly never heard a mahogany bookcase sigh in three-part harmony.",
+    "signature": "The Margin Writer",
+    "secondReadMargin": "Microscopic smiley drawn inside \"O\".",
+    "immutable": true
+  },
+  {
+    "id": "anc_marg_05",
+    "thread": "general",
+    "voice": "The Margin Writer",
+    "mood": "eerie",
+    "intensity": 1,
+    "floorMin": -6,
+    "floorMax": -3,
+    "prereqs": [
+      "anc_marg_02"
+    ],
+    "paper": "receipt",
+    "length": "note",
+    "coords": {
+      "cx": 2,
+      "floor": -4,
+      "cz": 0,
+      "placement": "surface"
+    },
+    "text": "Footnote to an earnest confession found under dust jacket nine: Notice how nobody in these stacks ever mentions owning a front door key? Half of us entered through a draft and simply sat down to finish one paragraph before lunch.",
+    "signature": "The Margin Writer",
+    "secondReadMargin": "Arrow pointing straight through page.",
+    "immutable": true
+  },
+  {
+    "id": "anc_marg_06",
+    "thread": "general",
+    "voice": "The Margin Writer",
+    "mood": "funny",
+    "intensity": 1,
+    "floorMin": -10,
+    "floorMax": -7,
+    "prereqs": [
+      "anc_marg_05"
+    ],
+    "paper": "burnt_edge",
+    "length": "one-liner",
+    "coords": {
+      "cx": -1,
+      "floor": -8,
+      "cz": 1,
+      "placement": "surface"
+    },
+    "text": "Addendum: Binder bargains charge 100% compound interest in brass latches; recommend paying with stale library fines instead.",
+    "signature": "The Margin Writer",
+    "secondReadMargin": "Wry exclamation in red pencil.",
+    "immutable": true
+  },
+  {
+    "id": "anc_marg_07",
+    "thread": "general",
+    "voice": "The Margin Writer",
+    "mood": "eerie",
+    "intensity": 1,
+    "floorMin": 6,
+    "floorMax": 9,
+    "prereqs": [
+      "anc_marg_04"
+    ],
+    "paper": "ledger_page",
+    "length": "note",
+    "coords": {
+      "cx": 0,
+      "floor": 8,
+      "cz": -2,
+      "placement": "surface"
+    },
+    "text": "Observed two echo chairs on floor seven spin three degrees toward the center shaft simultaneously while nobody sat inside the room. Either the floorboards tilt west or furniture gossips behind our backs. Would you trust an armchair that faces the stairs?",
+    "signature": "The Margin Writer",
+    "secondReadMargin": "Small chair diagram rotated 3 deg.",
+    "immutable": true
+  },
+  {
+    "id": "anc_marg_08",
+    "thread": "general",
+    "voice": "The Margin Writer",
+    "mood": "hint",
+    "intensity": 1,
+    "floorMin": -14,
+    "floorMax": -11,
+    "prereqs": [
+      "anc_marg_06"
+    ],
+    "paper": "burnt_edge",
+    "length": "note",
+    "coords": {
+      "cx": 2,
+      "floor": -12,
+      "cz": -2,
+      "placement": "surface"
+    },
+    "text": "Critical marginalia for deep travelers: Never trade an anchor memory for a shortcut, and remember dark soot stains turn back to crisp cream paper on floor plus thirteen. Why do gloomy poets always store truth in basements?",
+    "signature": "The Margin Writer",
+    "secondReadMargin": "Circled three times in faint ink.",
+    "immutable": true
+  },
+  {
+    "id": "anc_marg_09",
+    "thread": "general",
+    "voice": "The Margin Writer",
+    "mood": "funny",
+    "intensity": 0,
+    "floorMin": 10,
+    "floorMax": 14,
+    "prereqs": [
+      "anc_marg_07"
+    ],
+    "paper": "parchment",
+    "length": "one-liner",
+    "coords": {
+      "cx": -2,
+      "floor": 12,
+      "cz": 1,
+      "placement": "surface"
+    },
+    "text": "Final colophon: If you reached fourteen expecting quiet angels, kindly explain who forgot to oil the ceiling chimes.",
+    "signature": "The Margin Writer",
+    "secondReadMargin": "Nib wiped cleanly at page foot.",
+    "immutable": true
+  },
+  {
+    "id": "anc_ines_05",
+    "thread": "family",
+    "voice": "Ines",
+    "mood": "warm",
+    "intensity": 0,
+    "floorMin": 1,
+    "floorMax": 4,
+    "prereqs": [
+      "anc_ines_02"
+    ],
+    "paper": "lined_child",
+    "length": "note",
+    "coords": {
+      "cx": 0,
+      "floor": 2,
+      "cz": -2,
+      "placement": "surface"
+    },
+    "text": "Wren sweetheart, if the tall brass steps twist twice around the clock, always count the third landing knob with your wool glove on so the cold never stings your thumb. I hung one peach silk ribbon on the balustrade just above floor three where wind smells like sweet clover. Can you see my chalk bird on the arch?",
+    "signature": "Ines",
+    "secondReadMargin": "Tiny bird outline along blue margin.",
+    "immutable": true
+  },
+  {
+    "id": "anc_ines_06",
+    "thread": "family",
+    "voice": "Ines",
+    "mood": "sad",
+    "intensity": 1,
+    "floorMin": -4,
+    "floorMax": -1,
+    "prereqs": [
+      "anc_ines_01"
+    ],
+    "paper": "lined_child",
+    "length": "note",
+    "coords": {
+      "cx": 1,
+      "floor": -3,
+      "cz": 1,
+      "placement": "surface"
+    },
+    "text": "Went down two flights looking for the green tin train you dropped between rows, though every shelf below minus one shifts back to winter ink before I reach it. Wait on floor three beside the warm window while Mama sorts the tall ladders. Did the kind lady in amber wax give you one dry peppermint?",
+    "signature": "Ines",
+    "secondReadMargin": "Folded around a pressed clover leaf.",
+    "immutable": true
+  },
+  {
+    "id": "anc_ines_07",
+    "thread": "family",
+    "voice": "Ines",
+    "mood": "warm",
+    "intensity": 1,
+    "floorMin": 4,
+    "floorMax": 7,
+    "prereqs": [
+      "anc_ines_05"
+    ],
+    "paper": "parchment",
+    "length": "note",
+    "coords": {
+      "cx": -2,
+      "floor": 5,
+      "cz": 2,
+      "placement": "floating"
+    },
+    "text": "Hear how clear the chimes ring up here, little bird? Every floor above zero grows warmer like an attic after July rain, and none of those long shadows dare climb past bright plaster without blinking first. Keep both laces double-knotted and wait beside the clock.",
+    "signature": "Ines",
+    "secondReadMargin": "Ribbon end neatly singed not to fray.",
+    "immutable": true
+  },
+  {
+    "id": "anc_ines_08",
+    "thread": "family",
+    "voice": "Ines",
+    "mood": "eerie",
+    "intensity": 2,
+    "floorMin": -8,
+    "floorMax": -5,
+    "prereqs": [
+      "anc_ines_06"
+    ],
+    "paper": "burnt_edge",
+    "length": "note",
+    "coords": {
+      "cx": 0,
+      "floor": -6,
+      "cz": 2,
+      "placement": "surface"
+    },
+    "text": "A clerk in velvet sleeves promised an elevator down to the coatroom if I signed one slip without reading line four. Thank goodness I remembered your drawing of a spider’s parlor and walked back upstairs on sore ankles instead. What made his smile look painted onto porcelain?",
+    "signature": "Ines",
+    "secondReadMargin": "Red velvet thread stuck to wax drop.",
+    "immutable": true
+  },
+  {
+    "id": "anc_ines_09",
+    "thread": "family",
+    "voice": "Ines",
+    "mood": "warm",
+    "intensity": 1,
+    "floorMin": 8,
+    "floorMax": 12,
+    "prereqs": [
+      "anc_ines_07"
+    ],
+    "paper": "lined_child",
+    "length": "note",
+    "coords": {
+      "cx": 2,
+      "floor": 9,
+      "cz": -2,
+      "placement": "surface"
+    },
+    "text": "Eight flights climbed and my coat pocket still holds two warm chestnuts and your small wooden flute. Leave me three chalk ticks on whichever desk sits sunny today so I follow the right north arch. Will you share one song if the ceiling stops ticking?",
+    "signature": "Ines",
+    "secondReadMargin": "Chestnut leaf vein pressed into sheet.",
+    "immutable": true
+  },
+  {
+    "id": "anc_ines_10",
+    "thread": "family",
+    "voice": "Ines",
+    "mood": "warm",
+    "intensity": 2,
+    "floorMin": 12,
+    "floorMax": 14,
+    "prereqs": [
+      "anc_ines_09"
+    ],
+    "paper": "parchment",
+    "length": "page",
+    "coords": {
+      "cx": -1,
+      "floor": 14,
+      "cz": 1,
+      "placement": "floating"
+    },
+    "text": "Up in the brightest dome of all, every lost paper floats like milkweed over brass bowls until the right palm closes over it. I caught your torn paper crown gliding under arch two and saved it beside a warm taper. Come hold my sleeve whenever you finish counting steps.",
+    "signature": "Ines",
+    "secondReadMargin": "Signed Mama — ribbon tied to corner.",
+    "immutable": true
+  },
+  {
+    "id": "anc_wren_03",
+    "thread": "family",
+    "voice": "Wren",
+    "mood": "warm",
+    "intensity": 0,
+    "floorMin": 1,
+    "floorMax": 4,
+    "prereqs": [
+      "anc_wren_01"
+    ],
+    "paper": "lined_child",
+    "length": "note",
+    "coords": {
+      "cx": -1,
+      "floor": 3,
+      "cz": 2,
+      "placement": "surface"
+    },
+    "text": "Mama I counted eleven brass lions on the carpet rail and only two looked sleepy. A nice quiet woman with warm hands helped retie my red bootlace when my candle went puff in the draft. Are we allowed to touch the spinning globe upstairs?",
+    "signature": "Wren",
+    "secondReadMargin": "Crayon sun in top right margin.",
+    "immutable": true
+  },
+  {
+    "id": "anc_wren_04",
+    "thread": "family",
+    "voice": "Wren",
+    "mood": "funny",
+    "intensity": 0,
+    "floorMin": 4,
+    "floorMax": 7,
+    "prereqs": [
+      "anc_wren_02"
+    ],
+    "paper": "lined_child",
+    "length": "one-liner",
+    "coords": {
+      "cx": 2,
+      "floor": 5,
+      "cz": -1,
+      "placement": "surface"
+    },
+    "text": "Found two ribbons tied on bench seven plus one biscuit crumb too stale even for pigeons—Pell says it belongs to science.",
+    "signature": "Wren",
+    "secondReadMargin": "Stick drawing of tall hat & cat.",
+    "immutable": true
+  },
+  {
+    "id": "anc_wren_05",
+    "thread": "family",
+    "voice": "Wren",
+    "mood": "eerie",
+    "intensity": 1,
+    "floorMin": -2,
+    "floorMax": 0,
+    "prereqs": [
+      "anc_wren_03"
+    ],
+    "paper": "lined_child",
+    "length": "note",
+    "coords": {
+      "cx": 2,
+      "floor": -1,
+      "cz": 0,
+      "placement": "surface"
+    },
+    "text": "Peeked one landing below zero just to wave at echoes, and my shoe squeaked so loud an armchair slid two inches sideways all by itself. Ran straight back up to amber air without breathing once! Do chairs get scared of children too?",
+    "signature": "Wren",
+    "secondReadMargin": "Smudged chalk handprint corner.",
+    "immutable": true
+  },
+  {
+    "id": "anc_wren_06",
+    "thread": "family",
+    "voice": "Wren",
+    "mood": "warm",
+    "intensity": 1,
+    "floorMin": 7,
+    "floorMax": 10,
+    "prereqs": [
+      "anc_wren_04"
+    ],
+    "paper": "lined_child",
+    "length": "note",
+    "coords": {
+      "cx": 1,
+      "floor": 9,
+      "cz": 1,
+      "placement": "surface"
+    },
+    "text": "Picked a dry maple star off the windowsill on floor eight and tucked it inside book forty for Mama to find later. The tall man with a pocket watch told me the stairs never end unless someone closes a cover gently. Should I whistle three notes so you hear me?",
+    "signature": "Wren",
+    "secondReadMargin": "Pressed maple leaf corner.",
+    "immutable": true
+  },
+  {
+    "id": "anc_wren_07",
+    "thread": "family",
+    "voice": "Wren",
+    "mood": "warm",
+    "intensity": 1,
+    "floorMin": 10,
+    "floorMax": 13,
+    "prereqs": [
+      "anc_wren_06"
+    ],
+    "paper": "parchment",
+    "length": "one-liner",
+    "coords": {
+      "cx": -2,
+      "floor": 11,
+      "cz": -1,
+      "placement": "surface"
+    },
+    "text": "Saw your peach scarf floating past arch thirteen, Mama—running up fast with my tin lantern!",
+    "signature": "Wren",
+    "secondReadMargin": "Happy jumping figure drawn near seam.",
+    "immutable": true
+  },
+  {
+    "id": "anc_wren_08",
+    "thread": "family",
+    "voice": "Wren",
+    "mood": "warm",
+    "intensity": 2,
+    "floorMin": 13,
+    "floorMax": 14,
+    "prereqs": [
+      "anc_wren_07"
+    ],
+    "paper": "lined_child",
+    "length": "note",
+    "coords": {
+      "cx": 1,
+      "floor": 14,
+      "cz": -2,
+      "placement": "floating"
+    },
+    "text": "Found you! Look at how all the blank letters spin above the center table like paper lanterns before supper. Even if the Keeper keeps our old drawings in boxes, we do not have to climb down to the smoky cellar again. Shall we leave one bright chalk bird for the next lost visitor?",
+    "signature": "Wren",
+    "secondReadMargin": "Two handprints side by side in chalk.",
+    "immutable": true
+  },
+  {
+    "id": "anc_n_05",
+    "thread": "grief",
+    "voice": "N.",
+    "mood": "sad",
+    "intensity": 1,
+    "floorMin": 1,
+    "floorMax": 4,
+    "prereqs": [
+      "anc_n_01"
+    ],
+    "paper": "parchment",
+    "length": "note",
+    "coords": {
+      "cx": -2,
+      "floor": 2,
+      "cz": -1,
+      "placement": "surface"
+    },
+    "text": "I swept stone dust from the plum armchair every morning at nine until I noticed no dust settled there at all—only the hollow cushion kept yesterday’s chill. Leaving a clean saucer beside the arm helps the gallery look less abandoned to passing strangers. Why do cold rooms remember posture longer than warmth?",
+    "signature": "N.",
+    "secondReadMargin": "Teacup ring dry and faint.",
+    "immutable": true
+  },
+  {
+    "id": "anc_n_06",
+    "thread": "grief",
+    "voice": "N.",
+    "mood": "sad",
+    "intensity": 1,
+    "floorMin": -4,
+    "floorMax": -1,
+    "prereqs": [
+      "anc_n_02"
+    ],
+    "paper": "torn_corner",
+    "length": "one-liner",
+    "coords": {
+      "cx": -1,
+      "floor": -3,
+      "cz": -1,
+      "placement": "surface"
+    },
+    "text": "Folded the grey shawl three times across the back rail and stepped away before the candle could show anyone weeping in empty light.",
+    "signature": "N.",
+    "secondReadMargin": "Single salt stain beside signature.",
+    "immutable": true
+  },
+  {
+    "id": "anc_n_07",
+    "thread": "grief",
+    "voice": "N.",
+    "mood": "eerie",
+    "intensity": 2,
+    "floorMin": -8,
+    "floorMax": -5,
+    "prereqs": [
+      "anc_n_03"
+    ],
+    "paper": "burnt_edge",
+    "length": "note",
+    "coords": {
+      "cx": 2,
+      "floor": -6,
+      "cz": 1,
+      "placement": "surface"
+    },
+    "text": "Last night someone sat in my empty plum chair just outside candle reach; I heard wool crease softly and caught cedar smoke, yet when I raised the flame only cold velvet faced the south shelf. If a chair answers grief with posture, who waits behind the arm?",
+    "signature": "N.",
+    "secondReadMargin": "Velvet thread caught in wax edge.",
+    "immutable": true
+  },
+  {
+    "id": "anc_n_08",
+    "thread": "grief",
+    "voice": "N.",
+    "mood": "sad",
+    "intensity": 1,
+    "floorMin": 5,
+    "floorMax": 9,
+    "prereqs": [
+      "anc_n_05"
+    ],
+    "paper": "parchment",
+    "length": "note",
+    "coords": {
+      "cx": 1,
+      "floor": 7,
+      "cz": -1,
+      "placement": "surface"
+    },
+    "text": "Carried one fresh cup of chamomile two miles upward hoping clear dormer sun might warm its rim, though memory weighs heavier than pewter past floor six. Setting down the saucer leaves my hands empty enough to steady a wavering lamp. Does sorrow end at a landing, or simply change ink?",
+    "signature": "N.",
+    "secondReadMargin": "Chamomile petal pressed inside fold.",
+    "immutable": true
+  },
+  {
+    "id": "anc_n_09",
+    "thread": "grief",
+    "voice": "N.",
+    "mood": "sad",
+    "intensity": 2,
+    "floorMin": -13,
+    "floorMax": -9,
+    "prereqs": [
+      "anc_n_07"
+    ],
+    "paper": "burnt_edge",
+    "length": "note",
+    "coords": {
+      "cx": -2,
+      "floor": -11,
+      "cz": 0,
+      "placement": "surface"
+    },
+    "text": "Down where soot coats every chair rail equally, grief stops looking noble and begins looking like stubbornness with wet boots. Keeping a seat frozen for someone who stepped into ash keeps neither of us warm. Tonight I leave the shawl unknotted on the peg.",
+    "signature": "N.",
+    "secondReadMargin": "Ash brushed halfway clean.",
+    "immutable": true
+  },
+  {
+    "id": "anc_n_10",
+    "thread": "grief",
+    "voice": "N.",
+    "mood": "warm",
+    "intensity": 1,
+    "floorMin": 10,
+    "floorMax": 14,
+    "prereqs": [
+      "anc_n_08"
+    ],
+    "paper": "parchment",
+    "length": "note",
+    "coords": {
+      "cx": 0,
+      "floor": 12,
+      "cz": 1,
+      "placement": "surface"
+    },
+    "text": "Let another traveler sit beside the window today; tea tastes sweeter shared across warm timber than preserved cold behind locked glass. My blessing remains stitched inside the chair cuff for whoever rests patiently in the quiet dark. Will you pour two cups when morning reaches floor zero?",
+    "signature": "N.",
+    "secondReadMargin": "Plum silk knot tied neatly.",
+    "immutable": true
+  },
+  {
+    "id": "anc_lk_04",
+    "thread": "archive",
+    "voice": "L.K.",
+    "mood": "eerie",
+    "intensity": 1,
+    "floorMin": 1,
+    "floorMax": 4,
+    "prereqs": [
+      "anc_lk_01"
+    ],
+    "paper": "ledger_page",
+    "length": "one-liner",
+    "coords": {
+      "cx": 1,
+      "floor": 2,
+      "cz": 1,
+      "placement": "surface"
+    },
+    "text": "Shelf 08 shifted two inches west between inventories; every spine number ends in 13 this afternoon though catalog cards swear 12.",
+    "signature": "L.K.",
+    "secondReadMargin": "Red question mark looped thrice.",
+    "immutable": true
+  },
+  {
+    "id": "anc_lk_05",
+    "thread": "archive",
+    "voice": "L.K.",
+    "mood": "eerie",
+    "intensity": 1,
+    "floorMin": -5,
+    "floorMax": -2,
+    "prereqs": [
+      "anc_lk_02"
+    ],
+    "paper": "ledger_page",
+    "length": "note",
+    "coords": {
+      "cx": 0,
+      "floor": -4,
+      "cz": 2,
+      "placement": "surface"
+    },
+    "text": "Three volumes listed under Geography on level minus three now open cleanly onto blueprints of this exact stairwell drawn in my own cramped hand—except my boots do not fit the footprint pressed into the wet varnish margin. Who filed my tomorrow ahead of row two?",
+    "signature": "L.K.",
+    "secondReadMargin": "Ruler mark: 11.5 inches exactly.",
+    "immutable": true
+  },
+  {
+    "id": "anc_lk_06",
+    "thread": "archive",
+    "voice": "L.K.",
+    "mood": "hint",
+    "intensity": 1,
+    "floorMin": -9,
+    "floorMax": -6,
+    "prereqs": [
+      "anc_lk_03"
+    ],
+    "paper": "torn_corner",
+    "length": "note",
+    "coords": {
+      "cx": -1,
+      "floor": -7,
+      "cz": -1,
+      "placement": "surface"
+    },
+    "text": "Catalog rule for deep stacks: if an open volume sweats black ink onto your sleeve, slam it gently and back three paces before tendrils curl across the desk edge. Even common ink bites if disturbed on minus six. Why do misnumbered spines lean toward open lanterns?",
+    "signature": "L.K.",
+    "secondReadMargin": "Black smudge scraped with penknife.",
+    "immutable": true
+  },
+  {
+    "id": "anc_lk_07",
+    "thread": "archive",
+    "voice": "L.K.",
+    "mood": "eerie",
+    "intensity": 1,
+    "floorMin": 5,
+    "floorMax": 8,
+    "prereqs": [
+      "anc_lk_04"
+    ],
+    "paper": "ledger_page",
+    "length": "note",
+    "coords": {
+      "cx": -2,
+      "floor": 7,
+      "cz": 0,
+      "placement": "surface"
+    },
+    "text": "Counted seventeen stools around floor seven clock bay at noon and sixteen at twelve-fifteen; nobody carried lumber down the spiral in between. Check underneath brass cushions before sitting in crooked rows. Does wood remember where a reader stood?",
+    "signature": "L.K.",
+    "secondReadMargin": "Stool count crossed out: 17 -> 16.",
+    "immutable": true
+  },
+  {
+    "id": "anc_lk_08",
+    "thread": "archive",
+    "voice": "L.K.",
+    "mood": "eerie",
+    "intensity": 2,
+    "floorMin": -14,
+    "floorMax": -10,
+    "prereqs": [
+      "anc_lk_06"
+    ],
+    "paper": "burnt_edge",
+    "length": "note",
+    "coords": {
+      "cx": 2,
+      "floor": -12,
+      "cz": 1,
+      "placement": "surface"
+    },
+    "text": "Below floor ten, index slips list rooms that have not drifted into place yet beside coordinate tags already scarred with boot ash. Nothing ever truly drops from the Keeper’s ledger—even burned drawers keep ghosts of brass pulls in column four. Will you inspect drawer (-1, -7, 2) for my tally card?",
+    "signature": "L.K.",
+    "secondReadMargin": "Card clip bent double.",
+    "immutable": true
+  },
+  {
+    "id": "anc_lk_09",
+    "thread": "archive",
+    "voice": "L.K.",
+    "mood": "warm",
+    "intensity": 1,
+    "floorMin": 9,
+    "floorMax": 13,
+    "prereqs": [
+      "anc_lk_07"
+    ],
+    "paper": "ledger_page",
+    "length": "note",
+    "coords": {
+      "cx": 2,
+      "floor": 11,
+      "cz": 2,
+      "placement": "surface"
+    },
+    "text": "Found the misplaced brass divider neatly clipped inside book zero’s twin mirror volume thirteen floors up; for the first time in months every number tallied clean from left margin to right. My hands stopped shaking when the chimes finished.",
+    "signature": "L.K.",
+    "secondReadMargin": "Final tally check: OK.",
+    "immutable": true
+  },
+  {
+    "id": "anc_bind_05",
+    "thread": "betrayal",
+    "voice": "The Binder",
+    "mood": "warm",
+    "intensity": 1,
+    "floorMin": 0,
+    "floorMax": 3,
+    "prereqs": [
+      "anc_bind_01"
+    ],
+    "paper": "receipt",
+    "length": "note",
+    "coords": {
+      "cx": 2,
+      "floor": 1,
+      "cz": -2,
+      "placement": "surface"
+    },
+    "text": "Why trudge seventeen timber landings on cramped calves when one scarlet bookmark ribbon opens a clean seam between arches? Accept my ribbon gladly; it turns aside even the sharpest shadow free of charge on night one. Won’t you test how smoothly fresh glue holds torn bindings together?",
+    "signature": "The Binder",
+    "secondReadMargin": "Smells faintly of clove paste & iron.",
+    "immutable": true
+  },
+  {
+    "id": "anc_bind_06",
+    "thread": "betrayal",
+    "voice": "The Binder",
+    "mood": "eerie",
+    "intensity": 1,
+    "floorMin": -5,
+    "floorMax": -2,
+    "prereqs": [
+      "anc_bind_02"
+    ],
+    "paper": "receipt",
+    "length": "note",
+    "coords": {
+      "cx": -2,
+      "floor": -3,
+      "cz": 2,
+      "placement": "surface"
+    },
+    "text": "A modest iron bolt clicks behind every shortcut only to preserve privacy for serious collectors down here. Every clerk who trades away one tedious stair gains three quiet shelves free of draughts—though return passages grow picky about shoes. Care to sign receipt 14-B?",
+    "signature": "The Binder",
+    "secondReadMargin": "Brass receipt stamped LOCKED.",
+    "immutable": true
+  },
+  {
+    "id": "anc_bind_07",
+    "thread": "betrayal",
+    "voice": "The Binder",
+    "mood": "hint",
+    "intensity": 2,
+    "floorMin": -9,
+    "floorMax": -6,
+    "prereqs": [
+      "anc_bind_06"
+    ],
+    "paper": "burnt_edge",
+    "length": "note",
+    "coords": {
+      "cx": 1,
+      "floor": -7,
+      "cz": -2,
+      "placement": "surface"
+    },
+    "text": "Let the pious monk preach cold tallow and wet eyes; one red knot around your cuff deflects any blow cleanly while letting you walk straight through smoke. Just remember every kindness carries a quiet brass latch waiting downstream. Which door behind you just settled shut?",
+    "signature": "The Binder",
+    "secondReadMargin": "Scarlet thread woven into spine.",
+    "immutable": true
+  },
+  {
+    "id": "anc_bind_08",
+    "thread": "betrayal",
+    "voice": "The Binder",
+    "mood": "eerie",
+    "intensity": 2,
+    "floorMin": 4,
+    "floorMax": 8,
+    "prereqs": [
+      "anc_bind_05"
+    ],
+    "paper": "receipt",
+    "length": "note",
+    "coords": {
+      "cx": -1,
+      "floor": 6,
+      "cz": 0,
+      "placement": "surface"
+    },
+    "text": "Even up among cheerful dormer bells, travelers grow tired of waiting on answers that sit twelve flights deep in plaster. Slip my ribbon under one anchor leaf and watch how fast locked drawers unstick—once you sign over your return ticket. Why glare at a bargain that softens terror?",
+    "signature": "The Binder",
+    "secondReadMargin": "Fine print spirals along margin.",
+    "immutable": true
+  },
+  {
+    "id": "anc_bind_09",
+    "thread": "betrayal",
+    "voice": "The Binder",
+    "mood": "eerie",
+    "intensity": 2,
+    "floorMin": -14,
+    "floorMax": -10,
+    "prereqs": [
+      "anc_bind_07"
+    ],
+    "paper": "burnt_edge",
+    "length": "note",
+    "coords": {
+      "cx": -1,
+      "floor": -13,
+      "cz": -1,
+      "placement": "surface"
+    },
+    "text": "True collectors know ashes keep sharper outlines than sunlit wax. Half the readers kneeling below minus eleven traded their upper names willingly for silence and clean leather bindings. Will you keep your scribbled name, or let me rebind it in calm crimson?",
+    "signature": "The Binder",
+    "secondReadMargin": "Velvet thread burned crisp black.",
+    "immutable": true
+  },
+  {
+    "id": "anc_bind_10",
+    "thread": "betrayal",
+    "voice": "The Binder",
+    "mood": "sad",
+    "intensity": 2,
+    "floorMin": 9,
+    "floorMax": 13,
+    "prereqs": [
+      "anc_bind_08"
+    ],
+    "paper": "receipt",
+    "length": "note",
+    "coords": {
+      "cx": -2,
+      "floor": 10,
+      "cz": 1,
+      "placement": "surface"
+    },
+    "text": "Nobody climbs fourteen stories simply to read old glue recipes unless someone already saw through red ribbons down at stack two. Keep your unbought pages, traveler; the Keeper counts honest ink slower, yet locks no stair behind it. Farewell across clean paper.",
+    "signature": "The Binder",
+    "secondReadMargin": "Receipt torn cleanly down center.",
+    "immutable": true
+  },
+  {
+    "id": "anc_sev_04",
+    "thread": "archive",
+    "voice": "The Seventh Scribe",
+    "mood": "eerie",
+    "intensity": 1,
+    "floorMin": 2,
+    "floorMax": 5,
+    "prereqs": [
+      "anc_sev_01"
+    ],
+    "paper": "parchment",
+    "length": "note",
+    "coords": {
+      "cx": 1,
+      "floor": 4,
+      "cz": 1,
+      "placement": "floating"
+    },
+    "text": "Marginalia VII: When the six elders swore nothing precious should burn twice, none of them asked whether perpetuity tastes like refuge or salt. Every wall in this hall began as a single unfinished draft pinned against wind with an honest candle. Who holds the pen now that the ink never dries?",
+    "signature": "The Seventh Scribe",
+    "secondReadMargin": "Written inside the upper gilt border.",
+    "immutable": true
+  },
+  {
+    "id": "anc_sev_05",
+    "thread": "archive",
+    "voice": "The Seventh Scribe",
+    "mood": "eerie",
+    "intensity": 2,
+    "floorMin": -6,
+    "floorMax": -2,
+    "prereqs": [
+      "anc_sev_02"
+    ],
+    "paper": "torn_corner",
+    "length": "one-liner",
+    "coords": {
+      "cx": -2,
+      "floor": -5,
+      "cz": 1,
+      "placement": "surface"
+    },
+    "text": "Glossed lightly: Seven sconces circle the deep hearth because seven hands dropped matches while reaching for each other’s coats.",
+    "signature": "The Seventh Scribe",
+    "secondReadMargin": "Penciled so faintly light glides off it.",
     "immutable": true
   }
 ]

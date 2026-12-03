@@ -199,7 +199,16 @@ export function validateAnchorLetters(records: unknown): string[] {
   return errors;
 }
 
-export const GRAMMAR_VOICES = ['M.', 'Pell', 'Archivist IV'] as const;
+export const GRAMMAR_VOICES = [
+  'M.',
+  'Pell',
+  'Archivist IV',
+  'Elara',
+  'Brother Tomas',
+  'The Keeper',
+  'N.',
+  'The Binder',
+] as const;
 export type GrammarVoice = (typeof GRAMMAR_VOICES)[number];
 
 export interface GrammarFragment {
