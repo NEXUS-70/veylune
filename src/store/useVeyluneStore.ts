@@ -1145,11 +1145,17 @@ export const useVeyluneStore = create<VeyluneState>((set, get) => ({
     const wardAbsorbed = Boolean(wardRes && wardRes.outcome !== 'full');
     const wardsChanged = Boolean(wardAbsorbed && wardRes && wardRes.nextWards !== s.wards);
     const nextPitySec = Math.floor(directorEngine.activePlayWithoutT4Sec);
+    const wardSpecialSubtitle = wardRes?.binderTrapTriggered
+      ? '[a ward held, yet an iron latch clicked shut behind you]'
+      : wardRes?.cancelledFully
+        ? "[the Keeper's seal dissolves the apparition cleanly]"
+        : null;
+    const mergedSubtitleText = subtitleText ?? wardSpecialSubtitle;
 
     const nextSubtitle: SubtitleState | null = !s.whisperSubtitles
       ? null
-      : subtitleText
-        ? { text: subtitleText, expiresAt: directorEngine.sessionTimeSec + 3.2 }
+      : mergedSubtitleText
+        ? { text: mergedSubtitleText, expiresAt: directorEngine.sessionTimeSec + 3.2 }
         : s.activeSubtitle && directorEngine.sessionTimeSec >= s.activeSubtitle.expiresAt
           ? null
           : s.activeSubtitle;
@@ -1174,10 +1180,17 @@ export const useVeyluneStore = create<VeyluneState>((set, get) => ({
     const stillReaderChanged = directorEngine.activeStillReader !== s.activeStillReader;
     const fallingBooksChanged = directorEngine.activeFallingBooks !== s.fallingBooks;
     const hellChanged = directorEngine.hellActive !== s.hellActive;
-    const nextTomasLedgerLines =
+    const baseLedgerLines =
       (hellChanged && directorEngine.hellActive) || hellTomasTriggered
         ? appendLedgerLineIfMissing(s.ledgerLines, TOMAS_HELL_LEDGER_THREAD, TOMAS_HELL_LEDGER_LINE)
         : null;
+    const nextTomasLedgerLines = wardRes?.binderTrapTriggered
+      ? appendLedgerLineIfMissing(
+          baseLedgerLines ?? s.ledgerLines,
+          'betrayal',
+          'The Binder’s ribbon turned the scare aside, yet somewhere behind you a brass latch clicked shut.'
+        )
+      : baseLedgerLines;
     const lastEventChanged = directorEngine.lastEventSummary !== s.lastDirectorEvent;
     const drawerChanged = Boolean(openedDrawerId && !s.openDrawers[openedDrawerId]);
     const eventsChanged =
@@ -1430,6 +1443,9 @@ export const useVeyluneStore = create<VeyluneState>((set, get) => ({
           }
         : s.activeSubtitle,
     });
+    if (source === 'opened') {
+      get().applyWardLoss('wet_book');
+    }
   },
   stepInkThing: (dt) =>
     set((state) => {

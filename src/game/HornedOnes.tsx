@@ -10,6 +10,7 @@ import {
   computeHornedOneFireBacklight,
   getHornedOneAnchorOffsets,
 } from '../lib/floorCreatures';
+import { hasTomasWardActive } from '../lib/wards';
 import { useVeyluneStore } from '../store/useVeyluneStore';
 
 const NO_RAYCAST = () => {};
@@ -114,14 +115,28 @@ export function HornedOnes() {
 
     // 9 fps stop-motion silhouette pose step
     const steppedTime = Math.floor(clock.getElapsedTime() * 9) / 9;
+    const tomasProtected = hasTomasWardActive(useVeyluneStore.getState().wards);
     const dummy = dummyRef.current;
     let anyVisible = false;
 
     for (let i = 0; i < HORNED_ONE_MAX_INSTANCES; i++) {
       const cfg = offsets[i];
       const sway = Math.sin(steppedTime * 1.4 + cfg.phase) * 0.09;
-      const ex = fireX + cfg.dx + sway;
-      const ez = fireZ + cfg.dz;
+      let ex = fireX + cfg.dx + sway;
+      let ez = fireZ + cfg.dz;
+      if (tomasProtected) {
+        const pdx = ex - camera.position.x;
+        const pdz = ez - camera.position.z;
+        const pDist = Math.hypot(pdx, pdz);
+        const minGlowEdge = 4.8;
+        if (pDist < minGlowEdge) {
+          const inv = pDist > 0.001 ? 1 / pDist : 1;
+          const dirX = pDist > 0.001 ? pdx * inv : Math.cos(cfg.phase);
+          const dirZ = pDist > 0.001 ? pdz * inv : Math.sin(cfg.phase);
+          ex = camera.position.x + dirX * minGlowEdge;
+          ez = camera.position.z + dirZ * minGlowEdge;
+        }
+      }
       const backlight = computeHornedOneFireBacklight(
         ex,
         baseFloorY + 1.35,

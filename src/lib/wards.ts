@@ -1,14 +1,23 @@
 import type { LetterThread } from './letterSchema';
 
-export type WardId = 'ward_elara' | 'ward_archivist' | 'ward_pell_odo';
+export type WardId =
+  | 'ward_elara'
+  | 'ward_tomas'
+  | 'ward_wanderer'
+  | 'ward_archivist'
+  | 'ward_keepers_seal'
+  | 'ward_pell_odo'
+  | 'ward_binders';
 
-export type WardProtectionKind = 'dark_contact' | 'hanger' | 'any';
+export type WardProtectionKind = 'dark_contact' | 'fire' | 'watcher' | 'hanger' | 'any_cancel' | 'any' | 'any_trap';
 
 export type WardLossTrigger =
   | 'chair_broken'
   | 'room_snuffed'
   | 'wet_book'
-  | 'ran_past_watcher';
+  | 'ran_past_watcher'
+  | 'revealed_binder_thread'
+  | 'expires';
 
 export type ContactScareKind =
   | 'dark_contact'
@@ -16,6 +25,8 @@ export type ContactScareKind =
   | 'hanger'
   | 'watcher'
   | 'fire'
+  | 'hell'
+  | 'horned'
   | 'tier4_contact'
   | 'generic';
 
@@ -63,6 +74,8 @@ export interface ContactResolutionResult {
   usedWardTier: number | null;
   crackedWard: boolean;
   comicEffect: boolean;
+  cancelledFully: boolean;
+  binderTrapTriggered: boolean;
   nextDirectorState: 'Relief';
   nextWards: ActiveWard[];
 }
@@ -84,17 +97,53 @@ export const WARD_CATALOG: Record<WardId, WardDefinition> = {
     lostBy: 'chair_broken',
     color: '#e3bd6b',
   },
+  ward_tomas: {
+    id: 'ward_tomas',
+    name: "Tomas's Ward",
+    giver: 'Brother Tomas',
+    thread: 'faith',
+    protects: 'fire',
+    specialNote: 'Protects against fire and hell scares; devils stay at the edge of pale glow.',
+    baseCharges: 1,
+    defaultTier: 1,
+    lostBy: 'wet_book',
+    color: '#e07a3d',
+  },
+  ward_wanderer: {
+    id: 'ward_wanderer',
+    name: "Wanderer's Ward",
+    giver: 'Wanderer',
+    thread: 'general',
+    protects: 'watcher',
+    specialNote: 'Protects against Watchers; staring directly makes their eyes blink out.',
+    baseCharges: 3,
+    defaultTier: 1,
+    lostBy: 'ran_past_watcher',
+    color: '#88c9a1',
+  },
   ward_archivist: {
     id: 'ward_archivist',
     name: "Archivist's Ward",
     giver: 'Archivist IV',
-    thread: 'faith',
+    thread: 'archive',
     protects: 'hanger',
     specialNote: 'Silences overhead Hangers and stills rattling chains.',
     baseCharges: 2,
     defaultTier: 1,
     lostBy: 'room_snuffed',
     color: '#9dbfe0',
+  },
+  ward_keepers_seal: {
+    id: 'ward_keepers_seal',
+    name: "Keeper's Seal",
+    giver: 'Keeper',
+    thread: 'archive',
+    protects: 'any_cancel',
+    specialNote: 'Rare wax seal that cancels any single scare completely; vanishes when warmth expires.',
+    baseCharges: 1,
+    defaultTier: 3,
+    lostBy: 'expires',
+    color: '#f2ead8',
   },
   ward_pell_odo: {
     id: 'ward_pell_odo',
@@ -108,7 +157,31 @@ export const WARD_CATALOG: Record<WardId, WardDefinition> = {
     lostBy: 'never',
     color: '#d9a7b8',
   },
+  ward_binders: {
+    id: 'ward_binders',
+    name: "Binder's Ward",
+    giver: 'Binder',
+    thread: 'betrayal',
+    protects: 'any_trap',
+    specialNote: 'Protects now against contact, but a locked door appears behind you later.',
+    baseCharges: 1,
+    defaultTier: 2,
+    lostBy: 'revealed_binder_thread',
+    color: '#b4628c',
+  },
 };
+
+export function hasActiveWardById(wards: readonly ActiveWard[], wardId: WardId): boolean {
+  return wards.some((w) => w.id === wardId && !w.dormant && w.warmthSec > 0 && w.charges > 0);
+}
+
+export function hasTomasWardActive(wards: readonly ActiveWard[]): boolean {
+  return hasActiveWardById(wards, 'ward_tomas');
+}
+
+export function hasWandererWardActive(wards: readonly ActiveWard[]): boolean {
+  return hasActiveWardById(wards, 'ward_wanderer');
+}
 
 export function getWardDefinition(id: string): WardDefinition | undefined {
   return (WARD_CATALOG as Record<string, WardDefinition | undefined>)[id];
@@ -211,20 +284,28 @@ export function tickWardWarmth(
   }
 
   let changed = false;
-  const next = wards.map((w) => {
-    if (w.dormant || w.warmthSec <= 0) return w;
+  const next: ActiveWard[] = [];
+  for (const w of wards) {
+    if (w.dormant || w.warmthSec <= 0) {
+      next.push(w);
+      continue;
+    }
     const nextWarmth = Math.max(0, w.warmthSec - dt);
-    const becameDormant = nextWarmth <= 0;
-    if (becameDormant || Math.floor(nextWarmth) !== Math.floor(w.warmthSec)) {
+    const depleted = nextWarmth <= 0;
+    if (depleted || Math.floor(nextWarmth) !== Math.floor(w.warmthSec)) {
       changed = true;
     }
-    return {
+    if (depleted && WARD_CATALOG[w.id]?.lostBy === 'expires') {
+      // Keeper's Seal vanishes once its warmth runs out rather than turning dormant
+      continue;
+    }
+    next.push({
       ...w,
       warmthSec: nextWarmth,
-      dormant: becameDormant,
-      refreshSconcesNeeded: becameDormant ? WARD_REFRESH_SCONCES : w.refreshSconcesNeeded,
-    };
-  });
+      dormant: depleted,
+      refreshSconcesNeeded: depleted ? WARD_REFRESH_SCONCES : w.refreshSconcesNeeded,
+    });
+  }
 
   return { nextWards: changed ? next : (wards as ActiveWard[]), changed };
 }
@@ -301,9 +382,15 @@ function wardMatchesScare(ward: ActiveWard, scare: ContactScareInput): boolean {
 
   switch (def.protects) {
     case 'any':
+    case 'any_cancel':
+    case 'any_trap':
       return true;
     case 'dark_contact':
       return !scare.candleLit || scare.kind === 'dark_contact' || scare.kind === 'still_reader';
+    case 'fire':
+      return scare.kind === 'fire' || scare.kind === 'hell' || scare.kind === 'horned';
+    case 'watcher':
+      return scare.kind === 'watcher';
     case 'hanger':
       return scare.kind === 'hanger';
   }
@@ -349,13 +436,16 @@ export function resolveContact(
       usedWardTier: null,
       crackedWard: false,
       comicEffect: false,
+      cancelledFully: false,
+      binderTrapTriggered: false,
       nextDirectorState: 'Relief',
       nextWards: [...wards],
     };
   }
 
   const chosen = wards[chosenIdx];
-  const softened = chosen.tier >= scareStrength;
+  const cancelledFully = chosen.id === 'ward_keepers_seal';
+  const softened = cancelledFully || chosen.tier >= scareStrength;
   const crackedWard = !softened;
   const remainingCharges = Math.max(0, chosen.charges - 1);
 
@@ -379,6 +469,8 @@ export function resolveContact(
     usedWardTier: chosen.tier,
     crackedWard,
     comicEffect: chosen.id === 'ward_pell_odo',
+    cancelledFully,
+    binderTrapTriggered: chosen.id === 'ward_binders',
     nextDirectorState: 'Relief',
     nextWards,
   };

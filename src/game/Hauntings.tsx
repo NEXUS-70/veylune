@@ -10,6 +10,7 @@ import {
   type HauntingDismissReason,
 } from '../lib/dreadDirector';
 import { StillReaders } from './StillReaders';
+import { hasWandererWardActive } from '../lib/wards';
 import { useVeyluneStore } from '../store/useVeyluneStore';
 
 const FALLING_BOOK_GEO = new THREE.BoxGeometry(0.26, 0.052, 0.19);
@@ -200,10 +201,16 @@ export function Hauntings() {
       }
     }
 
-    const directViewVanish = seenTimerRef.current > 0.28;
+    const directViewThreshold =
+      active.kind === 'eyes' && hasWandererWardActive(state.wards) ? 0.14 : 0.28;
+    const directViewVanish = seenTimerRef.current > directViewThreshold;
     const lookedAwayVanish = lookedAtRef.current && lookDot < 0.72;
     const tooCloseVanish = dist < 5.5;
     const expiredVanish = ageTimerRef.current > HAUNTING_MAX_LIFETIME_SEC;
+
+    if (tooCloseVanish && state.isSprinting && active.kind === 'eyes') {
+      state.applyWardLoss('ran_past_watcher');
+    }
 
     if (directViewVanish || lookedAwayVanish || tooCloseVanish || expiredVanish) {
       if (shadowRef.current) shadowRef.current.visible = false;

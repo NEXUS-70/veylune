@@ -110,5 +110,79 @@
       "pages": 1,
       "ledgerLine": "Mailed a written answer into the stacks; Elara's reply arrived warm upon the air."
     }
+  },
+  {
+    "id": "task_tomas_cinder_oil",
+    "thread": "faith",
+    "giver": "Brother Tomas",
+    "type": "relight",
+    "title": "Steady the Ember Sconces",
+    "description": "Relight 2 extinguished sconces on the lower stairs so Tomas's prayer holds back the blaze.",
+    "difficulty": "medium",
+    "unlockOnAnchorId": "anc_tomas_01",
+    "params": {
+      "itemLabel": "Consecrated Oil",
+      "targetCount": 2
+    },
+    "reward": {
+      "wardId": "ward_tomas",
+      "ledgerLine": "Brother Tomas pressed a tin of consecrated tallow against the heat; devils halt at the pale glow's rim."
+    }
+  },
+  {
+    "id": "task_wanderer_chalk_steps",
+    "thread": "general",
+    "giver": "Wanderer",
+    "type": "vigil",
+    "title": "Hold Still Against the Eyes",
+    "description": "Sit on a nearby reading chair with your candle lit for 10 seconds without bolting.",
+    "difficulty": "quick",
+    "unlockOnAnchorId": "anc_wand_01",
+    "params": {
+      "itemLabel": "Chalk Tally",
+      "requiredSeconds": 10
+    },
+    "reward": {
+      "wardId": "ward_wanderer",
+      "ledgerLine": "The Wanderer marked three clean lines inside your palm; meet a Watcher's gaze and its eyes will shut."
+    }
+  },
+  {
+    "id": "task_keeper_iron_seal",
+    "thread": "archive",
+    "giver": "Keeper",
+    "type": "return",
+    "title": "File the Brass Receipt",
+    "description": "Collect the brass tally receipt from a drawer near (-1, 0) and return it to (-2, 1).",
+    "difficulty": "medium",
+    "unlockOnAnchorId": "anc_keep_01",
+    "params": {
+      "itemLabel": "Brass Receipt",
+      "pickupChunk": [-1, 0],
+      "targetChunk": [-2, 1]
+    },
+    "reward": {
+      "wardId": "ward_keepers_seal",
+      "ledgerLine": "The Keeper stamped your sleeve with a cold brass seal: one absolute refusal before it melts away."
+    }
+  },
+  {
+    "id": "task_binders_red_ribbon",
+    "thread": "betrayal",
+    "giver": "Binder",
+    "type": "deliver",
+    "title": "Tie the Binder's Ribbon",
+    "description": "Carry the red bookmark ribbon from a drawer at (1, -2) to the index bench at (0, 0).",
+    "difficulty": "medium",
+    "unlockOnAnchorId": "anc_bind_01",
+    "params": {
+      "itemLabel": "Red Ribbon",
+      "pickupChunk": [1, -2],
+      "targetChunk": [0, 0]
+    },
+    "reward": {
+      "wardId": "ward_binders",
+      "ledgerLine": "The Binder knotted a red ribbon around your wrist. It turns any hand away today, yet latches an unseen door behind."
+    }
   }
 ]
